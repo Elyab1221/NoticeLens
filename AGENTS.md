@@ -1,3 +1,7 @@
+## NoticeLens Git workflow
+
+The user wants completed NoticeLens changes committed locally after verification. Stage only the work for the current task. Keep unrelated edits and credentials out of the commit. Preserve existing Git configuration and remotes. Get explicit approval before pushing or publishing anything to GitHub.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
