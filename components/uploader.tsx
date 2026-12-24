@@ -4,16 +4,40 @@ import { Upload, ArrowRight, ShieldCheck, FileText, BookOpen } from 'lucide-reac
 import { ErrorState, ProcessingState, useLanguage } from './common'
 import { Button } from './ui/button'
 import { analyzeLocal } from '@/lib/analysis'
-import { extract, renderPDF, validateFile } from '@/lib/extract'
+import {
+  extract,
+  imagePreview,
+  renderPDF,
+  validateFile,
+  type ScanLanguage,
+  type ScanStage,
+} from '@/lib/extract'
 import { readableBytes } from '@/lib/database'
-import type { Notice } from '@/lib/types'
-export function DocumentUploader({ onComplete }: { onComplete: (n: Notice) => void }) {
-  const { t } = useLanguage()
-  const input = useRef<HTMLInputElement>(null)
+import type { Notice, T } from '@/lib/types'
+// The app owns the file and the worker. Views can unmount without interrupting either.
+export function useDocumentUpload(t: T, onComplete: (n: Notice) => void) {
+  const [scanLanguage, setScanLanguage] = useState<ScanLanguage>('both')
   const controller = useRef<AbortController | null>(null)
-  const [drag, setDrag] = useState(false)
   const [file, setFile] = useState<File>()
-  const [status, setStatus] = useState('')
+  const [progress, report] = useState<{
+    stage: 'checking' | 'starting' | ScanStage
+    page?: number
+    total?: number
+    percent?: number
+  }>()
+  const labels = {
+    checking: t('Checking the file…', 'ፋይሉን በማረጋገጥ ላይ…'),
+    starting: t('Reading your document…', 'ሰነዱን በማንበብ ላይ…'),
+    engine: t('Starting the scan reader…', 'የምስል አንባቢውን በማስጀመር ላይ…'),
+    languages: t('Loading recognition languages…', 'የቋንቋ ፋይሎችን በመጫን ላይ…'),
+    ocr: t('Reading scan', 'ምስሉን በማንበብ ላይ'),
+    text: t('Reading text', 'ጽሑፍ በማንበብ ላይ'),
+  }
+  const status = progress
+    ? labels[progress.stage] +
+      (progress.total && progress.total > 1 ? ' · ' + progress.page + ' / ' + progress.total : '') +
+      (progress.percent === undefined ? '' : ' · ' + progress.percent + '%')
+    : ''
   const [error, setError] = useState('')
   const [preview, setPreview] = useState('')
   const [pdfCount, setPdfCount] = useState(0)
@@ -67,8 +91,10 @@ export function DocumentUploader({ onComplete }: { onComplete: (n: Notice) => vo
   function reset() {
     seq.current++
     controller.current?.abort()
-    setStatus('')
+    controller.current = null
+    report(undefined)
     setFile(undefined)
+    setScanLanguage('both')
     setPreview('')
     setError('')
     setPdfCount(0)
@@ -83,7 +109,7 @@ export function DocumentUploader({ onComplete }: { onComplete: (n: Notice) => vo
     const f = files[0],
       token = seq.current
     try {
-      setStatus(t('Checking the file…', 'ፋይሉን በማረጋገጥ ላይ…'))
+      report({ stage: 'checking' })
       const kind = await validateFile(f)
       if (token !== seq.current) return
       if (kind === 'pdf') {
@@ -93,7 +119,6 @@ export function DocumentUploader({ onComplete }: { onComplete: (n: Notice) => vo
         setPdfCount(count)
         setPreview(canvas.toDataURL('image/jpeg', 0.7))
       } else {
-        const { imagePreview } = await import('@/lib/extract')
         const data = await imagePreview(f)
         if (token !== seq.current) return
         setPreview(data)
@@ -102,48 +127,105 @@ export function DocumentUploader({ onComplete }: { onComplete: (n: Notice) => vo
     } catch (e) {
       if (token === seq.current) fail(e)
     } finally {
-      if (token === seq.current) setStatus('')
+      if (token === seq.current) report(undefined)
     }
   }
   async function read() {
-    if (!file) return
+    if (!file || controller.current) return
     const abort = new AbortController()
     controller.current = abort
     const token = seq.current
     setError('')
-    setStatus(t('Reading your document…', 'ሰነዱን በማንበብ ላይ…'))
+    report({ stage: 'starting' })
     const timer = setTimeout(() => {
       if (seq.current === token) {
-        reset()
+        seq.current++
+        abort.abort()
+        controller.current = null
+        report(undefined)
         fail(Error('timeout'))
       }
     }, 150000)
     try {
       const pages = await extract(
         file,
-        (stage, i, n, percent) => {
-          if (token !== seq.current) return
-          setStatus(
-            (stage === 'ocr'
-              ? t('Reading scan', 'ምስሉን በማንበብ ላይ')
-              : t('Reading text', 'ጽሑፍ በማንበብ ላይ')) +
-              ' · ' +
-              i +
-              ' / ' +
-              n +
-              (percent === undefined ? '' : ' · ' + percent + '%'),
-          )
+        (stage, page, total, percent) => {
+          if (token === seq.current) report({ stage, page, total, percent })
         },
         abort.signal,
+        scanLanguage,
       )
-      if (token === seq.current) onComplete(analyzeLocal(pages, file))
+      if (token === seq.current) {
+        const notice = analyzeLocal(pages, file)
+        reset()
+        onComplete(notice)
+      }
     } catch (e) {
       if (token === seq.current) fail(e)
     } finally {
       clearTimeout(timer)
-      if (token === seq.current) setStatus('')
+      if (token === seq.current) {
+        controller.current = null
+        report(undefined)
+      }
     }
   }
+  return {
+    file,
+    preview,
+    status,
+    error,
+    pdfCount,
+    scanLanguage,
+    setScanLanguage,
+    choose,
+    read,
+    reset,
+  }
+}
+
+export type Upload = ReturnType<typeof useDocumentUpload>
+
+export function DocumentUploader({
+  upload,
+  keyControl,
+}: {
+  upload: Upload
+  keyControl: React.ReactNode
+}) {
+  const { t } = useLanguage()
+  const input = useRef<HTMLInputElement>(null)
+  const [drag, setDrag] = useState(false)
+  const {
+    file,
+    preview,
+    status,
+    error,
+    pdfCount,
+    scanLanguage,
+    setScanLanguage,
+    choose,
+    read,
+    reset,
+  } = upload
+  useEffect(() => {
+    if (file || status) return
+    function paste(event: ClipboardEvent) {
+      if (
+        event.defaultPrevented ||
+        document.querySelector('[role="dialog"]') ||
+        (event.target instanceof Element &&
+          event.target.closest('input, textarea, [contenteditable]'))
+      )
+        return
+      const files = event.clipboardData?.files
+      if (!files?.length || !files[0].type.startsWith('image/')) return
+      event.preventDefault()
+      void choose(files)
+    }
+    window.addEventListener('paste', paste)
+    return () => window.removeEventListener('paste', paste)
+  }, [file, status, choose])
   return (
     <div>
       <input
@@ -160,6 +242,12 @@ export function DocumentUploader({ onComplete }: { onComplete: (n: Notice) => vo
       {status ? (
         <div>
           <ProcessingState>{status}</ProcessingState>
+          <p className="subtle scan-hint">
+            {t(
+              'You can switch sections while this runs. Keep this tab open.',
+              'በማንበብ ላይ እያለ ወደ ሌላ ክፍል መቀየር ይችላሉ። ይህን ትር ክፍት ያድርጉ።',
+            )}
+          </p>
           <Button variant="outline" onClick={reset}>
             {t('Cancel', 'ተው')}
           </Button>
@@ -177,6 +265,25 @@ export function DocumentUploader({ onComplete }: { onComplete: (n: Notice) => vo
               {readableBytes(file.size)}{' '}
               {pdfCount ? ' · ' + pdfCount + ' ' + t('page(s)', 'ገጽ') : ''}
             </p>
+            {!pdfCount && (
+              <label className="field scan-language">
+                {t('Text in the image', 'በምስሉ ውስጥ ያለው ጽሑፍ')}
+                <select
+                  value={scanLanguage}
+                  onChange={(e) => setScanLanguage(e.target.value as ScanLanguage)}
+                >
+                  <option value="both">{t('English and Amharic', 'እንግሊዝኛ እና አማርኛ')}</option>
+                  <option value="eng">{t('English only', 'እንግሊዝኛ ብቻ')}</option>
+                  <option value="amh">{t('Amharic only', 'አማርኛ ብቻ')}</option>
+                </select>
+                <small>
+                  {t(
+                    'For a faster scan, choose one language if the image uses only that language.',
+                    'ምስሉ አንድ ቋንቋ ብቻ ከያዘ ፈጥኖ ለማንበብ ያንን ቋንቋ ይምረጡ።',
+                  )}
+                </small>
+              </label>
+            )}
             <div className="buttons">
               <Button onClick={read}>
                 {t('Read document', 'ሰነዱን ያንብቡ')}
@@ -206,7 +313,7 @@ export function DocumentUploader({ onComplete }: { onComplete: (n: Notice) => vo
           <h2>
             {drag
               ? t('Drop your file here', 'ፋይሉን እዚህ ያስቀምጡ')
-              : t('Drop a notice here', 'ማስታወቂያዎን እዚህ ያስቀምጡ')}
+              : t('Drop a notice or paste a screenshot', 'ማስታወቂያ ያስቀምጡ ወይም የማያ ገጽ ምስል ይለጥፉ')}
           </h2>
           <p>
             {t(
@@ -218,13 +325,16 @@ export function DocumentUploader({ onComplete }: { onComplete: (n: Notice) => vo
         </div>
       )}
       {!!error && <ErrorState>{error}</ErrorState>}
-      <p className="note">
-        <ShieldCheck />
-        {t(
-          'Text is read on this device. You decide whether to send it to Gemini.',
-          'ጽሑፉ በዚህ መሣሪያ ይነበባል። ለGemini መላክ የእርስዎ ምርጫ ነው።',
-        )}
-      </p>
+      <div className="upload-options">
+        <p className="note">
+          <ShieldCheck />
+          {t(
+            'Text is read on this device. You decide whether to send it to Gemini.',
+            'ጽሑፉ በዚህ መሣሪያ ይነበባል። ለGemini መላክ የእርስዎ ምርጫ ነው።',
+          )}
+        </p>
+        {!status && keyControl}
+      </div>
     </div>
   )
 }

@@ -154,6 +154,16 @@ export function OverviewPanel({
     ?.trim()
     .slice(0, 430)
   const unreadable = n.pages.flatMap((p, i) => (p.text ? [] : [i + 1]))
+  // One passage may establish both eligibility and a requirement.
+  const requirements = new Map<string, Fact>()
+  for (const fact of n.facts) {
+    if (
+      ['eligibility', 'requirement', 'document'].includes(fact.kind) &&
+      !requirements.has(keyOf(fact))
+    ) {
+      requirements.set(keyOf(fact), fact)
+    }
+  }
   return (
     <>
       <section>
@@ -242,13 +252,7 @@ export function OverviewPanel({
       </section>
       <section>
         <h3>{t('Eligibility and requirements', 'ብቁነት እና መስፈርቶች')}</h3>
-        <Findings
-          notice={n}
-          select={select}
-          items={n.facts
-            .filter((f) => ['eligibility', 'requirement', 'document'].includes(f.kind))
-            .slice(0, 2)}
-        />
+        <Findings notice={n} select={select} items={[...requirements.values()].slice(0, 2)} />
         <Button variant="link" onClick={() => go('prepare')}>
           {t('See what to prepare', 'ምን ማዘጋጀት እንዳለብዎ ይዩ')}
           <ChevronRight />

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AppShell, Library, Overview } from './shell'
 import { Landing } from './landing'
-import { DocumentUploader, NewAnalysis } from './uploader'
+import { DocumentUploader, NewAnalysis, useDocumentUpload } from './uploader'
 import { LanguageContext, EmptyState, ErrorState, ProcessingState } from './common'
 import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
@@ -12,6 +12,8 @@ import type { Language, Notice, T } from '@/lib/types'
 import { db, savedNotices, setting, setSetting } from '@/lib/database'
 import { Reader } from './workspace'
 import { Settings } from './preferences'
+import { GeminiKeyButton } from './gemini-key'
+import { useNoticeRequests } from './use-notice-requests'
 
 export function NoticeApp() {
   const [route, setRoute] = useState('home')
@@ -27,6 +29,23 @@ export function NoticeApp() {
   const [saving, busy] = useState(false)
   const [path, id, category] = route.split('/')
   const t: T = (e, a) => (language === 'am' ? a : e)
+  const upload = useDocumentUpload(t, replaceDraft)
+  const onUploader = path === 'overview' || path === 'new'
+  const requests = useNoticeRequests(
+    path === 'notice' ? id : undefined,
+    language,
+    apiKey,
+    t,
+    update,
+  )
+  const background = [...requests.jobs].filter(([jobId]) => path !== 'notice' || jobId !== id)
+  const unsaved = !!(
+    draft ||
+    pending ||
+    upload.file ||
+    upload.status ||
+    [...requests.jobs.values()].some((job) => job.status === 'waiting')
+  )
   const saved = useLiveQuery(savedNotices, [])
   const items = saved || []
   const current = items.find((n) => n.id === id)
@@ -76,24 +95,33 @@ export function NoticeApp() {
     document.documentElement.lang = language
   }, [language])
   useEffect(() => {
-    if (!draft) return
+    if (!pending || draft || !onUploader) return
+    // A scan can finish in another section. Only open results from an upload view.
+    if (location.hash !== '#new' && location.hash !== '#overview') return
+    setDraft(pending)
+    replaceDraft(undefined)
+    location.hash = 'notice/' + pending.id
+  }, [draft, pending, onUploader])
+  useEffect(() => {
+    if (!unsaved) return
     function leave(e: BeforeUnloadEvent) {
       e.preventDefault()
       e.returnValue = true
     }
     window.addEventListener('beforeunload', leave)
     return () => window.removeEventListener('beforeunload', leave)
-  }, [draft])
+  }, [unsaved])
   async function update(n: Notice, persist = false) {
     if (n.id === 'example') return false
     warn('')
-    if (!persist && !current) {
-      setDraft(n)
+    const alreadySaved = items.some((item) => item.id === n.id)
+    if (!persist && !alreadySaved) {
+      setDraft((previous) => (previous?.id === n.id ? n : previous))
       return true
     }
     busy(true)
     try {
-      if (current) {
+      if (alreadySaved) {
         const changed = await db.notices.update(n.id, n)
         if (!changed) throw Error()
       } else await db.notices.put(n)
@@ -127,7 +155,55 @@ export function NoticeApp() {
     setDraft(n)
     location.hash = 'notice/' + n.id
   }
-  const uploader = <DocumentUploader onComplete={(n) => (draft ? replaceDraft(n) : showDraft(n))} />
+  const uploader = (
+    <DocumentUploader
+      upload={upload}
+      keyControl={<GeminiKeyButton {...{ apiKey, setKey, online }} />}
+    />
+  )
+  const uploadNotice =
+    !onUploader && (pending || upload.status || upload.file || upload.error) ? (
+      <div className="draft-line scan-line">
+        <a href="#new">
+          <span role="status">
+            {pending
+              ? t('Reading complete · Open results', 'ተነቧል · ውጤቱን ይክፈቱ')
+              : upload.status ||
+                (upload.error
+                  ? t('Could not read the file · Review', 'ፋይሉ አልተነበበም · ይመልከቱ')
+                  : t('Continue with selected file', 'በተመረጠው ፋይል ይቀጥሉ'))}
+          </span>
+          {upload.status && t(' · View progress', ' · ሂደቱን ይመልከቱ')}
+        </a>
+        {upload.status && (
+          <Button size="sm" variant="ghost" onClick={upload.reset}>
+            {t('Cancel', 'ተው')}
+          </Button>
+        )}
+      </div>
+    ) : null
+  const requestNotice = background.map(([jobId, job]) => {
+    const item = draft?.id === jobId ? draft : items.find((n) => n.id === jobId)
+    if (!item) return null
+    const waiting = job.status === 'waiting'
+    return (
+      <div key={jobId} className="draft-line scan-line">
+        <a href={'#notice/' + jobId + (job.action === 'translate' ? '/translate' : '')}>
+          <span role="status">
+            {waiting
+              ? t('Waiting for Gemini…', 'የGemini መልስ በመጠበቅ ላይ…')
+              : job.status === 'failed'
+                ? t('Gemini request failed · Review', 'የGemini ጥያቄ አልተሳካም · ይመልከቱ')
+                : t('Gemini response ready', 'የGemini መልስ ዝግጁ ነው')}
+          </span>{' '}
+          · {item.title}
+        </a>
+        <Button variant="ghost" size="sm" onClick={() => requests.stop(jobId)}>
+          {waiting ? t('Stop waiting', 'መጠበቅ አቁም') : t('Dismiss', 'ዝጋ')}
+        </Button>
+      </div>
+    )
+  })
   const storageError =
     saved === null
       ? t(
@@ -157,11 +233,17 @@ export function NoticeApp() {
         {t('Skip to content', 'ወደ ይዘቱ ይሂዱ')}
       </a>
       {path === 'home' ? (
-        <Landing />
+        <>
+          {uploadNotice}
+          {requestNotice}
+          <Landing />
+        </>
       ) : (
         <AppShell path={path} online={online} items={items} ready={ready}>
+          {uploadNotice}
+          {requestNotice}
           {(warning || storageError) && <ErrorState>{warning || storageError}</ErrorState>}
-          {draft && draft.id !== id && (
+          {draft && draft.id !== id && !requests.jobs.has(draft.id) && (
             <div className="draft-line">
               <a href={'#notice/' + draft.id}>
                 {t('Resume unsaved notice', 'ያልተቀመጠ ሰነድ ይክፈቱ')} · {draft.title}
@@ -180,7 +262,7 @@ export function NoticeApp() {
           ) : path === 'notice' && notice ? (
             <Reader
               key={id}
-              {...{ notice, category, online, apiKey, update, saving, remove }}
+              {...{ notice, category, online, apiKey, setKey, update, saving, remove, requests }}
               saved={!!current}
             />
           ) : saved === undefined ? (
@@ -200,7 +282,7 @@ export function NoticeApp() {
         </AppShell>
       )}
       <Dialog
-        open={!!pending}
+        open={!!pending && !!draft && onUploader}
         onClose={() => replaceDraft(undefined)}
         title={t('Replace the unsaved notice?', 'ያልተቀመጠውን ሰነድ ይተኩ?')}
         description={t(
@@ -211,7 +293,7 @@ export function NoticeApp() {
       >
         <div className="buttons">
           <Button
-            disabled={saving}
+            disabled={saving || (!!draft && requests.jobs.get(draft.id)?.status === 'waiting')}
             onClick={async () => {
               if (draft && pending && (await update(draft, true))) {
                 showDraft(pending)
@@ -225,6 +307,7 @@ export function NoticeApp() {
             variant="destructive"
             disabled={saving}
             onClick={() => {
+              if (draft) requests.stop(draft.id)
               if (pending) showDraft(pending)
               replaceDraft(undefined)
             }}
@@ -256,6 +339,7 @@ export function NoticeApp() {
           <Button
             variant="destructive"
             onClick={() => {
+              if (removing) requests.stop(removing.id)
               if (draft && draft.id === removing?.id) {
                 setDraft(undefined)
                 remove(undefined)

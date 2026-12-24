@@ -70,7 +70,7 @@ export async function imagePreview(f: File) {
   const canvas = await readImage(f)
   return canvas.toDataURL('image/jpeg', 0.7)
 }
-async function readImage(file: File) {
+async function readImage(file: File, forScan = false) {
   // Bound decoded image memory, including compressed images with unusual dimensions.
   const b = new DataView(await file.slice(0, 1048576).arrayBuffer())
   let width = 0,
@@ -96,20 +96,29 @@ async function readImage(file: File) {
   if (width * height > 24000000 || Math.max(width, height) > 12000) throw Error('pixels')
   const bitmap = await createImageBitmap(file)
   const canvas = document.createElement('canvas')
-  const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height))
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
+  // Small screenshots often have 10–12px letters. Enlarge only the OCR
+  // input; keep the original available for verification and bound memory.
+  const edge = Math.max(bitmap.width, bitmap.height)
+  const scale = forScan
+    ? Math.min(2.5, Math.max(1, 1400 / edge), 2400 / edge)
+    : Math.min(1, 800 / edge)
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
   const ctx = canvas.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
   ctx.fillStyle = 'white'
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
   return canvas
 }
+export type ScanLanguage = 'both' | 'eng' | 'amh'
+export type ScanStage = 'text' | 'engine' | 'languages' | 'ocr'
 export async function extract(
   file: File,
-  report: (stage: string, page: number, total: number, progress?: number) => void,
+  report: (stage: ScanStage, page: number, total: number, progress?: number) => void,
   signal: AbortSignal,
+  language: ScanLanguage = 'both',
 ) {
   const kind = await validateFile(file)
   const pages: PageData[] = []
@@ -132,9 +141,10 @@ export async function extract(
   async function scan(canvas: HTMLCanvasElement) {
     if (++scans > MAX_SCAN_PAGES) throw Error('scans')
     signal.throwIfAborted()
-    report('ocr', page, total)
     if (!worker) {
+      report('engine', page, total)
       const { createWorker, OEM } = await import('tesseract.js')
+      signal.throwIfAborted()
       const path = location.origin + '/engine'
       try {
         const options = {
@@ -146,9 +156,11 @@ export async function extract(
           cachePath: 'nl-ocr-v1',
         }
         worker = await new Promise<import('tesseract.js').Worker>((resolve, reject) => {
-          createWorker(['eng', 'amh'], OEM.LSTM_ONLY, {
+          createWorker(language === 'both' ? ['eng', 'amh'] : [language], OEM.LSTM_ONLY, {
             ...options,
             logger: (p) => {
+              if (signal.aborted) return
+              if (p.status === 'loading language traineddata') report('languages', page, total)
               if (p.status === 'recognizing text')
                 report('ocr', page, total, Math.round(p.progress * 100))
             },
@@ -160,6 +172,7 @@ export async function extract(
       }
     }
     signal.throwIfAborted()
+    report('ocr', page, total)
     const { data } = await worker.recognize(canvas)
     canvas.width = canvas.height = 1
     const text = data.confidence >= 30 ? data.text.trim() : ''
@@ -194,7 +207,7 @@ export async function extract(
         } else add({ text, ocr: false, heading })
         p.cleanup()
       }
-    } else await scan(await readImage(file))
+    } else await scan(await readImage(file, true))
     if (!pages.some((p) => (p.text.match(/\p{L}/gu)?.length || 0) >= 5)) throw Error('unreadable')
     return pages
   } finally {

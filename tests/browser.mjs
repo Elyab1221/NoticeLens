@@ -103,6 +103,23 @@ try {
   await button('Remove notice').click()
   await button('Remove permanently').click()
   await text('No notices saved yet').waitFor()
+
+  // The online blank-image check already loaded the scanner and both language files.
+  // The production worker should make that reader available offline as well.
+  await open('new')
+  await page.locator('input[type=file]').setInputFiles('test-results/amharic.jpg')
+  await page.locator('.scan-language select').selectOption('amh')
+  await button('Read document').click()
+  await page.locator('.reader .media img').waitFor({ timeout: 35000 })
+  assert.match(await page.locator('.reader-heading h1').innerText(), /ማስታወቂያ/)
+  await button('Save offline').click()
+  await page.locator('.doc-meta .saved').waitFor()
+  await page.reload()
+  await page.waitForFunction(() => document.querySelector('.reader .media img')?.naturalWidth > 0)
+  await button('Remove notice').click()
+  await button('Remove permanently').click()
+  await text('No notices saved yet').waitFor()
+  console.log('Offline Amharic-only OCR, original image, reload and removal passed')
   await context.setOffline(false)
   assert.equal(calls, 0)
   console.log('offline read, search, checklist, delete and no reconnect upload passed')

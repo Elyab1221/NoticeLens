@@ -14,6 +14,28 @@ c.on('page', (p) => p.on('pageerror', (e) => failures.push(e.message)))
 let page = await c.newPage()
 const action = (label) => page.getByRole('button', { name: label, exact: true }).first().click()
 const section = async (id) => page.locator('.category-select select').selectOption(id)
+let responseGate
+async function sendInBackground() {
+  let release
+  responseGate = new Promise((resolve) => {
+    release = resolve
+  })
+  try {
+    await action('Send to Gemini')
+    await page.locator('.reader .processing').waitFor()
+    await page.locator('a[href="#settings"]:visible').first().click()
+    await page
+      .locator('.scan-line')
+      .getByText(/Waiting for Gemini/)
+      .waitFor()
+  } finally {
+    release()
+  }
+  await page.locator('.scan-line').getByText('Gemini response ready').waitFor()
+  assert(page.url().endsWith('#settings'))
+  await page.locator('.scan-line a').click()
+  await page.locator('.reader').waitFor()
+}
 await c.route('**/api/gemini', async (route) => {
   const r = route.request()
   if (r.method() === 'GET')
@@ -24,6 +46,7 @@ await c.route('**/api/gemini', async (route) => {
   assert.equal(r.headers()['x-noticelens'], 'consent')
   assert(!('file' in d))
   if (d.action === 'test') return route.fulfill({ json: { ok: true, model: 'Test model' } })
+  await responseGate
   if (d.action === 'analyze')
     return route.fulfill({
       json: {
@@ -52,19 +75,19 @@ try {
   await choose(page, 'scholarship.pdf')
   await action('Analyze with Gemini')
   assert.deepEqual(calls, ['test'])
-  await action('Send to Gemini')
+  await sendInBackground()
   await page.locator('p.summary').waitFor()
   await action('Save offline')
   await page.locator('.doc-meta .saved').waitFor()
   await page.locator('.ask summary').click()
   await page.locator('textarea').fill('When is the deadline?')
   await action('Ask Gemini')
-  await action('Send to Gemini')
+  await sendInBackground()
   await page.locator('.ask .fact').click()
   await page.locator('.evidence-panel').waitFor()
   await section('translate')
   await action('Translate to Amharic')
-  await action('Send to Gemini')
+  await sendInBackground()
   await page.getByText(translated).waitFor()
   assert.equal(
     await page.evaluate(
@@ -111,7 +134,7 @@ try {
   assert.deepEqual(calls, ['test', 'analyze', 'ask', 'translate'])
   assert.deepEqual(failures, [])
   console.log(
-    'Fixture transport passed: key lifetime, consent, analysis, Q&A, translation, offline reading, evidence, checklist and translation search',
+    'Fixture transport passed: key lifetime, consent, background analysis, Q&A, translation, offline reading, evidence, checklist and translation search',
   )
 } catch (e) {
   await shot(page, 'provider-failure').catch(() => {})

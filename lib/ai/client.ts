@@ -35,6 +35,11 @@ export async function gemini<R>(
     size: t('This request is too large. Try a shorter document.', 'ጥያቄው ረጅም ነው። አጠር ያለ ሰነድ ይሞክሩ።'),
   }
   if (!navigator.onLine) throw Error(messages.network)
+  if (key && !window.isSecureContext)
+    throw Error(
+      t('Use HTTPS or localhost to send a personal key.', 'የግል ቁልፍ ለመላክ HTTPS ወይም localhost ይጠቀሙ።'),
+    )
+  if (key && !/^[a-zA-Z0-9_-]{15,256}$/.test(key)) throw Error(messages.credentials)
   let response: Response
   try {
     response = await fetch('/api/gemini', {

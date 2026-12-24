@@ -38,10 +38,12 @@ For students in Ethiopia, opportunities like scholarships, university admissions
 ## Quick Demo
 
 1. Select **See how it works** on the landing page, open the built-in fictional scholarship example, and click its deadline. The supporting sentence highlights in the reader. Switch to **Original** to compare the page.
-2. Select **New Analysis**, choose a PDF or clear photo (JPEG/PNG), check the preview, and choose **Read document**. Reading runs locally on your device. Review extracted text for scanned pages.
+2. Open **New Analysis** or **Overview**. Choose a PDF, JPEG or PNG, or paste a screenshot with **Ctrl+V** or **Cmd+V**. Check the preview, then choose **Read document**. For an image with one language, choosing **English only** or **Amharic only** loads just that recognition model. Always verify the extracted text against the original.
 3. Optionally select **Analyze with Gemini** for a plain-language explanation, or open **Translation** for a summary or single page. Each AI operation requires explicit consent—you can use all local findings without Gemini.
 4. Select **Save offline**, open **Checklist**, and check off a task. Wait for the offline-ready indicator (desktop sidebar footer; **Settings** on mobile) before disconnecting.
 5. Go offline, reopen NoticeLens, and search **Saved Offline**. Open a finding, verify its source, and update your checklist. Reconnect when you want to run new AI requests manually.
+
+You can switch sections during reading or a Gemini request. Use the progress link to return or open the results when ready. Keep the tab open until processing finishes. Refreshing or closing the tab ends in-progress work and clears unsaved notices. **Save offline** keeps completed work on this device.
 
 ---
 
@@ -101,7 +103,8 @@ Open [http://127.0.0.1:3210](http://127.0.0.1:3210).
 
 A server API key is **optional**.
 
-- **Public demo (recommended):** Leave `GEMINI_API_KEY` unset on the server. Users can paste their own Gemini API key in **Settings** and click **Test connection** (which checks model access without sending any document). A valid key stays in **current-tab memory only** and is cleared on reload, tab close, or **Clear key**.
+- **Public demo** — Leave `GEMINI_API_KEY` unset. Choose **Use my Gemini API key** beside the uploader or in the Gemini consent dialog. The same control is available in **Settings**. **Test connection** checks model access through the server without sending the document. Only a successful test activates the key. Use HTTPS or localhost. The key stays in tab memory until reload, tab close or **Clear key**.
+- **Speed and quota** — Image recognition runs on the device. An API key has no effect on that step. Google applies [Gemini rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) per project. A key for a separate project uses that project's quota. Response times still vary, and the server's request limit still applies.
 - **Private server / local `.env.local`:** Set `GEMINI_API_KEY` via your hosting provider's secret settings or an ignored `.env.local` file. Optionally set `GEMINI_MODEL` to another structured-output Gemini model (default: `gemini-3.5-flash-lite`).
 
 ### Security & Privacy Notes
@@ -145,13 +148,14 @@ Run the isolated Chromium browser checks against a running production server (`h
 ```powershell
 python tests/fixtures.py
 npm.cmd run test:extraction
+npm.cmd run test:screenshots
 npm.cmd run test:ui
 npm.cmd run test:provider
 npm.cmd run test:responsive
 npm.cmd run test:install
 ```
 
-- Browser tests assume no server key is set; `test:provider` intercepts Gemini calls only inside the isolated test browser.
+- Browser tests assume no server key is set. `test:provider` and `test:screenshots` intercept Gemini calls only inside the isolated test browser. The screenshot test uses real local OCR on generated light and dark images, with no personal files or API key required.
 - `test:install` uses a separate Chrome profile and uninstalls its test app afterward.
 - Override `CHROME_PATH` to use a different Chromium binary or `BASE_URL` to target another origin. Generated fixtures and test profiles are excluded from Git and deployment.
 

@@ -12,38 +12,36 @@ import {
 } from 'lucide-react'
 import { ErrorState, ProcessingState, Saved, useLanguage } from './common'
 import { Dialog } from './ui/dialog'
+import { GeminiKeyButton } from './gemini-key'
 import { Button } from './ui/button'
 import { DocumentPreview, EvidencePanel } from './preview'
 import { ActionChecklist, OverviewPanel, TranslationPanel, Findings } from './insights'
 import { keyOf, type Notice, type Fact } from '@/lib/types'
-import { gemini } from '@/lib/ai/client'
-import type { Result, RequestData } from '@/lib/ai/schemas'
-import { detect } from '@/lib/analysis'
+import type { NoticeRequests, Operation } from './use-notice-requests'
 type Props = {
   notice: Notice
   category?: string
   online: boolean
   apiKey: string
+  setKey: (value: string) => void
   update: (n: Notice, persist?: boolean) => Promise<boolean>
   saving: boolean
   remove: (n: Notice) => void
   saved: boolean
+  requests: NoticeRequests
 }
-type Operation =
-  | { action: 'analyze' }
-  | { action: 'translate'; text: string; page?: number }
-  | { action: 'ask'; question: string }
-type Answer = { answer: string; sources: { quote: string; page: number }[] }
 
 export function Reader({
   notice: n,
   category,
   online,
   apiKey,
+  setKey,
   update,
   saving,
   remove,
   saved,
+  requests,
 }: Props) {
   const { t, language } = useLanguage()
   const [selected, setSelected] = useState<Fact>()
@@ -54,12 +52,12 @@ export function Reader({
   const [exampleChecks, tryChecking] = useState<string[]>([])
   const [optimistic, checkNow] = useState<string[]>()
   const [request, ask] = useState<Operation>()
-  const [working, start] = useState(false)
-  const [question, query] = useState('')
-  const [answer, setAnswer] = useState<Answer>()
-  const [error, fail] = useState('')
+  const job = requests.jobs.get(n.id)
+  const working = job?.status === 'waiting'
+  const error = job?.error
+  const [question, query] = useState(job?.question || '')
+  const answer = question === job?.question ? job?.answer : undefined
   const [tab, open] = useState(category || 'overview')
-  const operation = useRef<AbortController | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   const top = useRef<HTMLDivElement>(null)
   const sample = n.id === 'example'
@@ -72,7 +70,6 @@ export function Reader({
     ['translate', t('Translation', 'ትርጉም')],
     ['evidence', t('Evidence', 'ምንጭ')],
   ]
-  useEffect(() => () => operation.current?.abort(), [])
   useEffect(() => {
     open(category || 'overview')
   }, [category])
@@ -80,7 +77,7 @@ export function Reader({
     if (optimistic && optimistic.join() === n.checked.join()) checkNow(undefined)
   }, [optimistic, n.checked])
   function go(code: string) {
-    fail('')
+    if (error) requests.stop(n.id)
     open(code)
     setSelected(undefined)
     viewSource(false)
@@ -114,105 +111,11 @@ export function Reader({
     })
     confirmTask(undefined)
   }
-  async function send() {
+  function send() {
     if (!request || !allowed) return
-    const action = request
     ask(undefined)
-    start(true)
-    fail('')
-    const control = new AbortController()
-    operation.current = control
-    const { signal } = control
-    const call = <R,>(data: RequestData) => gemini<R>(data, apiKey, t, signal)
-    const pages = n.pages.map((p) => p.text)
     panel.current?.scrollTo(0, 0)
-    try {
-      if (!apiKey) {
-        const response = await fetch('/api/gemini', { cache: 'no-store', signal })
-        if (!response.ok)
-          throw Error(t('Cannot check the provider. Reconnect and try again.', 'ግንኙነቱን ያረጋግጡ።'))
-        const info = await response.json()
-        if (!info.configured)
-          throw Error(
-            t(
-              'No Gemini key configured. Your text stayed on this device. Add a session key in Settings.',
-              'የGemini ቁልፍ የለም። ጽሑፉ አልተላከም። በቅንብሮች ውስጥ ቁልፍ ያስገቡ።',
-            ),
-          )
-      }
-      if (action.action === 'analyze') {
-        const result = await call<Result>({ action: 'analyze', pages, language })
-        const warnings = [...(n.warnings || []), ...result.missing]
-        if (result.dropped)
-          warnings.push(
-            t(
-              'Some AI findings had no exact match and were omitted.',
-              'አንዳንድ የAI ውጤቶች ከምንጩ ጋር ስላልተዛመዱ ተወግደዋል።',
-            ),
-          )
-        const facts = [...result.facts]
-        for (const f of n.facts)
-          if (!facts.some((a) => a.kind === f.kind && keyOf(a) === keyOf(f) && a.value === f.value))
-            facts.push(f)
-        if (!signal.aborted)
-          await update({
-            ...n,
-            summary: result.summary,
-            explanation: result.explanation,
-            provider: 'Gemini',
-            title: result.title || n.title,
-            category: result.category,
-            facts,
-            warnings,
-          })
-      } else if (action.action === 'translate') {
-        const target = detect(action.text) === 'am' ? 'en' : 'am'
-        const parts: string[] = []
-        let rest = action.text
-        while (rest.length > 12000) {
-          const at = rest.lastIndexOf(' ', 11500)
-          if (at < 5000)
-            throw Error(t('This passage is too long to translate safely.', 'ጽሑፉ ለትርጉም በጣም ረጅም ነው።'))
-          parts.push(rest.slice(0, at))
-          rest = rest.slice(at + 1)
-        }
-        parts.push(rest)
-        const output: string[] = []
-        for (const text of parts)
-          output.push(
-            (await call<{ translated: string }>({ action: 'translate', text, target })).translated,
-          )
-        if (!signal.aborted)
-          await update({
-            ...n,
-            translations: [
-              ...n.translations,
-              { original: action.text, translated: output.join(' '), target, page: action.page },
-            ],
-          })
-      } else {
-        setAnswer(undefined)
-        const answer = await call<Answer>({
-          action: 'ask',
-          question: action.question,
-          pages,
-          language,
-        })
-        if (!signal.aborted) setAnswer(answer)
-      }
-    } catch (e) {
-      if (!signal.aborted)
-        fail(
-          e instanceof TypeError
-            ? t('Connection failed. Try again when online.', 'ግንኙነት አልተገኘም።')
-            : (e as Error).message,
-        )
-    } finally {
-      if (!signal.aborted) {
-        start(false)
-        operation.current = null
-      }
-    }
+    void requests.run(n, request)
   }
   function switchSource(source: boolean) {
     viewSource(source)
@@ -366,23 +269,14 @@ export function Reader({
                 <ProcessingState>
                   {t('Waiting for Gemini…', 'የGemini መልስ በመጠበቅ ላይ…')}
                 </ProcessingState>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    operation.current?.abort()
-                    start(false)
-                  }}
-                >
+                <Button variant="outline" onClick={() => requests.stop(n.id)}>
                   {t('Stop waiting', 'መጠበቅ አቁም')}
                 </Button>
               </div>
             )}
             {error && (
               <ErrorState>
-                {error}{' '}
-                <a href="#settings" className="underline">
-                  {t('Open settings', 'ቅንብሮችን ይክፈቱ')}
-                </a>
+                {error} <GeminiKeyButton {...{ apiKey, setKey, online }} />
               </ErrorState>
             )}
             {tab === 'overview' && (
@@ -465,7 +359,7 @@ export function Reader({
               </section>
             )}
             {!sample && tab === 'overview' && (
-              <details className="ask">
+              <details className="ask" open={job?.action === 'ask' ? true : undefined}>
                 <summary>{t('Ask about this notice', 'ስለ ማስታወቂያው ይጠይቁ')}</summary>
                 <label className="field">
                   {t('Question for Gemini', 'ጥያቄ ለGemini')}
@@ -473,10 +367,8 @@ export function Reader({
                     maxLength={600}
                     rows={3}
                     value={question}
-                    onChange={(e) => {
-                      query(e.target.value)
-                      setAnswer(undefined)
-                    }}
+                    disabled={working}
+                    onChange={(e) => query(e.target.value)}
                   />
                 </label>
                 <Button
@@ -540,6 +432,9 @@ export function Reader({
             'የGoogle የውሂብ ፖሊሲ ተፈጻሚ ነው። ሚስጥራዊ መረጃ አይላኩ። የAI መልስ ስህተት ሊኖረው ይችላል።',
           )}
         </p>
+        <div className="consent-key">
+          <GeminiKeyButton {...{ apiKey, setKey, online }} />
+        </div>
         <div className="buttons">
           <Button disabled={!allowed} onClick={send}>
             {t('Send to Gemini', 'ወደ Gemini ላክ')}

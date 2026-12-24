@@ -1,10 +1,10 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { HardDrive, ShieldCheck, Plug, Download } from 'lucide-react'
-import { useLanguage, LanguageSwitcher, ErrorState } from './common'
+import { HardDrive, Download } from 'lucide-react'
+import { useLanguage, LanguageSwitcher } from './common'
 import { Button } from './ui/button'
 import { setSetting, bytesOf, readableBytes } from '@/lib/database'
-import { gemini } from '@/lib/ai/client'
+import { GeminiKeyForm } from './gemini-key'
 import type { Notice } from '@/lib/types'
 type SettingsProps = {
   name: string
@@ -17,12 +17,8 @@ type SettingsProps = {
 }
 export function Settings({ name, setName, online, apiKey, setKey, items, ready }: SettingsProps) {
   const { t } = useLanguage()
-  const [key, input] = useState(apiKey)
   const [edit, change] = useState(name)
   const [info, show] = useState<{ model: string; configured: boolean }>()
-  const [error, failed] = useState('')
-  const [testing, start] = useState(false)
-  const [result, status] = useState('')
   const [local, message] = useState('')
   const [install, setInstall] = useState('')
   useEffect(() => {
@@ -32,25 +28,6 @@ export function Settings({ name, setName, online, apiKey, setKey, items, ready }
         .then(show)
         .catch(() => show(undefined))
   }, [online])
-  async function test() {
-    failed('')
-    start(true)
-    status('')
-    try {
-      const response = await gemini<{ ok: boolean; model: string }>(
-        { action: 'test' },
-        key.trim(),
-        t,
-      )
-      if (!response.ok) throw Error(t('Gemini could not verify this model.', 'ሞዴሉ አልተረጋገጠም።'))
-      setKey(key.trim())
-      status(t('Connected to ', 'ተገናኝቷል ') + response.model)
-    } catch (e) {
-      failed((e as Error).message)
-    } finally {
-      start(false)
-    }
-  }
   return (
     <div className="container-page settings">
       <header className="page-title">
@@ -108,55 +85,7 @@ export function Settings({ name, setName, online, apiKey, setKey, items, ready }
               : t('Personal key required', 'የግል ቁልፍ ያስፈልጋል')}
           </p>
         )}
-        <label className="field">
-          {t('Gemini API key for this tab', 'ለዚህ ትር የGemini API ቁልፍ')}
-          <input
-            type="password"
-            spellCheck={false}
-            autoComplete="off"
-            maxLength={256}
-            value={key}
-            onChange={(e) => {
-              input(e.target.value)
-              status('')
-              failed('')
-            }}
-          />
-          <small>
-            {t(
-              'Testing sends the key to the server to check model access, without any document. A successful test activates it until you clear it, reload or close this tab.',
-              'ፍተሻው ቁልፉን ያለ ሰነድ ወደ አገልጋዩ ይልካል። እስኪሰርዙት፣ ዳግም እስኪከፍቱ ወይም ትሩን እስኪዘጉ ድረስ ይሠራል።',
-            )}
-          </small>
-        </label>
-        <div className="buttons">
-          <Button disabled={testing || !online} onClick={test}>
-            <Plug />
-            {testing ? t('Testing…', 'በመፈተሽ ላይ…') : t('Test connection', 'ግንኙነት ፈትሽ')}
-          </Button>
-          {(apiKey || key) && (
-            <Button
-              disabled={testing}
-              variant="outline"
-              onClick={() => {
-                setKey('')
-                input('')
-                status(t('Session key cleared.', 'ቁልፉ ተወግዷል።'))
-                failed('')
-              }}
-            >
-              {t('Clear key', 'ቁልፉን አስወግድ')}
-            </Button>
-          )}
-        </div>
-        {!!apiKey && (
-          <p className="note">
-            <ShieldCheck />
-            {t('Using a personal key in this tab.', 'በዚህ ትር የግል ቁልፍ እየተጠቀሙ ነው።')}
-          </p>
-        )}
-        {error && <ErrorState>{error}</ErrorState>}
-        <p role="status">{result}</p>
+        <GeminiKeyForm {...{ apiKey, setKey, online }} serverConfigured={info?.configured} />
       </section>
       <section>
         <h2>{t('Offline reading', 'ያለ በይነመረብ ማንበብ')}</h2>
