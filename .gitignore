@@ -24,3 +24,6 @@ public/engine/
 public/sw.js
 public/icon-*.png
 public/apple-touch-icon.png
+**/.well-known/workflow/
+.workflow-data/
+/.swc

@@ -1,4 +1,7 @@
 .env*
+**/.well-known/workflow/
+.workflow-data/
+.swc/
 .git/
 .cache/
 node_modules/

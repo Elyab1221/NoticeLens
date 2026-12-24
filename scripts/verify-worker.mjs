@@ -3,11 +3,15 @@ const worker = await readFile('public/sw.js', 'utf8')
 if (
   !worker.includes('notice-lens-shell-') ||
   !worker.includes('/_next/static/chunks/app/') ||
-  !worker.includes('.css')
+  !worker.includes('.css') ||
+  !worker.includes("addEventListener('notificationclick'") ||
+  !worker.includes("addEventListener('push'")
 )
   throw Error('The offline worker was not built')
 const urls = JSON.parse(worker.split('CORE=')[1].split(';')[0])
 for (const url of urls) {
   if (url === '/') continue
+  if (url.includes('/.well-known/') || url.includes('/api/'))
+    throw Error('Server URL in offline shell')
   await access(url.startsWith('/_next/') ? url.replace('/_next/', '.next/') : 'public' + url)
 }

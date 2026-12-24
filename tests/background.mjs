@@ -1,0 +1,155 @@
+import { launch, choose, base } from './launch.mjs'
+import { generateVAPIDKeys } from 'web-push'
+import assert from 'node:assert/strict'
+const browser = await launch()
+const context = await browser.newContext({
+  timezoneId: 'Africa/Addis_Ababa',
+  viewport: { width: 390, height: 844 },
+})
+const changes = []
+const errors = []
+const publicKey = generateVAPIDKeys().publicKey
+const endpoint = 'https://fcm.googleapis.com/wp/isolated-test-placeholder'
+let failNext = false
+context.on('page', (p) => {
+  p.setDefaultTimeout(15000)
+  p.on('pageerror', (e) => errors.push(e.message.slice(0, 90)))
+})
+// No real subscription, scheduled network job, outbound push or permission prompt.
+await context.addInitScript((endpoint) => {
+  if (!window.isSecureContext || typeof PushManager === 'undefined') return
+  Object.defineProperty(Notification, 'permission', { get: () => 'granted' })
+  window.received = []
+  ServiceWorkerRegistration.prototype.showNotification = async (title, opts) =>
+    window.received.push({ title, opts })
+  const fake = {
+    endpoint,
+    unsubscribe: async () => {
+      localStorage.removeItem('testSubscribed')
+      return true
+    },
+  }
+  PushManager.prototype.subscribe = async (options) => {
+    if (!options.userVisibleOnly || options.applicationServerKey.length !== 65)
+      throw Error('Missing public key')
+    localStorage.setItem('testSubscribed', 'true')
+    return fake
+  }
+  PushManager.prototype.getSubscription = async () =>
+    localStorage.getItem('testSubscribed') ? fake : null
+}, endpoint)
+await context.route('**/api/reminders', async (route) => {
+  const req = route.request()
+  if (req.method() === 'GET') return route.fulfill({ json: { publicKey } })
+  const message = req.postDataJSON()
+  changes.push(message)
+  if (failNext) {
+    failNext = false
+    return route.fulfill({ status: 503, json: { error: 'unavailable' } })
+  }
+  await route.fulfill({ json: { handle: 'test-' + changes.length, ok: true } })
+})
+const page = await context.newPage()
+const button = (name) => page.getByRole('button', { name, exact: true }).first()
+const nav = (hash) => page.evaluate((h) => (location.hash = h), hash)
+const ready = () => page.getByText('Background alerts are on.').waitFor()
+const waiting = () => page.getByText(/Waiting for a connection to update/).waitFor()
+const now = Date.parse('2027-03-10T10:00:00+03:00')
+const tomorrow = Date.parse('2027-03-12T10:30:00+03:00')
+try {
+  await context.clock.setFixedTime(new Date(now))
+  await page.goto(base + '/#new')
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  const worker = context.serviceWorkers()[0]
+  await choose(page, 'scholarship.pdf')
+  await button('Save offline').click()
+  await page.locator('.doc-meta .saved').waitFor()
+  const id = new URL(page.url()).hash.split('/')[1]
+  await nav('settings/reminders')
+  await button('Enable device alerts').click()
+  await button('Enable background alerts').waitFor()
+  assert.equal(changes.length, 0)
+  await button('Enable background alerts').click()
+  await ready()
+  assert.equal(changes.length, 1)
+  assert.equal(changes[0].endpoint, endpoint)
+  assert.deepEqual(Object.keys(changes[0]).sort(), ['action', 'endpoint', 'times'])
+  assert.equal(changes[0].times.length, 3)
+  assert.ok(!JSON.stringify(changes).includes(id))
+  await page.locator('.reminder-settings').screenshot({ path: 'test-results/push-settings.png' })
+  await context.setOffline(true)
+  await page.locator('.offline-info').waitFor()
+  await page.getByLabel('Local time').fill('10:30')
+  await button('Save schedule').click()
+  await waiting()
+  assert.equal(changes.length, 1)
+  failNext = true
+  await context.setOffline(false)
+  await page.getByText(/Background schedule could not update/).waitFor()
+  await button('Retry').click()
+  await ready()
+  assert.equal(changes.length, 3)
+  assert.equal(changes[2].previous, 'test-1')
+  assert.equal(changes[2].times[0], tomorrow)
+  // Dispatch a test push directly to the production worker with no NoticeLens window open.
+  await page.goto('about:blank')
+  const actual = await worker.evaluate(async (at) => {
+    const received = []
+    const real = Date.now
+    const original = self.registration.showNotification
+    self.registration.showNotification = async (title, options) => received.push({ title, options })
+    try {
+      Date.now = () => at
+      for (let n = 0; n < 2; n++) {
+        let wait
+        const e = new Event('push')
+        e.waitUntil = (promise) => {
+          wait = promise
+        }
+        self.dispatchEvent(e)
+        await wait
+      }
+      return received
+    } finally {
+      Date.now = real
+      self.registration.showNotification = original
+    }
+  }, tomorrow)
+  assert.equal(actual.length, 1)
+  assert.equal(actual[0].options.data.target, 'notice/' + id + '/dates')
+  assert.ok(!JSON.stringify(actual).includes('Scholarship'))
+  await context.clock.setFixedTime(new Date(tomorrow + 60000))
+  await page.goto(base + '/#overview')
+  await page.locator('.reminder-banner').waitFor()
+  await nav('settings/reminders')
+  await ready()
+  assert.equal(await page.evaluate(() => window.received.length), 0)
+  assert.equal(changes.length, 3)
+  await context.setOffline(true)
+  await page.locator('.offline-info').waitFor()
+  await nav('notices')
+  await page.locator('.list-item button').first().click()
+  await button('Remove permanently').click()
+  await nav('settings/reminders')
+  await waiting()
+  assert.equal(changes.length, 3)
+  await context.setOffline(false)
+  await ready()
+  assert.deepEqual(changes[3], { action: 'cancel', handle: 'test-3' })
+  await button('Turn off background alerts').click()
+  await page.waitForFunction(() => !localStorage.getItem('testSubscribed'))
+  assert.equal(changes.length, 4)
+  assert.deepEqual(errors, [])
+  console.log(
+    'Explicit opt-in, time-only schedule, offline changes, retries, closed-page worker, duplicate prevention and cancellation passed.',
+  )
+} catch (error) {
+  console.log(
+    'Background test view',
+    page.url().split('#')[1],
+    (await page.locator('body').innerText()).slice(0, 800),
+  )
+  throw error
+} finally {
+  await browser.close()
+}

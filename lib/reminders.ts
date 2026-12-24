@@ -6,12 +6,14 @@ export type ReminderPreferences = {
   days: number[]
   time: string
   browser: boolean
+  background: boolean
 }
 export const defaultReminders: ReminderPreferences = {
   enabled: true,
   days: [3, 1, 0],
   time: '09:00',
   browser: false,
+  background: false,
 }
 
 export function reminderPreferences(raw: string): ReminderPreferences {
@@ -28,6 +30,7 @@ export function reminderPreferences(raw: string): ReminderPreferences {
           ? data.time
           : defaultReminders.time,
       browser: data.browser === true,
+      background: data.enabled !== false && data.browser === true && data.background === true,
     }
   } catch {
     return defaultReminders

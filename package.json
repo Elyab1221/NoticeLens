@@ -12,6 +12,7 @@
     "test:ui": "node tests/browser.mjs",
     "test:landing": "node tests/landing.mjs",
     "test:reminders": "node tests/reminders.mjs",
+    "test:background": "node tests/background.mjs",
     "test:responsive": "node tests/responsive.mjs",
     "test:install": "node tests/install.mjs",
     "test:provider": "node tests/provider-flow.mjs",
@@ -40,6 +41,8 @@
     "sharp": "^0.35.6",
     "tailwind-merge": "^3.7.3",
     "tesseract.js": "^7.0.0",
+    "web-push": "^4.0.0",
+    "workflow": "^5.13.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -47,6 +50,7 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
     "axe-core": "^4.14.1",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",

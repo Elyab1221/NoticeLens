@@ -8,7 +8,7 @@ export async function writeWorker(distDir, projectDir) {
     .filter(
       (f) =>
         /^(chunks|css|media)\/.+\.(js|css|woff2)$/.test(f) &&
-        !/(^|\/)(pages|development|api)\//.test(f),
+        !/(^|\/)(pages|development|api|\.well-known)\//.test(f),
     )
   const core = [
     '/',

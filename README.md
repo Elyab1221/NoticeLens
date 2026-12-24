@@ -41,6 +41,7 @@ Save a notice, then open the bell in the workspace or go to **Settings → Deadl
 
 - The bell and banner work offline. Only clear, dated closing instructions in saved notices qualify. Verify OCR results, calendars and actual cutoff times against the source. NoticeLens never converts an ambiguous date into an alarm.
 - Device alerts require permission. They hide document text and titles. A browser can suspend a tab, so the latest outstanding reminder for a still-current deadline also appears when you reopen NoticeLens.
+- On supported browsers, first **Enable device alerts**, then optionally **Enable background alerts** for delivery while the app is closed and online. This sends the push subscription endpoint and upcoming alarm times to a Vercel Workflow. The workflow sends an empty Web Push signal. The service worker checks the current local schedule and looks up the saved notice on this device. Changes made offline update locally first. Open NoticeLens online to finish synchronizing them. A missed push does not prevent in-app catch-up.
 - For alerts with the app closed and no connection, **Download calendar reminders** and import the file into a calendar that supports local alarms. The file includes dates and links to this device’s notices. It excludes document text and titles. Check alarm settings in your calendar. Imported events are independent copies and must be updated or removed there after changes.
 
 ## Quick Demo
@@ -121,7 +122,7 @@ A server API key is **optional**.
 - A server key on a public deployment lets visitors spend your quota. Add provider spending limits and proper rate/access controls before exposing one; the built-in in-memory throttle (`12` requests per minute per instance) only limits individual server instances.
 - `/api/gemini` accepts explicit same-origin `POST` requests with `x-noticelens: consent` and caps request payloads at `650,000` bytes.
 - Analysis and Q&A send all extracted pages; translation sends the selected text (chunked up to `12,000` characters per request). Text—and the session key, if supplied—is forwarded through the server to Google and processed under Google's terms. Keep sensitive or confidential documents local.
-- There is no provider fallback, background sync, or upload queue. To add another backend, implement the `Provider` interface in [lib/ai/provider.ts](lib/ai/provider.ts). This release does not connect to Ollama.
+- There is no AI provider fallback, document synchronization or upload queue. Only the optional alarm schedule updates in the background. To add another backend, implement the `Provider` interface in [lib/ai/provider.ts](lib/ai/provider.ts). This release does not connect to Ollama.
 
 ---
 
@@ -157,6 +158,7 @@ Run the isolated Chromium browser checks against a running production server (`h
 python tests/fixtures.py
 npm.cmd run test:landing
 npm.cmd run test:reminders
+npm.cmd run test:background
 npm.cmd run test:extraction
 npm.cmd run test:screenshots
 npm.cmd run test:ui
@@ -182,6 +184,14 @@ Deploy with the **Next.js** framework preset and `npm run build`. The build scri
 Use **HTTPS** in production so the service worker, PWA install prompt, and offline cache work reliably. Keep `public/highlands.webp`, `public/manifest.webmanifest`, and `public/mark.svg` committed; generated engine files, icons, and `public/sw.js` are gitignored.
 
 ---
+
+### Optional Web Push configuration
+
+In-app reminders, local device alerts and calendar downloads require no server keys. Background alerts use the Workflow SDK and a server-only `NOTICELENS_PUSH` JSON secret. Set its `publicKey` and `privateKey` from one call to `generateVAPIDKeys()` in `web-push`, `cancelKey` to 32 independent random bytes encoded with base64url, and `subject` to your HTTPS site URL. Pass the JSON directly into your host’s secret store. Keep the values stable between deployments. Only the VAPID public key is returned by `GET /api/reminders`. Without configuration the optional enrollment control stays hidden.
+
+The production worker requires HTTPS or localhost. Development mode intentionally skips installation. Enrollment requires a separate user action after device notifications are allowed. The scheduler accepts up to 366 distinct alert days over the next two years, grouped across notices. It checks for changes on open, when a setting or saved notice changes and when connectivity returns. Browser push services and device settings control delivery. Vercel Workflow usage and retention limits apply. The scheduling route validates destination hosts, timing, origin and cancellation handles. Its per-instance throttle is a basic safeguard. Review service limits before distributing at scale.
+
+To test, run `npm run test:background` against a local production build. The test uses a fake push subscription, intercepts scheduling calls and exercises the actual service worker without contacting a push provider. The unit tests check the server and the empty Web Push request separately. No production key is needed.
 
 ## Fonts & Third-Party Licenses
 

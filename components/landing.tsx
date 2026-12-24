@@ -181,8 +181,8 @@ function Questions() {
     [
       t('What leaves my device?', 'ከመሣሪያዬ የሚወጣው ምን መረጃ ነው?'),
       t(
-        'Your file stays on your device. NoticeLens reads the text locally. If you approve an AI request, the text described in the confirmation goes through the NoticeLens server to Google Gemini. Avoid sending confidential information.',
-        'ዋናው ፋይል በመሣሪያዎ ላይ ይቀራል። NoticeLens ጽሑፉን በመሣሪያዎ ላይ ያነባል። የAI ጥያቄን ካጸደቁ በማረጋገጫው ላይ የተጠቀሰው ጽሑፍ በNoticeLens አገልጋይ በኩል ወደ Google Gemini ይላካል። ሚስጥራዊ መረጃ አይላኩ።',
+        'Your file stays on your device. NoticeLens reads the text locally. If you approve an AI request, the text described in the confirmation goes through the NoticeLens server to Google Gemini. Optional background alerts share your browser’s push address and alert times with the scheduler on Vercel. Avoid sending confidential information.',
+        'ዋናው ፋይል በመሣሪያዎ ላይ ይቀራል። NoticeLens ጽሑፉን በመሣሪያዎ ላይ ያነባል። የAI ጥያቄን ካጸደቁ በማረጋገጫው ላይ የተጠቀሰው ጽሑፍ በNoticeLens አገልጋይ በኩል ወደ Google Gemini ይላካል። የዳራ ማሳወቂያ ካበሩ የአሳሹ የማሳወቂያ አድራሻና ሰዓቶች በVercel ላይ ወዳለው አገልግሎት ይላካሉ። ሚስጥራዊ መረጃ አይላኩ።',
       ),
     ],
     [
@@ -190,6 +190,13 @@ function Questions() {
       t(
         'Select a finding to see the source sentence and page. Switch to Original to compare it with the file. Scans and translations can contain mistakes, so double-check dates, calendars and names before applying.',
         'ውጤቱን ሲመርጡ ዓረፍተ ነገሩንና የገጹን ቁጥር ያያሉ። ከፋይሉ ጋር ለማነጻጸር ወደ ዋናው ሰነድ ይቀይሩ። ከምስል በተነበበ ጽሑፍና በትርጉም ስህተት ሊኖር ስለሚችል ከማመልከትዎ በፊት ቀናትን፣ የዘመን አቆጣጠርንና ስሞችን ያረጋግጡ።',
+      ),
+    ],
+    [
+      t('Can I get a reminder before a deadline?', 'ከቀነ ገደቡ በፊት ማስታወሻ ማግኘት እችላለሁ?'),
+      t(
+        'Yes. Save a notice with a clear deadline, then choose the days and local time in Settings. The bell works offline and catches up when you reopen NoticeLens. For alerts while the app is closed, turn on online background alerts or import reminders into your calendar.',
+        'አዎ። ግልጽ ቀነ ገደብ ያለውን ማስታወቂያ ያስቀምጡ። በቅንብሮች ውስጥ ቀኖችንና ሰዓትን ይምረጡ። ደወሉ ያለ በይነመረብ ይሰራል። መተግበሪያውን ሲከፍቱ ያመለጡዎትን ያሳያል። ሲዘጋ ደግሞ በበይነመረብ የዳራ ማሳወቂያዎችን ያብሩ ወይም ማስታወሻዎቹን ወደ ቀን መቁጠሪያ ያስገቡ።',
       ),
     ],
     [

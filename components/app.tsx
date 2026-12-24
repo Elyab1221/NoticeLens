@@ -241,7 +241,7 @@ export function NoticeApp() {
         },
       }}
     >
-      <ReminderProvider items={items} route={route}>
+      <ReminderProvider items={items} route={route} loaded={Array.isArray(saved)} online={online}>
         <a
           className="sr-only focus:not-sr-only"
           href="#main"

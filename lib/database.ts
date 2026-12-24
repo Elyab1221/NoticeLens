@@ -1,19 +1,28 @@
 import Dexie, { type Table } from 'dexie'
 import type { Notice } from './types'
+import type { Delivery } from './background-reminders'
 import type { Reminder, Receipt } from './reminders'
 class NoticeDB extends Dexie {
   notices!: Table<Notice, string>
   reminders!: Table<Receipt, string>
+  delivery!: Table<Delivery, string>
   constructor() {
     super('noticelens')
     this.version(1).stores({ notices: 'id,created' })
     this.version(2).stores({ reminders: 'id,noticeId' })
+    this.version(3).stores({ delivery: 'id' })
   }
 }
 export const db = new NoticeDB()
 export function deleteNotice(id: string) {
-  return db.transaction('rw', db.notices, db.reminders, async () => {
+  return db.transaction('rw', db.notices, db.reminders, db.delivery, async () => {
     await db.notices.delete(id)
+    await db.delivery
+      .where('id')
+      .equals('device')
+      .modify((plan) => {
+        plan.alarms = plan.alarms.filter((a) => a.noticeId !== id)
+      })
     await db.reminders.where('noticeId').equals(id).delete()
   })
 }

@@ -20,6 +20,74 @@ self.addEventListener('notificationclick', (event) => {
   )
 })
 
+// A remote wake has no payload. Only the locally saved plan can select an alert.
+// Never load a document or accept a remote title, message, destination or URL.
+function claimDueAlarms() {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('noticelens')
+    open.onupgradeneeded = () => open.transaction.abort()
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      if (!db.objectStoreNames.contains('delivery')) {
+        db.close()
+        resolve(null)
+        return
+      }
+      const tx = db.transaction(['delivery', 'reminders', 'notices'], 'readwrite')
+      const current = tx.objectStore('delivery').get('device')
+      const receipts = tx.objectStore('reminders')
+      const now = Date.now()
+      const ids = []
+      current.onsuccess = () => {
+        for (const alarm of current.result?.alarms || []) {
+          if (alarm.at > now + 5000 || now - alarm.at > 3600000) continue
+          const exists = tx.objectStore('notices').getKey(alarm.noticeId)
+          exists.onsuccess = () => {
+            if (!exists.result) return
+            const previous = receipts.get(alarm.receipt)
+            previous.onsuccess = () => {
+              if (previous.result?.dismissed || previous.result?.sent) return
+              receipts.put({ id: alarm.receipt, noticeId: alarm.noticeId, sent: true })
+              ids.push(alarm.noticeId)
+            }
+          }
+        }
+      }
+      tx.oncomplete = () => {
+        db.close()
+        resolve({ ids, am: current.result?.language === 'am' })
+      }
+      tx.onabort = () => {
+        db.close()
+        reject(tx.error)
+      }
+    }
+  })
+}
+
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    (async () => {
+      const due = await claimDueAlarms()
+      if (!due?.ids.length) return
+      const { ids, am } = due
+      const single = ids.length === 1 ? ids[0] : null
+      await self.registration.showNotification(
+        am ? 'NoticeLens · የቀነ ገደብ ማስታወሻ' : 'NoticeLens · Deadline reminder',
+        {
+          body: am
+            ? 'ቀነ ገደቡን ለማየት የተቀመጡ ማስታወቂያዎችዎን ይክፈቱ።'
+            : 'Check your saved notices for an upcoming deadline.',
+          icon: '/icon-192.png',
+          tag: 'nl-deadline-' + (single || 'group'),
+          data: { target: single ? 'notice/' + single + '/dates' : 'reminders' },
+        },
+      )
+    })(),
+  )
+})
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {

@@ -22,7 +22,7 @@ async function sendInBackground() {
   })
   try {
     await action('Send to Gemini')
-    await page.locator('.reader .processing').waitFor()
+    await page.locator('.reader .processing').filter({ hasText: 'Waiting for Gemini' }).waitFor()
     await page.locator('a[href="#settings"]:visible').first().click()
     await page
       .locator('.scan-line')

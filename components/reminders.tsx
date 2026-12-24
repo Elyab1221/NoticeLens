@@ -16,12 +16,15 @@ import {
 import { markReminders, reminderReceipts, setting, setSetting } from '@/lib/database'
 import { notificationPermission, notifyDevice, type Permission } from '@/lib/device-alerts'
 import type { Notice } from '@/lib/types'
+import { alarmPlan, syncDelivery, type SyncState } from '@/lib/background-reminders'
 import { useLanguage } from './common'
 import { Dialog } from './ui/dialog'
 import { Button } from './ui/button'
 
-function useSchedule(items: Notice[]) {
-  const { t } = useLanguage()
+function useSchedule(items: Notice[], loaded: boolean, online: boolean) {
+  const { t, language } = useLanguage()
+  const [sync, status] = useState<SyncState>('off')
+  const [attempt, retry] = useState(0)
   const [clock, tick] = useState(0)
   const [prefs, configure] = useState(defaultReminders)
   const [permission, setPermission] = useState<Permission>('unsupported')
@@ -62,6 +65,26 @@ function useSchedule(items: Notice[]) {
   }, [clock])
   const today = localDay(new Date(clock))
   const dates = useMemo(() => (clock ? deadlinesFor(items, today) : []), [items, today, !!clock])
+  const hydrated = clock > 0 && loaded
+  const zoneOffset = new Date(clock).getTimezoneOffset()
+  useEffect(() => {
+    if (!hydrated) return
+    let current = true
+    const enabled = prefs.background && permission === 'granted'
+    if (enabled) status('syncing')
+    const alarms = enabled ? alarmPlan(dates, prefs, Date.now()) : []
+    void syncDelivery(enabled, alarms, language, () => current)
+      .then((value) => {
+        if (current) status(value)
+      })
+      .catch(() => {
+        if (current) status('error')
+      })
+    return () => {
+      current = false
+    }
+  }, [hydrated, online, language, prefs, dates, permission, zoneOffset, attempt])
+
   const { due, next } = useMemo(() => schedule(dates, prefs, clock), [dates, prefs, clock])
   const active = due.filter(
     (r) =>
@@ -86,9 +109,9 @@ function useSchedule(items: Notice[]) {
   }, [due, permission, prefs, receipts, error])
 
   function save(settings: ReminderPreferences) {
-    const value = JSON.stringify(settings)
-    const ok = setSetting('reminders', value)
-    configure(reminderPreferences(value))
+    const normalized = reminderPreferences(JSON.stringify(settings))
+    const ok = setSetting('reminders', JSON.stringify(normalized))
+    configure(!ok && normalized.background ? { ...normalized, background: false } : normalized)
     tick(Date.now())
     setPermission(notificationPermission())
     report(ok ? '' : 'storage')
@@ -104,6 +127,9 @@ function useSchedule(items: Notice[]) {
   }
   return {
     prefs,
+    online,
+    sync,
+    retry: () => retry((v) => v + 1),
     save,
     error,
     permission,
@@ -129,12 +155,16 @@ export function ReminderProvider({
   items,
   children,
   route,
+  loaded,
+  online,
 }: {
   items: Notice[]
+  loaded: boolean
+  online: boolean
   children: ReactNode
   route: string
 }) {
-  const value = useSchedule(items)
+  const value = useSchedule(items, loaded, online)
   const { show } = value
   useEffect(() => {
     if (route === 'reminders') {

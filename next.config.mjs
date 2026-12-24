@@ -1,3 +1,5 @@
+import { withWorkflow } from 'workflow/next'
+
 const headers = [
   { key: 'Referrer-Policy', value: 'no-referrer' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -13,10 +15,10 @@ const headers = [
       "; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
   },
 ]
-export default {
+const config = {
   poweredByHeader: false,
   devIndicators: false,
-  serverExternalPackages: ['@google/genai'],
+  serverExternalPackages: ['@google/genai', 'web-push'],
   compiler: {
     // The host can collect public/ as soon as Next finishes. Generate the
     // worker before that snapshot, when the hashed client assets exist.
@@ -32,3 +34,5 @@ export default {
     ]
   },
 }
+
+export default withWorkflow(config)

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Bell, CalendarPlus, Check, Plus, Send, X } from 'lucide-react'
 import { useReminders } from './reminders'
+import { BackgroundAlerts } from './background-alerts'
 import { useLanguage } from './common'
 import { Button } from './ui/button'
 import { notificationPermission, notifyDevice } from '@/lib/device-alerts'
@@ -307,8 +308,9 @@ export function ReminderSettings() {
               : t('No upcoming reminders scheduled.', 'መጪ ማስታወሻ አልተያዘም።')}
           </p>
           <DeviceControls />
+          <BackgroundAlerts />
           <div className="reminder-option">
-            <h3>{t('When the app is closed', 'መተግበሪያው ሲዘጋ')}</h3>
+            <h3>{t('Calendar alerts · offline', 'የቀን መቁጠሪያ ማሳወቂያዎች · ያለ በይነመረብ')}</h3>
             <p>
               {t(
                 'Import upcoming reminders into your calendar for offline alerts. The file contains dates and links, with no document titles or text. Check your calendar’s alarm settings and replace imported events after changes.',
