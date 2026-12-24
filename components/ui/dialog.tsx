@@ -1,7 +1,7 @@
 'use client'
 import * as D from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Button } from './button'
 
 export function Dialog({
@@ -19,6 +19,8 @@ export function Dialog({
   children: ReactNode
   close?: string
 }) {
+  // These controlled dialogs can be opened by several different buttons.
+  const opener = useRef<{ node: HTMLElement; hash: string } | null>(null)
   return (
     <D.Root
       open={open}
@@ -28,7 +30,23 @@ export function Dialog({
     >
       <D.Portal>
         <D.Overlay className="scrim" />
-        <D.Content className="dialog">
+        <D.Content
+          className="dialog"
+          onOpenAutoFocus={() => {
+            const node = document.activeElement
+            opener.current =
+              node instanceof HTMLElement && node !== document.body
+                ? { node, hash: location.hash }
+                : null
+          }}
+          onCloseAutoFocus={(e) => {
+            const prior = opener.current
+            if (prior?.node.isConnected && prior.hash === location.hash) {
+              e.preventDefault()
+              prior.node.focus({ preventScroll: true })
+            }
+          }}
+        >
           <D.Title>{title}</D.Title>
           <D.Description>{description}</D.Description>
           {children}

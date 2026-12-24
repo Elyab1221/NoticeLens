@@ -56,7 +56,7 @@ export function isClosingDate(f: Fact) {
   if (found.length !== 1 || normalizeDate(found[0], f.quote) !== f.iso) return false
   const q = f.quote
   if (
-    /\b(no deadline|cancel(?:l)?ed|postponed|superseded|withdrawn|previous deadline|original deadline|deadline has passed|not due|no longer|provisional|unconfirmed)\b|ተሰርዟል|ተራዝሟል/i.test(
+    /\b(no deadline|cancel(?:l)?ed|postponed|superseded|withdrawn|previous deadline|original deadline|deadline has passed|not due|no longer|provisional|unconfirmed|deadline (?:is |was )?not|opens? (?:on|by)|begins? (?:on|by)|starts? (?:on|by))\b|ተሰርዟል|ተራዝሟል/i.test(
       q,
     )
   )
@@ -81,6 +81,8 @@ export function deadlinesFor(items: Notice[], today: string) {
     for (const fact of notice.facts) {
       const iso = fact.iso
       if (!iso || iso < today || !isClosingDate(fact)) continue
+      const source = notice.pages[fact.page - 1]
+      if (!source || (source.ocr && (source.confidence ?? 0) < 65)) continue
       const key = notice.id + '/' + iso
       if (!dates.has(key)) dates.set(key, { notice, fact, iso, key })
     }

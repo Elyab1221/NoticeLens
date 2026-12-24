@@ -40,6 +40,10 @@
   color: #49564c;
   font-weight: 510;
 }
+.sidebar nav a span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .sidebar nav a:hover,
 .side-foot a:hover,
 .list-item:hover,

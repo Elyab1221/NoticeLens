@@ -164,6 +164,7 @@ npm.cmd run test:screenshots
 npm.cmd run test:ui
 npm.cmd run test:provider
 npm.cmd run test:responsive
+npm.cmd run test:large-text
 npm.cmd run test:install
 ```
 

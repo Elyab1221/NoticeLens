@@ -264,11 +264,15 @@
   .app-bar .brand img {
     width: 25px;
   }
-  .app-bar .brand {
-    font-size: 1rem;
+  .app-bar {
+    flex-wrap: wrap;
+  }
+  .app-bar > div {
+    margin-inline-start: auto;
   }
   .app-bar .status {
-    max-width: 64px;
+    max-width: 66px;
+    overflow-wrap: anywhere;
   }
   .reminder-choices button {
     font-size: 0.81rem;

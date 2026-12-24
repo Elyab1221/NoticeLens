@@ -15,7 +15,7 @@ export const detect = (text: string): Language =>
   (text.match(/[\u1200-\u137f]/g)?.length || 0) > (text.match(/[a-z]/gi)?.length || 0) ? 'am' : 'en'
 export function normalizeDate(raw: string, quote: string) {
   if (
-    /ዓ\.?ም|ዓመተ|E\.?C\.?\b|Ethiopian calendar|tentative|approximate|subject to change|በግምት/i.test(
+    /ዓ\.?ም|ዓመተ|(?<![a-z])E\.?C\.?(?![a-z])|Ethiopian calendar|tentative|approximate|subject to change|በግምት/i.test(
       quote,
     )
   )

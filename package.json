@@ -14,6 +14,7 @@
     "test:reminders": "node tests/reminders.mjs",
     "test:background": "node tests/background.mjs",
     "test:responsive": "node tests/responsive.mjs",
+    "test:large-text": "node tests/large-text.mjs",
     "test:install": "node tests/install.mjs",
     "test:provider": "node tests/provider-flow.mjs",
     "test:extraction": "node tests/stage.mjs",

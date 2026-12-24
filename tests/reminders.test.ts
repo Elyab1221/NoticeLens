@@ -54,6 +54,27 @@ test('only unambiguous closing dates produce deduplicated reminders, including A
   )
 })
 
+test('December abbreviations are distinct from Ethiopian calendar markers and opening dates', () => {
+  const n = fromText(
+    [
+      'Application deadline: 25 Dec 2026',
+      'Applications open by 21 Dec 2026.',
+      'The registration deadline is not 20 Dec 2026.',
+      'Apply by 25 Dec 2027 E.C.',
+      'Submit by 25 December 2027 EC.',
+    ].join('\n'),
+  )
+  assert.deepEqual(
+    deadlinesFor([n], '2026-12-20').map((d) => d.iso),
+    ['2026-12-25'],
+  )
+  assert.equal(
+    deadlinesFor([{ ...n, pages: [{ ...n.pages[0], ocr: true, confidence: 32 }] }], '2026-12-20')
+      .length,
+    0,
+  )
+})
+
 test('device calendar, custom time, catch-up and exact boundaries', () => {
   const local = (day: number, hour = 9, minute = 0) =>
     new Date(2027, 2, day, hour, minute).getTime()
