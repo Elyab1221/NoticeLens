@@ -11,13 +11,15 @@ NoticeLens is a bilingual **English and Amharic** reading workspace that turns d
 
 ## Why I Built It
 
-In Ethiopia, critical opportunities—scholarships, university admissions, registration deadlines, and school notices—often arrive as multi-page PDFs, scanned handouts, or phone photos in English or Amharic. Important details are easy to miss:
+The idea for **NoticeLens** came from personal experience: I missed deadlines because important details were buried inside announcements and documents. When I saw **AIGEN Hackathon 2026** (*"Build with AI. Solve Real Problems."*), I decided to build something to fix that problem for real.
+
+For students in Ethiopia, opportunities like scholarships, university admissions, registration notices, and school announcements often arrive as multi-page PDFs, scanned handouts, or phone photos in English or Amharic. Key details are easy to overlook:
 
 - Deadlines and dates written in different formats or calendars
 - Eligibility rules, exceptions, and required vs. optional documents
 - Dense institutional phrasing that is slow to scan on a phone or under poor connectivity
 
-**NoticeLens** addresses this problem by combining on-device document extraction (including English + Amharic OCR), clickable source-sentence verification, optional consent-gated Gemini AI analysis and translation, and offline-first storage so students can keep and check their notices without staying online.
+**NoticeLens** turns those documents into structured, source-linked findings, optional consent-gated Gemini explanations and translations, and offline checklists—so important deadlines and steps are harder to miss.
 
 ---
 
