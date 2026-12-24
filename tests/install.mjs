@@ -1,0 +1,60 @@
+import { chromium } from 'playwright-core'
+import { base, exe, choose } from './launch.mjs'
+import assert from 'node:assert/strict'
+import { mkdtempSync } from 'node:fs'
+const profile = mkdtempSync('test-results/pwa-')
+const context = await chromium.launchPersistentContext(profile, {
+  executablePath: exe,
+  headless: true,
+  args: ['--disable-os-integration', '--disable-features=WebAppEnableShortcutMenuIcons'],
+})
+let installed = false
+let browserSession
+const app = { manifestId: base + '/' }
+try {
+  const p = context.pages()[0] || (await context.newPage())
+  p.setDefaultTimeout(18000)
+  const s = await context.newCDPSession(p)
+  await p.goto(base + '/#new')
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller)
+  const errors = await s.send('Page.getInstallabilityErrors')
+  console.log('Installability checks', errors)
+  assert.deepEqual(errors.installabilityErrors, [])
+  assert.deepEqual((await s.send('Page.getAppManifest')).errors, [])
+  await choose(p, 'scholarship.pdf')
+  await p.getByText('Save offline', { exact: true }).click()
+  await p.waitForSelector('.doc-meta .saved')
+  browserSession = await context.browser().newBrowserCDPSession()
+  await browserSession.send('PWA.install', { ...app, installUrlOrBundleUrl: base + '/' })
+  installed = true
+  await browserSession.send('PWA.changeAppUserSettings', { ...app, displayMode: 'standalone' })
+  const open = async () => {
+    const event = context.waitForEvent('page', { timeout: 12000 })
+    await browserSession.send('PWA.launch', app)
+    const win = await event
+    await win.waitForSelector('.list-item a', { timeout: 15000 })
+    return win
+  }
+  const first = await open()
+  await first.close()
+  await context.setOffline(true)
+  const next = await open()
+  assert(await next.evaluate(() => matchMedia('(display-mode: standalone)').matches))
+  console.log('Standalone app window verified')
+  await next.locator('.list-item a').first().click()
+  await next.waitForSelector('.reader')
+  await next.getByRole('button', { name: 'Checklist', exact: true }).first().click()
+  await next.locator('input[type=checkbox]').first().check()
+  await next.waitForSelector('.task.done')
+  await next.close()
+  console.log('Installed app relaunched offline with saved notice and working checklist')
+} catch (e) {
+  console.log('Install test error', e.message.slice(0, 300))
+  process.exitCode = 1
+} finally {
+  if (installed && browserSession)
+    await browserSession
+      .send('PWA.uninstall', app)
+      .catch((e) => console.log(e.message.slice(0, 80)))
+  await context.close().catch(() => {})
+}

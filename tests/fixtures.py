@@ -1,0 +1,38 @@
+"""Generate local test documents. All examples are fictional."""
+from pathlib import Path
+from reportlab.pdfgen import canvas
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from PIL import Image,ImageDraw,ImageFont
+
+out=Path('test-results')
+out.mkdir(exist_ok=True)
+def pdf(name,pages,font='Helvetica'):
+ c=canvas.Canvas(str(out/name))
+ for lines in pages:
+  c.setFont(font,15)
+  for i,line in enumerate(lines): c.drawString(50,760-i*34,line)
+  c.showPage()
+ c.save()
+
+lines=['University Scholarship Notice','Students must have a minimum GPA of 3.5.','Submit your transcript and a recommendation letter.','A personal statement is optional.','The application deadline is 15 March 2027.']
+pdf('scholarship.pdf',[lines[:2],lines[2:]])
+pdf('school.pdf',[['School Announcement','All grade 10 students must attend orientation.','The new term timetable will be shared in class.']])
+pdf('unclear.pdf',[['University Admission Notice','Submit your application by 03/04/2027.','The interview date is to be confirmed.']])
+pdf('long.pdf',[['School Application Form','Please bring your ID.']]*21)
+pdfmetrics.registerFont(TTFont('Ethiopic','C:/Windows/Fonts/nyala.ttf'))
+am=['የትምህርት ቤት ማስታወቂያ','ተማሪዎች መታወቂያ ይዘው ይምጡ።','እስከ መጋቢት 15 ቀን 2019 ዓ.ም ድረስ ይመዝገቡ።']
+pdf('amharic.pdf',[am],'Ethiopic')
+blank=Image.new('RGB',(1550,680),'white')
+blank.save(out/'blank.png')
+for name,words,font in [('school.png',lines,'arial.ttf'),('amharic.jpg',am,'nyala.ttf')]:
+ img=blank.copy()
+ draw=ImageDraw.Draw(img)
+ for i,line in enumerate(words):draw.text((70,60+100*i),line,'black',font=ImageFont.truetype('C:/Windows/Fonts/'+font,48))
+ img.save(out/name)
+c=canvas.Canvas(str(out/'scanned.pdf'),pagesize=(800,420))
+c.drawImage(str(out/'school.png'),0,0,width=800,height=351)
+c.showPage();c.save()
+(out/'invalid.pdf').write_bytes(b'not a PDF')
+(out/'broken.pdf').write_bytes(b'%PDF-1.7\ncorrupt')
+(out/'empty.jpg').write_bytes(b'')

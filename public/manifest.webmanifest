@@ -1,0 +1,11 @@
+{
+  "name":"NoticeLens","short_name":"NoticeLens",
+  "description":"Understand important notices in English and Amharic.",
+  "start_url":"/#overview","scope":"/","id":"/",
+  "display":"standalone","theme_color":"#145844","background_color":"#faf9f4",
+  "icons":[
+    {"src":"/icon-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"/icon-512.png","sizes":"512x512","type":"image/png"},
+    {"src":"/icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}

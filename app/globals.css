@@ -1,0 +1,200 @@
+@import 'tailwindcss' source(none);
+@source "../components";
+@source "../app";
+:root {
+  --bg: #faf9f4;
+  --paper: #fffefa;
+  --ink: #1f2b25;
+  --muted: #58645d;
+  --line: #dedfd6;
+  --pine: #145844;
+  --deep: #0b4435;
+  --mint: #e6f0e9;
+  --stone: #f2f2eb;
+  --amber: #845006;
+  --honey: #fff0ce;
+  --error: #952d24;
+  --serif: 'Fraunces', 'Noto Sans Ethiopic Variable', Georgia, serif;
+  --sans: 'Inter Variable', 'Noto Sans Ethiopic Variable', Nyala, Arial, sans-serif;
+  --shadow: 0 14px 50px #2338280b, 0 3px 8px #23382806;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 1rem/1.58 var(--sans);
+  letter-spacing: -0.01em;
+}
+h1,
+h2,
+h3,
+p,
+blockquote {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+h1,
+h2,
+.display {
+  font: 400 2.4rem/1.14 var(--serif);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 1.65rem;
+  letter-spacing: -0.03em;
+}
+h3 {
+  font-size: 1rem;
+  font-weight: 630;
+}
+:lang(am) {
+  letter-spacing: normal;
+}
+html:lang(am) :is(h1, h2, .display) {
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+a,
+button,
+select,
+input,
+label {
+  touch-action: manipulation;
+}
+a,
+button,
+select,
+summary,
+input[type='checkbox'] {
+  cursor: pointer;
+}
+button,
+a {
+  transition:
+    background-color 0.16s,
+    color 0.16s,
+    border-color 0.16s,
+    opacity 0.16s;
+}
+button:active:not(:disabled),
+a:active {
+  opacity: 0.76;
+}
+:focus-visible {
+  outline: 3px solid #28785c;
+  outline-offset: 3px;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+svg.lucide {
+  width: 1.2rem;
+  height: 1.2rem;
+  stroke-width: 1.8;
+  flex-shrink: 0;
+}
+.btn {
+  font-weight: 575;
+  font-size: 0.91rem;
+  line-height: 1.35;
+  border-radius: 9px;
+  padding: 10px 18px;
+  min-height: 44px;
+  text-align: center;
+  border: 1px solid transparent;
+}
+.btn.solid {
+  background: var(--pine);
+  color: white;
+  box-shadow: 0 2px 3px #1637280c;
+}
+.btn.solid:hover {
+  background: var(--deep);
+}
+.btn.outline-btn {
+  border-color: #c9d0c8;
+  background: var(--paper);
+  color: var(--deep);
+}
+.btn.ghost,
+.link-btn {
+  color: var(--pine);
+}
+.btn.ghost:hover,
+.btn.outline-btn:hover {
+  background: var(--mint);
+  border-color: #c0d2c4;
+}
+.btn.danger {
+  background: var(--error);
+  color: white;
+}
+.btn.link-btn {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 8px 2px;
+}
+.btn.lg {
+  min-height: 52px;
+  padding: 14px 23px;
+  font-size: 0.98rem;
+  gap: 11px;
+}
+.btn.sm {
+  font-size: 0.86rem;
+  padding: 9px 13px;
+}
+.btn.icon-btn {
+  padding: 0;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+}
+.hero {
+  text-align: center;
+  position: relative;
+  isolation: isolate;
+  padding: clamp(44px, 5vw, 76px) 18px 62px;
+}
+.hero h1 {
+  font-size: clamp(3rem, 6.1vw, 5.65rem);
+  line-height: 1.01;
+  letter-spacing: -0.057em;
+}
+.hero em {
+  color: var(--pine);
+}
+.hero > p {
+  max-width: 610px;
+  margin: 23px auto 28px;
+  font-size: clamp(1rem, 1.36vw, 1.15rem);
+  color: #4e5951;
+  line-height: 1.58;
+  letter-spacing: -0.014em;
+}
+.hero:before {
+  content: '';
+  position: absolute;
+  inset: auto 0 -112px;
+  height: min(35vw, 640px);
+  z-index: -1;
+  background: url('/highlands.webp') center bottom/100% 100% no-repeat;
+  mix-blend-mode: multiply;
+  opacity: 0.73;
+  filter: saturate(0.63);
+  mask-image: linear-gradient(black 67%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

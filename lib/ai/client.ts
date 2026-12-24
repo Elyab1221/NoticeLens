@@ -1,0 +1,58 @@
+import type { RequestData } from './schemas'
+import type { T } from '../types'
+export async function gemini<R>(
+  data: RequestData,
+  key: string,
+  t: T,
+  signal?: AbortSignal,
+): Promise<R> {
+  const messages: Record<string, string> = {
+    quota: t(
+      'Gemini request limit reached. Try again later or check your quota.',
+      'የGemini ጥያቄ ገደብ ተሟልቷል። ቆይተው ይሞክሩ።',
+    ),
+    missing: t(
+      'No Gemini key configured. Add a session key in Settings to use AI.',
+      'የGemini ቁልፍ የለም። በቅንብሮች ስር ቁልፍ ያስገቡ።',
+    ),
+    credentials: t(
+      'Gemini rejected this request. Check your key and model access in Settings.',
+      'Gemini ጥያቄውን አልተቀበለም። ቁልፉን ያረጋግጡ።',
+    ),
+    model: t(
+      'This Gemini model is unavailable. Check the server configuration.',
+      'የGemini ሞዴሉ አልተገኘም።',
+    ),
+    invalid_response: t(
+      'The response could not be verified against the source. No changes made.',
+      'መልሱ ከምንጩ ጋር አልተዛመደም። ለውጥ አልተደረገም።',
+    ),
+    network: t(
+      'Could not reach Gemini. Keep reading locally and try again when connected.',
+      'Gemini አልተገናኘም። በመሣሪያዎ ያንብቡና ቆይተው ይሞክሩ።',
+    ),
+    input: t('Check the text length and try again.', 'የጽሑፉን ርዝመት ያረጋግጡ።'),
+    size: t('This request is too large. Try a shorter document.', 'ጥያቄው ረጅም ነው። አጠር ያለ ሰነድ ይሞክሩ።'),
+  }
+  if (!navigator.onLine) throw Error(messages.network)
+  let response: Response
+  try {
+    response = await fetch('/api/gemini', {
+      method: 'POST',
+      cache: 'no-store',
+      signal,
+      redirect: 'error',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-NoticeLens': 'consent',
+        ...(key ? { 'X-Session-Key': key } : {}),
+      },
+      body: JSON.stringify(data),
+    })
+  } catch {
+    throw Error(messages.network)
+  }
+  const result = await response.json().catch(() => null)
+  if (!response.ok || !result) throw Error(messages[result?.error] || messages.network)
+  return result
+}

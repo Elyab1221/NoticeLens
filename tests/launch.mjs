@@ -1,0 +1,27 @@
+import { chromium } from 'playwright-core'
+import { mkdirSync, existsSync } from 'node:fs'
+export const base = process.env.BASE_URL || 'http://127.0.0.1:3210'
+export const exe =
+  process.env.CHROME_PATH ||
+  [
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    '/usr/bin/chromium',
+    '/usr/bin/google-chrome',
+  ].find(existsSync)
+export async function launch() {
+  mkdirSync('test-results', { recursive: true })
+  return chromium.launch({ executablePath: exe, headless: true })
+}
+export async function shot(page, name) {
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({
+    path: 'test-results/' + name + '.png',
+    fullPage: true,
+    animations: 'disabled',
+  })
+}
+export async function choose(page, file) {
+  await page.locator('input[type=file]').setInputFiles('test-results/' + file)
+  await page.getByRole('button', { name: 'Read document' }).click({ timeout: 30000 })
+}
