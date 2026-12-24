@@ -35,6 +35,14 @@ For students in Ethiopia, opportunities like scholarships, university admissions
 
 ---
 
+## Deadline reminders
+
+Save a notice, then open the bell in the workspace or go to **Settings → Deadline reminders**. By default, NoticeLens reminds you three days before, one day before and on the due date at 09:00 on your device. Choose other days, add a custom lead time from 1 to 365 days and select **Save schedule**. You can switch reminders off or dismiss a single alert without cancelling the next one.
+
+- The bell and banner work offline. Only clear, dated closing instructions in saved notices qualify. Verify OCR results, calendars and actual cutoff times against the source. NoticeLens never converts an ambiguous date into an alarm.
+- Device alerts require permission. They hide document text and titles. A browser can suspend a tab, so the latest outstanding reminder for a still-current deadline also appears when you reopen NoticeLens.
+- For alerts with the app closed and no connection, **Download calendar reminders** and import the file into a calendar that supports local alarms. The file includes dates and links to this device’s notices. It excludes document text and titles. Check alarm settings in your calendar. Imported events are independent copies and must be updated or removed there after changes.
+
 ## Quick Demo
 
 1. Select **See how it works** on the landing page. In the fictional scholarship example, choose a highlight to find its source sentence or select a sentence to see the matching detail. Turn to **Translation** to compare English and Amharic, or mark a step in **Checklist** and select **Open in reader**. The sample uses no Gemini requests. Its checklist stays in this tab until you reload or close it, and the example stays out of your saved notices.
@@ -148,6 +156,7 @@ Run the isolated Chromium browser checks against a running production server (`h
 ```powershell
 python tests/fixtures.py
 npm.cmd run test:landing
+npm.cmd run test:reminders
 npm.cmd run test:extraction
 npm.cmd run test:screenshots
 npm.cmd run test:ui

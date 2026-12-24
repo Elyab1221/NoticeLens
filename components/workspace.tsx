@@ -1,4 +1,5 @@
 'use client'
+import { ReminderSettingsLink } from './reminders'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -291,6 +292,7 @@ export function Reader({
                     'ቀኖች እንደተጻፉ ቀርበዋል። ዓመቱንና ሰዓቱን ከቢሮው ያረጋግጡ።',
                   )}
                 </p>
+                {saved && <ReminderSettingsLink />}
                 <Findings {...basic} items={clauses('date')} />
               </section>
             )}

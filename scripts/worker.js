@@ -1,4 +1,25 @@
 /* Never cache a document, object URL, API call, or arbitrary navigation. */
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const target = event.notification.data?.target
+  const safe = /^(?:notice\/[\w-]+\/dates|reminders|settings\/reminders)$/.test(target)
+    ? target
+    : 'overview'
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window' })
+      const current = windows.find((w) => new URL(w.url).pathname === '/')
+      if (current) {
+        // A hash navigation preserves an unsaved scan and session-only API key.
+        await current.focus()
+        current.postMessage({ type: 'nl:open', target: safe })
+      } else {
+        await self.clients.openWindow('/#' + safe)
+      }
+    })(),
+  )
+})
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {

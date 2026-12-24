@@ -4,6 +4,7 @@ import { HardDrive, Download } from 'lucide-react'
 import { useLanguage, LanguageSwitcher } from './common'
 import { Button } from './ui/button'
 import { setSetting, bytesOf, readableBytes } from '@/lib/database'
+import { ReminderSettings } from './reminder-settings'
 import { GeminiKeyForm } from './gemini-key'
 import type { Notice } from '@/lib/types'
 type SettingsProps = {
@@ -69,6 +70,7 @@ export function Settings({ name, setName, online, apiKey, setKey, items, ready }
           <p role="status">{local}</p>
         </form>
       </section>
+      <ReminderSettings />
       <section>
         <h2>Google Gemini</h2>
         <p>

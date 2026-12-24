@@ -7,6 +7,7 @@ import './globals.css'
 import './landing.css'
 import './workspace.css'
 import './reader.css'
+import './reminders.css'
 export const metadata: Metadata = {
   title: 'NoticeLens — Understand every important notice',
   description: "Don't just read a document. Understand it.",

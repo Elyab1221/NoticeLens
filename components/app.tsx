@@ -9,9 +9,10 @@ import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
 import { example } from '@/lib/example'
 import type { Language, Notice, T } from '@/lib/types'
-import { db, savedNotices, setting, setSetting } from '@/lib/database'
+import { db, deleteNotice, savedNotices, setting, setSetting } from '@/lib/database'
 import { Reader } from './workspace'
 import { Settings } from './preferences'
+import { ReminderBanner, ReminderProvider } from './reminders'
 import { GeminiKeyButton } from './gemini-key'
 import { useNoticeRequests } from './use-notice-requests'
 
@@ -85,12 +86,21 @@ export function NoticeApp() {
         setReady(false)
       }
     }
+    const openReminder = (e: MessageEvent) => {
+      if (
+        e.data?.type === 'nl:open' &&
+        /^(?:notice\/[\w-]+\/dates|reminders|settings\/reminders|overview)$/.test(e.data.target)
+      )
+        location.hash = e.data.target
+    }
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', openReminder)
       navigator.serviceWorker.addEventListener('controllerchange', checkReady)
       navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(checkReady)
       navigator.serviceWorker.ready.then(checkReady)
     }
     return () => {
+      navigator.serviceWorker?.removeEventListener('message', openReminder)
       navigator.serviceWorker?.removeEventListener('controllerchange', checkReady)
       window.removeEventListener('hashchange', navigate)
       window.removeEventListener('online', connection)
@@ -151,7 +161,7 @@ export function NoticeApp() {
   async function removeNotice() {
     if (!removing) return
     try {
-      await db.notices.delete(removing.id)
+      await deleteNotice(removing.id)
       if (path === 'notice') location.hash = 'notices'
       remove(undefined)
       warn('')
@@ -231,135 +241,143 @@ export function NoticeApp() {
         },
       }}
     >
-      <a
-        className="sr-only focus:not-sr-only"
-        href="#main"
-        onClick={(e) => {
-          e.preventDefault()
-          document.getElementById('main')?.focus()
-        }}
-      >
-        {t('Skip to content', 'ወደ ይዘቱ ይሂዱ')}
-      </a>
-      {path === 'home' ? (
-        <>
-          {uploadNotice}
-          {requestNotice}
-          <Landing section={id} checked={exampleChecks} onCheck={setExampleChecks} />
-        </>
-      ) : (
-        <AppShell path={path} online={online} items={items} ready={ready}>
-          {uploadNotice}
-          {requestNotice}
-          {(warning || storageError) && <ErrorState>{warning || storageError}</ErrorState>}
-          {draft && draft.id !== id && !requests.jobs.has(draft.id) && (
-            <div className="draft-line">
-              <a href={'#notice/' + draft.id}>
-                {t('Resume unsaved notice', 'ያልተቀመጠ ሰነድ ይክፈቱ')} · {draft.title}
-              </a>
-              <Button size="sm" variant="ghost" onClick={() => remove(draft)}>
-                {t('Discard', 'አስወግድ')}
-              </Button>
-            </div>
-          )}
-          {path === 'overview' ? (
-            <Overview items={items} name={name} loading={saved === undefined} uploader={uploader} />
-          ) : path === 'new' ? (
-            <NewAnalysis>{uploader}</NewAnalysis>
-          ) : path === 'settings' ? (
-            <Settings {...{ name, setName, online, apiKey, setKey, items, ready }} />
-          ) : path === 'notice' && notice ? (
-            <Reader
-              key={id}
-              {...{ notice, category, online, apiKey, setKey, update, saving, remove, requests }}
-              saved={!!current}
-            />
-          ) : saved === undefined ? (
-            <ProcessingState>{t('Opening your notices…', 'በመክፈት ላይ…')}</ProcessingState>
-          ) : path === 'notices' || path === 'offline' ? (
-            <Library items={items} offline={path === 'offline'} remove={remove} />
-          ) : (
-            <div className="container-page">
-              <EmptyState title={t('Notice unavailable', 'ሰነዱ አልተገኘም')} action>
-                {t(
-                  'This notice was not saved in this browser, or has been deleted.',
-                  'ሰነዱ በዚህ አሳሽ አልተቀመጠም ወይም ተሰርዟል።',
-                )}
-              </EmptyState>
-            </div>
-          )}
-        </AppShell>
-      )}
-      <Dialog
-        open={!!pending && !!draft && onUploader}
-        onClose={() => replaceDraft(undefined)}
-        title={t('Replace the unsaved notice?', 'ያልተቀመጠውን ሰነድ ይተኩ?')}
-        description={t(
-          'This draft will be lost. You can save it before opening the new file.',
-          'አሁን ያለው ሰነድ ይጠፋል። አዲሱን ከመክፈትዎ በፊት ያስቀምጡ።',
+      <ReminderProvider items={items} route={route}>
+        <a
+          className="sr-only focus:not-sr-only"
+          href="#main"
+          onClick={(e) => {
+            e.preventDefault()
+            document.getElementById('main')?.focus()
+          }}
+        >
+          {t('Skip to content', 'ወደ ይዘቱ ይሂዱ')}
+        </a>
+        {path === 'home' ? (
+          <>
+            {uploadNotice}
+            {requestNotice}
+            <ReminderBanner />
+            <Landing section={id} checked={exampleChecks} onCheck={setExampleChecks} />
+          </>
+        ) : (
+          <AppShell path={path} online={online} items={items} ready={ready}>
+            {uploadNotice}
+            {requestNotice}
+            {(warning || storageError) && <ErrorState>{warning || storageError}</ErrorState>}
+            {draft && draft.id !== id && !requests.jobs.has(draft.id) && (
+              <div className="draft-line">
+                <a href={'#notice/' + draft.id}>
+                  {t('Resume unsaved notice', 'ያልተቀመጠ ሰነድ ይክፈቱ')} · {draft.title}
+                </a>
+                <Button size="sm" variant="ghost" onClick={() => remove(draft)}>
+                  {t('Discard', 'አስወግድ')}
+                </Button>
+              </div>
+            )}
+            {path === 'overview' ? (
+              <Overview
+                items={items}
+                name={name}
+                loading={saved === undefined}
+                uploader={uploader}
+              />
+            ) : path === 'new' ? (
+              <NewAnalysis>{uploader}</NewAnalysis>
+            ) : path === 'settings' ? (
+              <Settings {...{ name, setName, online, apiKey, setKey, items, ready }} />
+            ) : path === 'notice' && notice ? (
+              <Reader
+                key={id}
+                {...{ notice, category, online, apiKey, setKey, update, saving, remove, requests }}
+                saved={!!current}
+              />
+            ) : saved === undefined ? (
+              <ProcessingState>{t('Opening your notices…', 'በመክፈት ላይ…')}</ProcessingState>
+            ) : path === 'notices' || path === 'offline' ? (
+              <Library items={items} offline={path === 'offline'} remove={remove} />
+            ) : (
+              <div className="container-page">
+                <EmptyState title={t('Notice unavailable', 'ሰነዱ አልተገኘም')} action>
+                  {t(
+                    'This notice was not saved in this browser, or has been deleted.',
+                    'ሰነዱ በዚህ አሳሽ አልተቀመጠም ወይም ተሰርዟል።',
+                  )}
+                </EmptyState>
+              </div>
+            )}
+          </AppShell>
         )}
-        close={t('Close', 'ዝጋ')}
-      >
-        <div className="buttons">
-          <Button
-            disabled={saving || (!!draft && requests.jobs.get(draft.id)?.status === 'waiting')}
-            onClick={async () => {
-              if (draft && pending && (await update(draft, true))) {
-                showDraft(pending)
+        <Dialog
+          open={!!pending && !!draft && onUploader}
+          onClose={() => replaceDraft(undefined)}
+          title={t('Replace the unsaved notice?', 'ያልተቀመጠውን ሰነድ ይተኩ?')}
+          description={t(
+            'This draft will be lost. You can save it before opening the new file.',
+            'አሁን ያለው ሰነድ ይጠፋል። አዲሱን ከመክፈትዎ በፊት ያስቀምጡ።',
+          )}
+          close={t('Close', 'ዝጋ')}
+        >
+          <div className="buttons">
+            <Button
+              disabled={saving || (!!draft && requests.jobs.get(draft.id)?.status === 'waiting')}
+              onClick={async () => {
+                if (draft && pending && (await update(draft, true))) {
+                  showDraft(pending)
+                  replaceDraft(undefined)
+                }
+              }}
+            >
+              {t('Save and continue', 'አስቀምጥና ቀጥል')}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={saving}
+              onClick={() => {
+                if (draft) requests.stop(draft.id)
+                if (pending) showDraft(pending)
                 replaceDraft(undefined)
-              }
-            }}
-          >
-            {t('Save and continue', 'አስቀምጥና ቀጥል')}
-          </Button>
-          <Button
-            variant="destructive"
-            disabled={saving}
-            onClick={() => {
-              if (draft) requests.stop(draft.id)
-              if (pending) showDraft(pending)
-              replaceDraft(undefined)
-            }}
-          >
-            {t('Discard and continue', 'አስወግድና ቀጥል')}
-          </Button>
-          <Button variant="ghost" disabled={saving} onClick={() => replaceDraft(undefined)}>
-            {t('Cancel', 'ተው')}
-          </Button>
-        </div>
-      </Dialog>
-      <Dialog
-        open={!!removing}
-        onClose={() => remove(undefined)}
-        title={t('Remove this notice?', 'ሰነዱን ያስወግዱ?')}
-        close={t('Close', 'ዝጋ')}
-        description={
-          (removing?.title || '') +
-          t(
-            ' and its analysis, translations and checklist will be removed from this browser. This cannot be undone.',
-            ' እና ትንታኔው፣ ትርጉሙ እና የሥራ ዝርዝሩ ከዚህ አሳሽ ይሰረዛሉ። መመለስ አይቻልም።',
-          )
-        }
-      >
-        <div className="buttons">
-          <Button variant="outline" onClick={() => remove(undefined)}>
-            {t('Cancel', 'ተው')}
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={() => {
-              if (removing) requests.stop(removing.id)
-              if (draft && draft.id === removing?.id) {
-                setDraft(undefined)
-                remove(undefined)
-                if (id === draft.id) location.hash = 'overview'
-              } else void removeNotice()
-            }}
-          >
-            {t('Remove permanently', 'ሙሉ በሙሉ ሰርዝ')}
-          </Button>
-        </div>
-      </Dialog>
+              }}
+            >
+              {t('Discard and continue', 'አስወግድና ቀጥል')}
+            </Button>
+            <Button variant="ghost" disabled={saving} onClick={() => replaceDraft(undefined)}>
+              {t('Cancel', 'ተው')}
+            </Button>
+          </div>
+        </Dialog>
+        <Dialog
+          open={!!removing}
+          onClose={() => remove(undefined)}
+          title={t('Remove this notice?', 'ሰነዱን ያስወግዱ?')}
+          close={t('Close', 'ዝጋ')}
+          description={
+            (removing?.title || '') +
+            t(
+              ' and its analysis, translations, checklist and reminders will be removed from this browser. Imported calendar events must be removed separately. This cannot be undone.',
+              ' እና ትንታኔው፣ ትርጉሙ፣ የሥራ ዝርዝሩና ማስታወሻዎቹ ከዚህ አሳሽ ይሰረዛሉ። ወደ ቀን መቁጠሪያ ያስገቧቸውን ለብቻ ይሰርዙ። መመለስ አይቻልም።',
+            )
+          }
+        >
+          <div className="buttons">
+            <Button variant="outline" onClick={() => remove(undefined)}>
+              {t('Cancel', 'ተው')}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (removing) requests.stop(removing.id)
+                if (draft && draft.id === removing?.id) {
+                  setDraft(undefined)
+                  remove(undefined)
+                  if (id === draft.id) location.hash = 'overview'
+                } else void removeNotice()
+              }}
+            >
+              {t('Remove permanently', 'ሙሉ በሙሉ ሰርዝ')}
+            </Button>
+          </div>
+        </Dialog>
+      </ReminderProvider>
     </LanguageContext.Provider>
   )
 }

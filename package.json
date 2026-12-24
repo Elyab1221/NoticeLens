@@ -11,6 +11,7 @@
     "test": "tsx --test tests/*.test.ts",
     "test:ui": "node tests/browser.mjs",
     "test:landing": "node tests/landing.mjs",
+    "test:reminders": "node tests/reminders.mjs",
     "test:responsive": "node tests/responsive.mjs",
     "test:install": "node tests/install.mjs",
     "test:provider": "node tests/provider-flow.mjs",

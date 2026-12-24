@@ -1,0 +1,325 @@
+'use client'
+
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Bell, BellOff, CalendarClock, ChevronRight, Settings2, X } from 'lucide-react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  defaultReminders,
+  deadlinesFor,
+  dueLabel,
+  localDay,
+  reminderPreferences,
+  schedule,
+  type Reminder,
+  type ReminderPreferences,
+} from '@/lib/reminders'
+import { markReminders, reminderReceipts, setting, setSetting } from '@/lib/database'
+import { notificationPermission, notifyDevice, type Permission } from '@/lib/device-alerts'
+import type { Notice } from '@/lib/types'
+import { useLanguage } from './common'
+import { Dialog } from './ui/dialog'
+import { Button } from './ui/button'
+
+function useSchedule(items: Notice[]) {
+  const { t } = useLanguage()
+  const [clock, tick] = useState(0)
+  const [prefs, configure] = useState(defaultReminders)
+  const [permission, setPermission] = useState<Permission>('unsupported')
+  const [open, show] = useState(false)
+  const [error, report] = useState<'storage' | 'device' | ''>('')
+  const receipts = useLiveQuery(reminderReceipts, [])
+  const [hidden, hide] = useState<string[]>([])
+
+  useEffect(() => {
+    function refresh() {
+      tick(Date.now())
+      setPermission(notificationPermission())
+    }
+    function read() {
+      configure(reminderPreferences(setting('reminders')))
+      refresh()
+    }
+    function changed(e: StorageEvent) {
+      if (!e.key || e.key === 'nl:reminders') read()
+    }
+    read()
+    window.addEventListener('storage', changed)
+    window.addEventListener('focus', refresh)
+    window.addEventListener('pageshow', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('storage', changed)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('pageshow', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
+  useEffect(() => {
+    if (!clock) return
+    // Align to a minute boundary. A suspended tab checks again as soon as it resumes.
+    const timer = window.setTimeout(() => tick(Date.now()), 60000 - (Date.now() % 60000) + 10)
+    return () => window.clearTimeout(timer)
+  }, [clock])
+  const today = localDay(new Date(clock))
+  const dates = useMemo(() => (clock ? deadlinesFor(items, today) : []), [items, today, !!clock])
+  const { due, next } = useMemo(() => schedule(dates, prefs, clock), [dates, prefs, clock])
+  const active = due.filter(
+    (r) =>
+      receipts !== undefined && !receipts?.get(r.receipt)?.dismissed && !hidden.includes(r.receipt),
+  )
+  const unsent = active.filter((r) => !receipts?.get(r.receipt)?.sent)
+
+  useEffect(() => {
+    if (
+      !prefs.browser ||
+      permission !== 'granted' ||
+      !receipts ||
+      !unsent.length ||
+      error === 'device'
+    )
+      return
+    void markReminders(unsent, 'sent')
+      .then(async (claimed) => {
+        if (claimed.length) await notifyDevice(t, claimed)
+      })
+      .catch(() => report('device'))
+  }, [due, permission, prefs, receipts, error])
+
+  function save(settings: ReminderPreferences) {
+    const value = JSON.stringify(settings)
+    const ok = setSetting('reminders', value)
+    configure(reminderPreferences(value))
+    tick(Date.now())
+    setPermission(notificationPermission())
+    report(ok ? '' : 'storage')
+    return ok
+  }
+  async function dismiss(events: Reminder[]) {
+    try {
+      await markReminders(events, 'dismissed')
+    } catch {
+      hide((h) => [...h, ...events.map((r) => r.receipt)])
+      report('storage')
+    }
+  }
+  return {
+    prefs,
+    save,
+    error,
+    permission,
+    setPermission,
+    active,
+    next,
+    dates,
+    today,
+    dismiss,
+    open,
+    show,
+  }
+}
+const Context = createContext<ReturnType<typeof useSchedule> | null>(null)
+
+export function useReminders() {
+  const value = useContext(Context)
+  if (!value) throw Error('Reminders need a workspace')
+  return value
+}
+
+export function ReminderProvider({
+  items,
+  children,
+  route,
+}: {
+  items: Notice[]
+  children: ReactNode
+  route: string
+}) {
+  const value = useSchedule(items)
+  const { show } = value
+  useEffect(() => {
+    if (route === 'reminders') {
+      location.replace('#overview')
+      show(true)
+    }
+    if (route === 'settings/reminders') {
+      const id = requestAnimationFrame(() => {
+        const heading = document.getElementById('reminders')
+        heading?.focus({ preventScroll: true })
+        heading?.scrollIntoView({ block: 'start' })
+      })
+      return () => cancelAnimationFrame(id)
+    }
+  }, [route, show])
+  return (
+    <Context.Provider value={value}>
+      {children}
+      <ReminderCenter />
+    </Context.Provider>
+  )
+}
+
+export function ReminderBell() {
+  const { t } = useLanguage()
+  const { active, show, prefs } = useReminders()
+  const label = t('Deadline reminders', 'የቀነ ገደብ ማስታወሻዎች')
+  return (
+    <Button
+      className="reminder-bell"
+      variant="ghost"
+      size="icon"
+      title={label}
+      aria-label={label + (active.length ? ' · ' + active.length : '')}
+      aria-haspopup="dialog"
+      onClick={() => show(true)}
+    >
+      {prefs.enabled ? <Bell /> : <BellOff />}
+      {!!active.length && <span>{active.length > 9 ? '9+' : active.length}</span>}
+    </Button>
+  )
+}
+
+export function ReminderBanner() {
+  const { t } = useLanguage()
+  const { active, today, show, dismiss } = useReminders()
+  const [first] = active
+  if (!first) return null
+  return (
+    <div className="reminder-banner">
+      <Bell aria-hidden="true" />
+      <button type="button" onClick={() => show(true)} aria-haspopup="dialog">
+        <span role="status">
+          <b>{dueLabel(first.iso, today, t)}</b> · {first.notice.title}
+          {active.length > 1 &&
+            t(' and ' + (active.length - 1) + ' more', ' እና ' + (active.length - 1) + ' ተጨማሪ')}
+        </span>
+        <strong>
+          {t('Review', 'ይመልከቱ')}
+          <ChevronRight />
+        </strong>
+      </button>
+      <Button
+        size="icon"
+        variant="ghost"
+        onClick={() => void dismiss([first])}
+        aria-label={t('Dismiss reminder for ', 'ማስታወሻውን ዝጋ ') + first.notice.title}
+      >
+        <X />
+      </Button>
+    </div>
+  )
+}
+
+export function ReminderSettingsLink({ onClick }: { onClick?: () => void }) {
+  const { t } = useLanguage()
+  return (
+    <Button variant="link" asChild>
+      <a
+        href="#settings/reminders"
+        onClick={() => {
+          onClick?.()
+          if (location.hash === '#settings/reminders') document.getElementById('reminders')?.focus()
+        }}
+      >
+        <Settings2 />
+        {t('Reminder settings', 'የማስታወሻ ቅንብሮች')}
+      </a>
+    </Button>
+  )
+}
+
+function ReminderCenter() {
+  const { t, language } = useLanguage()
+  const { active, next, today, open, show, prefs, dismiss, error } = useReminders()
+  const close = () => show(false)
+  const description = !prefs.enabled
+    ? t('Reminders are turned off on this device.', 'በዚህ መሣሪያ ላይ ማስታወሻዎች ጠፍተዋል።')
+    : active.length
+      ? t(
+          'Check the original notice for the exact cutoff time.',
+          'ትክክለኛውን ሰዓት በዋናው ማስታወቂያ ላይ ያረጋግጡ።',
+        )
+      : next.length
+        ? t(
+            'You’re up to date. Your next reminders are below.',
+            'ሁሉንም አይተዋል። የሚቀጥሉት ማስታወሻዎች ከታች አሉ።',
+          )
+        : t(
+            'No reminders right now. Save a notice with a clear upcoming deadline to get started.',
+            'አሁን ማስታወሻ የለም። ግልጽ የሆነ መጪ ቀነ ገደብ ያለውን ማስታወቂያ ያስቀምጡ።',
+          )
+  function row(r: Reminder, current: boolean) {
+    const label = t('Dismiss reminder for ', 'ማስታወሻውን ዝጋ ') + r.notice.title
+    return (
+      <li key={r.receipt}>
+        <a href={'#notice/' + r.notice.id + '/dates'} onClick={close}>
+          <span>
+            {current
+              ? dueLabel(r.iso, today, t)
+              : new Date(r.at).toLocaleString(language === 'am' ? 'am-ET-u-ca-gregory' : 'en-GB', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  hourCycle: 'h23',
+                })}
+          </span>
+          <b>{r.notice.title}</b>
+          <small>
+            {t('Deadline', 'ቀነ ገደብ')} · {r.fact.value} · {t('Page ', 'ገጽ ')}
+            {r.fact.page}
+          </small>
+        </a>
+        {current && (
+          <Button
+            variant="ghost"
+            size="icon"
+            title={label}
+            aria-label={label}
+            onClick={() => void dismiss([r])}
+          >
+            <X />
+          </Button>
+        )}
+      </li>
+    )
+  }
+  return (
+    <Dialog
+      open={open}
+      onClose={close}
+      close={t('Close', 'ዝጋ')}
+      title={t('Deadline reminders', 'የቀነ ገደብ ማስታወሻዎች')}
+      description={description}
+    >
+      {!!active.length && <ul className="reminder-list">{active.map((r) => row(r, true))}</ul>}
+      {!!next.length && (
+        <>
+          <h3 className="next-reminders">
+            <CalendarClock />
+            {t('Scheduled on this device', 'በዚህ መሣሪያ የታቀዱ')}
+          </h3>
+          <ul className="reminder-list upcoming">{next.map((r) => row(r, false))}</ul>
+        </>
+      )}
+      {error && (
+        <p role="alert">
+          {error === 'storage'
+            ? t('Changes only apply to this session.', 'ለውጦች ለዚህ ጊዜ ብቻ ናቸው።')
+            : t(
+                'Device alert failed. In-app reminders still work.',
+                'የመሣሪያው ማሳወቂያ አልተላከም። በመተግበሪያው ውስጥ ማስታወሻዎች ይሰራሉ።',
+              )}
+        </p>
+      )}
+      <div className="buttons reminder-actions">
+        <ReminderSettingsLink onClick={close} />
+        {active.length > 1 && (
+          <Button variant="ghost" size="sm" onClick={() => void dismiss(active)}>
+            {t('Dismiss all', 'ሁሉንም ዝጋ')}
+          </Button>
+        )}
+      </div>
+    </Dialog>
+  )
+}

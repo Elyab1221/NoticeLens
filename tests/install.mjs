@@ -6,12 +6,14 @@ const profile = mkdtempSync('test-results/pwa-')
 const context = await chromium.launchPersistentContext(profile, {
   executablePath: exe,
   headless: true,
+  timezoneId: 'Africa/Addis_Ababa',
   args: ['--disable-os-integration', '--disable-features=WebAppEnableShortcutMenuIcons'],
 })
 let installed = false
 let browserSession
 const app = { manifestId: base + '/' }
 try {
+  await context.clock.setFixedTime(new Date('2027-03-10T12:00:00+03:00'))
   const p = context.pages()[0] || (await context.newPage())
   p.setDefaultTimeout(18000)
   const s = await context.newCDPSession(p)
@@ -36,18 +38,32 @@ try {
     return win
   }
   const first = await open()
+  assert.equal(await first.locator('.reminder-banner').count(), 0)
   await first.close()
+  await p.goto('about:blank')
   await context.setOffline(true)
+  await context.clock.setFixedTime(new Date('2027-03-14T12:00:00+03:00'))
   const next = await open()
   assert(await next.evaluate(() => matchMedia('(display-mode: standalone)').matches))
   console.log('Standalone app window verified')
-  await next.locator('.list-item a').first().click()
+  await next.locator('.reminder-banner').getByText('Due tomorrow').waitFor({ timeout: 10000 })
+  await next.locator('.reminder-bell').click()
+  await next.locator('.reminder-list a').first().click()
+  await next.locator('.fact.date').first().click()
+  await next.locator('.source-text mark').waitFor()
+  await next.locator('.reminder-banner .icon-btn').click()
+  await next.locator('.reminder-banner').waitFor({ state: 'detached' })
   await next.waitForSelector('.reader')
   await next.getByRole('button', { name: 'Checklist', exact: true }).first().click()
   await next.locator('input[type=checkbox]').first().check()
   await next.waitForSelector('.task.done')
   await next.close()
-  console.log('Installed app relaunched offline with saved notice and working checklist')
+  const reopened = await open()
+  assert.equal(await reopened.locator('.reminder-banner').count(), 0)
+  await reopened.close()
+  console.log(
+    'Installed app relaunched offline with reminder catch-up, evidence, dismissal and working checklist',
+  )
 } catch (e) {
   console.log('Install test error', e.message.slice(0, 300))
   process.exitCode = 1

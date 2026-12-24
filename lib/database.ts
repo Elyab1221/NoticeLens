@@ -1,13 +1,46 @@
 import Dexie, { type Table } from 'dexie'
 import type { Notice } from './types'
+import type { Reminder, Receipt } from './reminders'
 class NoticeDB extends Dexie {
   notices!: Table<Notice, string>
+  reminders!: Table<Receipt, string>
   constructor() {
     super('noticelens')
     this.version(1).stores({ notices: 'id,created' })
+    this.version(2).stores({ reminders: 'id,noticeId' })
   }
 }
 export const db = new NoticeDB()
+export function deleteNotice(id: string) {
+  return db.transaction('rw', db.notices, db.reminders, async () => {
+    await db.notices.delete(id)
+    await db.reminders.where('noticeId').equals(id).delete()
+  })
+}
+
+export async function reminderReceipts() {
+  try {
+    return new Map((await db.reminders.toArray()).map((r) => [r.id, r]))
+  } catch {
+    return null
+  }
+}
+
+// A write transaction makes the check-and-set atomic across tabs and installed windows.
+export function markReminders(reminders: Reminder[], action: 'sent' | 'dismissed') {
+  return db.transaction('rw', db.notices, db.reminders, async () => {
+    const updated: Reminder[] = []
+    for (const r of reminders) {
+      const current = await db.reminders.get(r.receipt)
+      if (current?.dismissed || current?.[action]) continue
+      if (!(await db.notices.where(':id').equals(r.notice.id).count())) continue
+      await db.reminders.put({ ...current, id: r.receipt, noticeId: r.notice.id, [action]: true })
+      updated.push(r)
+    }
+    return updated
+  })
+}
+
 export async function savedNotices() {
   try {
     return await db.notices.orderBy('created').reverse().toArray()

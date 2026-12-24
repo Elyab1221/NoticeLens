@@ -27,6 +27,7 @@ import {
   ProcessingState,
 } from './common'
 import { Button } from './ui/button'
+import { ReminderBanner, ReminderBell, useReminders } from './reminders'
 import { bytesOf, readableBytes } from '@/lib/database'
 import type { Notice, Fact } from '@/lib/types'
 
@@ -95,15 +96,17 @@ export function AppShell({
           </span>
           <div>
             <ConnectionStatus online={online} />
+            <ReminderBell />
             <LanguageSwitcher />
           </div>
         </header>
+        <ReminderBanner />
         {!online && (
           <div className="offline-info">
             <WifiOff />
             {t(
-              'Saved notices and checklists are available. New Gemini requests need a connection.',
-              'የተቀመጡ ሰነዶችንና የሥራ ዝርዝርን ይጠቀሙ። Gemini በይነመረብ ይፈልጋል።',
+              'Saved notices, checklists and reminders work offline. New Gemini requests need a connection.',
+              'የተቀመጡ ሰነዶች፣ የሥራ ዝርዝሮችና ማስታወሻዎች ያለ በይነመረብ ይሰራሉ። Gemini በይነመረብ ይፈልጋል።',
             )}
           </div>
         )}
@@ -180,26 +183,7 @@ export function Overview({
   name: string
 }) {
   const { t } = useLanguage()
-  const now = new Date()
-  const today = [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, '0'),
-    String(now.getDate()).padStart(2, '0'),
-  ].join('-')
-  const dates = items
-    .flatMap((notice) =>
-      notice.facts
-        .filter(
-          (f) =>
-            f.kind === 'date' &&
-            !f.uncertain &&
-            f.iso &&
-            f.iso >= today &&
-            /deadline|application|submit|before|no later|\bby\b|close|due|እስከ|መጨረሻ/i.test(f.quote),
-        )
-        .map((fact) => ({ notice, fact })),
-    )
-    .sort((a, b) => a.fact.iso!.localeCompare(b.fact.iso!))
+  const { dates } = useReminders()
   return (
     <div className="container-page">
       <header className="page-title">
@@ -257,7 +241,9 @@ export function Overview({
             {dates.length ? (
               dates
                 .slice(0, 5)
-                .map(({ fact, notice }, i) => <DeadlineItem key={i} fact={fact} notice={notice} />)
+                .map(({ fact, notice, key }) => (
+                  <DeadlineItem key={key} fact={fact} notice={notice} />
+                ))
             ) : (
               <p className="subtle">
                 {t(
