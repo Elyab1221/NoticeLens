@@ -22,6 +22,7 @@ export function NoticeApp() {
   const [online, setOnline] = useState(true)
   const [ready, setReady] = useState(false)
   const [draft, setDraft] = useState<Notice>()
+  const [exampleChecks, setExampleChecks] = useState<string[]>([])
   const [removing, remove] = useState<Notice>()
   const [pending, replaceDraft] = useState<Notice>()
   const [warning, warn] = useState('')
@@ -49,10 +50,15 @@ export function NoticeApp() {
   const saved = useLiveQuery(savedNotices, [])
   const items = saved || []
   const current = items.find((n) => n.id === id)
-  const notice = id === 'example' ? example : current || (draft?.id === id ? draft : undefined)
+  const notice =
+    id === 'example'
+      ? { ...example, checked: exampleChecks }
+      : current || (draft?.id === id ? draft : undefined)
   useEffect(() => {
     const navigate = () => {
-      setRoute(location.hash.slice(1) || 'home')
+      const next = location.hash.slice(1) || 'home'
+      setRoute(next)
+      if (next.startsWith('home/')) return
       window.scrollTo(0, 0)
       requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }))
     }
@@ -112,7 +118,10 @@ export function NoticeApp() {
     return () => window.removeEventListener('beforeunload', leave)
   }, [unsaved])
   async function update(n: Notice, persist = false) {
-    if (n.id === 'example') return false
+    if (n.id === 'example') {
+      setExampleChecks(n.checked)
+      return true
+    }
     warn('')
     const alreadySaved = items.some((item) => item.id === n.id)
     if (!persist && !alreadySaved) {
@@ -236,7 +245,7 @@ export function NoticeApp() {
         <>
           {uploadNotice}
           {requestNotice}
-          <Landing />
+          <Landing section={id} checked={exampleChecks} onCheck={setExampleChecks} />
         </>
       ) : (
         <AppShell path={path} online={online} items={items} ready={ready}>

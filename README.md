@@ -37,7 +37,7 @@ For students in Ethiopia, opportunities like scholarships, university admissions
 
 ## Quick Demo
 
-1. Select **See how it works** on the landing page, open the built-in fictional scholarship example, and click its deadline. The supporting sentence highlights in the reader. Switch to **Original** to compare the page.
+1. Select **See how it works** on the landing page. In the fictional scholarship example, choose a highlight to find its source sentence or select a sentence to see the matching detail. Turn to **Translation** to compare English and Amharic, or mark a step in **Checklist** and select **Open in reader**. The sample uses no Gemini requests. Its checklist stays in this tab until you reload or close it, and the example stays out of your saved notices.
 2. Open **New Analysis** or **Overview**. Choose a PDF, JPEG or PNG, or paste a screenshot with **Ctrl+V** or **Cmd+V**. Check the preview, then choose **Read document**. For an image with one language, choosing **English only** or **Amharic only** loads just that recognition model. Always verify the extracted text against the original.
 3. Optionally select **Analyze with Gemini** for a plain-language explanation, or open **Translation** for a summary or single page. Each AI operation requires explicit consent—you can use all local findings without Gemini.
 4. Select **Save offline**, open **Checklist**, and check off a task. Wait for the offline-ready indicator (desktop sidebar footer; **Settings** on mobile) before disconnecting.
@@ -147,6 +147,7 @@ Run the isolated Chromium browser checks against a running production server (`h
 
 ```powershell
 python tests/fixtures.py
+npm.cmd run test:landing
 npm.cmd run test:extraction
 npm.cmd run test:screenshots
 npm.cmd run test:ui

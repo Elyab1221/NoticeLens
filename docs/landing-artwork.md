@@ -1,0 +1,7 @@
+# Landing page artwork
+
+The maker’s story uses [student-reading.webp](../public/student-reading.webp), a 1044 × 696 WebP encoded with Sharp. The built-in image generation tool created the original illustration. The student is fictional.
+
+## Generation prompt
+
+Create an original editorial spot illustration for the story section of an Ethiopian student reading app. Horizontal 3:2 composition. A young adult Ethiopian woman student with natural hair in a neat braided bun, in a modest long-sleeve campus sweater, sitting at an outdoor study table, reading a single printed scholarship notice with quiet concentration. A notebook, pen and phone rest on the table. Three-quarter view facing right toward the paper. One small flat-topped acacia and distant Ethiopian highland ridges establish the setting with just a few light strokes. Exquisite traditional pen-and-ink book engraving, fine hand-drawn crosshatching and stipple, natural realistic anatomy. Print the entire scene in a single deep forest-green ink on a clean, almost-white ivory paper ground. The student and document are the focal point. No text, lettering, logos, signatures or border. Only short abstract ink lines on the paper. A self-contained vignette with irregular fading edges and clean blank margins on every side, suitable for placing on an ivory website. No frame, no rectangular scene, no gradients, no color fills or photographic effects.

@@ -18,6 +18,7 @@ export async function writeWorker(distDir, projectDir) {
     '/icon-512.png',
     '/apple-touch-icon.png',
     '/highlands.webp',
+    '/student-reading.webp',
     '/engine/pdf.worker.min.mjs',
     ...staticFiles.map((f) => '/_next/static/' + f),
   ]

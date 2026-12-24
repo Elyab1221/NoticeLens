@@ -1,7 +1,7 @@
 'use client'
 import { ChevronDown, Globe2, WifiOff, CheckCircle2, AlertCircle, Landmark } from 'lucide-react'
 import { createContext, useContext, useRef, useEffect, type ReactNode } from 'react'
-import type { Language, T } from '@/lib/types'
+import type { Fact, Language, T } from '@/lib/types'
 import { example } from '@/lib/example'
 import { Button } from './ui/button'
 
@@ -103,7 +103,15 @@ export function EmptyState({
     </div>
   )
 }
-export function SamplePaper({ highlight }: { highlight?: string }) {
+export function SamplePaper({
+  highlight,
+  passages,
+  onSelect,
+}: {
+  highlight?: string
+  passages?: Fact[]
+  onSelect?: (index: number) => void
+}) {
   const [name, title, ...text] = example.pages[0].text.split('\n\n')
   return (
     <article className="sample-paper" lang="en">
@@ -112,9 +120,28 @@ export function SamplePaper({ highlight }: { highlight?: string }) {
         {name}
       </div>
       <h3>{title}</h3>
-      {text.map((p) => (
-        <p key={p}>{highlight && p.includes(highlight) ? <mark>{p}</mark> : p}</p>
-      ))}
+      {text.map((p) => {
+        const i = passages?.findIndex((f) => f.quote === p) ?? -1
+        const active = !!highlight && p.includes(highlight)
+        const content = active ? <mark>{p}</mark> : p
+        return (
+          <p key={p}>
+            {onSelect && i >= 0 ? (
+              <button
+                type="button"
+                className="sample-sentence"
+                aria-pressed={active}
+                aria-controls="demo-results"
+                onClick={() => onSelect(i)}
+              >
+                {content}
+              </button>
+            ) : (
+              content
+            )}
+          </p>
+        )
+      })}
     </article>
   )
 }

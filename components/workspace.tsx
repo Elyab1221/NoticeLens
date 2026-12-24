@@ -49,7 +49,6 @@ export function Reader({
   const [textMode, setTextMode] = useState(false)
   const [mobileSource, viewSource] = useState(false)
   const [taskDialog, confirmTask] = useState<Fact>()
-  const [exampleChecks, tryChecking] = useState<string[]>([])
   const [optimistic, checkNow] = useState<string[]>()
   const [request, ask] = useState<Operation>()
   const job = requests.jobs.get(n.id)
@@ -95,10 +94,10 @@ export function Reader({
   }
   function toggle(f: Fact, consent = false) {
     const id = keyOf(f),
-      list = sample ? exampleChecks : optimistic || n.checked
+      list = optimistic || n.checked
     const checked = list.includes(id) ? list.filter((v) => v !== id) : [...list, id]
     if (sample) {
-      tryChecking(checked)
+      void update({ ...n, checked })
       return
     }
     if (!saved && !consent) {
@@ -122,11 +121,7 @@ export function Reader({
     requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'start' }))
   }
   const clauses = (...kinds: Fact['kind'][]) => n.facts.filter((f) => kinds.includes(f.kind))
-  const display = sample
-    ? { ...n, checked: exampleChecks }
-    : optimistic
-      ? { ...n, checked: optimistic }
-      : n
+  const display = optimistic ? { ...n, checked: optimistic } : n
   const basic = { notice: n, select }
   const prep = clauses('eligibility', 'requirement')
   const saveLabel = t('Save offline', 'ያስቀምጡ')
@@ -149,7 +144,7 @@ export function Reader({
     <div className="reader">
       <header className="reader-heading">
         <div className="reader-info">
-          <a href={sample ? '#home' : '#notices'}>
+          <a href={sample ? '#home/demo' : '#notices'}>
             <ArrowLeft />
             {sample ? t('Back to example', 'ወደ ምሳሌው ተመለስ') : t('My Notices', 'ማስታወቂያዎቼ')}
           </a>
@@ -329,7 +324,10 @@ export function Reader({
                 />
                 {sample && (
                   <p className="subtle">
-                    {t('This example resets when you leave.', 'ይህ ምሳሌ ከገጹ ሲወጡ ይጀምራል።')}
+                    {t(
+                      'Example progress resets when you reload or close this tab.',
+                      'ገጹን ሲያድሱ ወይም ትሩን ሲዘጉ የምሳሌው ዝርዝር ዳግም ይጀምራል።',
+                    )}
                   </p>
                 )}
               </>

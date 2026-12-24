@@ -10,7 +10,7 @@ try {
   await page.waitForLoadState('networkidle')
   await shot(page, 'landing')
   await page.getByText('See how it works').click()
-  await page.keyboard.press('Escape')
+  await page.locator('.demo:focus').waitFor()
   await page.getByText('Open workspace').click()
   await page.getByText('Your workspace').waitFor()
   await shot(page, 'overview')
