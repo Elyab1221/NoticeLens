@@ -154,8 +154,7 @@ function VideoDemo() {
             controls
             playsInline
             autoPlay
-            muted
-            preload="none"
+            preload="metadata"
             aria-label={title}
             src="/noticelens-demo.mp4"
             onError={() => setFailed(true)}

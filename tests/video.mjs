@@ -27,6 +27,10 @@ try {
     const player = page.locator('video')
     await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.15)
     assert.equal(await player.evaluate((v) => v.duration), 24)
+    assert(
+      await player.evaluate((v) => !v.muted && v.volume > 0 && v.webkitAudioDecodedByteCount > 0),
+      'The demo should play with an audible soundtrack after the user opens it',
+    )
     if (mobile)
       await page.waitForFunction(
         () => document.querySelector('video').textTracks[0].activeCues?.length > 0,
