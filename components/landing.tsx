@@ -1,6 +1,17 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, ArrowUp, ArrowUpRight, ArrowDown, Menu, Plus, Upload, X } from 'lucide-react'
+import {
+  ArrowRight,
+  ArrowUp,
+  ArrowUpRight,
+  ArrowDown,
+  CirclePlay,
+  Menu,
+  Plus,
+  Upload,
+  X,
+} from 'lucide-react'
+import { Dialog } from './ui/dialog'
 import { Button } from './ui/button'
 import { Brand, LanguageSwitcher, useLanguage } from './common'
 import { Demonstration, type SampleProgress } from './demonstration'
@@ -87,6 +98,88 @@ function Masthead() {
   )
 }
 
+function VideoDemo() {
+  const { language, t } = useLanguage()
+  const [open, setOpen] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const title = t('NoticeLens in 24 seconds', 'NoticeLens በ24 ሰከንዶች')
+  return (
+    <>
+      <Button
+        variant="ghost"
+        className="watch-demo"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setFailed(false)
+          setOpen(true)
+        }}
+      >
+        <CirclePlay />
+        {t('Watch demo', 'ማሳያውን ይመልከቱ')}
+        <span>0:24</span>
+      </Button>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        close={t('Close', 'ዝጋ')}
+        title={title}
+        description={t(
+          'Follow a sample scholarship notice from upload to offline reading.',
+          'የትምህርት ዕድል ማስታወቂያን ከመጫን ጀምሮ ከመስመር ውጭ እስከ ማንበብ ድረስ ያሉትን ደረጃዎች ይመልከቱ።',
+        )}
+      >
+        {failed ? (
+          <div role="alert">
+            {t(
+              'Video unavailable. Check your connection or try the interactive demo.',
+              'ቪዲዮውን መክፈት አልተቻለም። ግንኙነትዎን ያረጋግጡ ወይም ምሳሌውን ይሞክሩ።',
+            )}
+            <div>
+              <Button asChild variant="link">
+                <a
+                  href="#home/demo"
+                  onClick={() => {
+                    setOpen(false)
+                    revisit('demo')
+                  }}
+                >
+                  {t('Try the demo', 'ምሳሌውን ይሞክሩ')}
+                </a>
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <video
+            className="demo-video"
+            controls
+            playsInline
+            autoPlay
+            muted
+            preload="none"
+            aria-label={title}
+            src="/noticelens-demo.mp4"
+            onError={() => setFailed(true)}
+          >
+            <track
+              kind="subtitles"
+              label="አማርኛ"
+              srcLang="am"
+              src="/demo-am.vtt"
+              default={language === 'am'}
+            />
+          </video>
+        )}
+        <p className="sr-only">
+          {t(
+            'Choose the sample PDF and select Read document. In Dates, select 15 March 2027 to check the highlighted deadline on page 1. Save offline, tick the transcript task in Checklist, then find the notice in Saved Offline without internet.',
+            'የምሳሌውን PDF ይምረጡና ይክፈቱ። በቀናት ክፍል 15 March 2027 የሚለውን ይጫኑና በገጽ 1 ላይ የተለየውን ቀነ ገደብ ያረጋግጡ። ሰነዱን ያስቀምጡ። በተግባር ዝርዝሩ ላይ የውጤት ማስረጃውን እንዳስረከቡ ምልክት ያድርጉ። ሰነዱን ከመስመር ውጭ ከተቀመጡት መካከል ያግኙ።',
+          )}
+        </p>
+      </Dialog>
+    </>
+  )
+}
+
 function Hero() {
   const { t } = useLanguage()
   return (
@@ -118,6 +211,7 @@ function Hero() {
           </a>
         </Button>
       </div>
+      <VideoDemo />
     </section>
   )
 }

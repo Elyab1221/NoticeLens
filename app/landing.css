@@ -153,6 +153,34 @@
 .landing .hero {
   padding-block: clamp(32px, 3.6vw, 56px) clamp(44px, 3.65vw, 60px);
 }
+.hero .watch-demo {
+  margin-top: 10px;
+}
+.watch-demo span {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  border-left: 1px solid #a0ada3;
+  padding-left: 9px;
+}
+.dialog:has(.demo-video) {
+  width: min(1000px, calc(100% - 24px));
+  padding: clamp(16px, 3vw, 26px);
+}
+.dialog:has(.demo-video) > p:first-of-type {
+  margin: 8px 0 16px;
+}
+.demo-video {
+  display: block;
+  background: var(--deep);
+  width: 100%;
+  aspect-ratio: 16/9;
+  max-height: 68dvh;
+  border-radius: 8px;
+}
+.demo-video::cue {
+  font-family: var(--sans);
+}
 .hero-intro,
 .section-label {
   font-size: 0.76rem;
