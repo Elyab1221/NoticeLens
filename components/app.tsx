@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Planner, usePlannerDraft } from './planner'
 import { AppShell, Library, Overview } from './shell'
 import { Landing } from './landing'
 import { DocumentUploader, NewAnalysis, useDocumentUpload } from './uploader'
@@ -31,6 +32,7 @@ export function NoticeApp() {
   const [saving, busy] = useState(false)
   const [path, id, category] = route.split('/')
   const t: T = (e, a) => (language === 'am' ? a : e)
+  const planner = usePlannerDraft(route, t)
   const upload = useDocumentUpload(t, replaceDraft)
   const onUploader = path === 'overview' || path === 'new'
   const requests = useNoticeRequests(
@@ -42,6 +44,7 @@ export function NoticeApp() {
   )
   const background = [...requests.jobs].filter(([jobId]) => path !== 'notice' || jobId !== id)
   const unsaved = !!(
+    planner.dirty ||
     draft ||
     pending ||
     upload.file ||
@@ -89,7 +92,9 @@ export function NoticeApp() {
     const openReminder = (e: MessageEvent) => {
       if (
         e.data?.type === 'nl:open' &&
-        /^(?:notice\/[\w-]+\/dates|reminders|settings\/reminders|overview)$/.test(e.data.target)
+        /^(?:notice\/[\w-]+\/dates|planner|reminders|settings\/reminders|overview)$/.test(
+          e.data.target,
+        )
       )
         location.hash = e.data.target
     }
@@ -252,6 +257,13 @@ export function NoticeApp() {
         >
           {t('Skip to content', 'ወደ ይዘቱ ይሂዱ')}
         </a>
+        {path !== 'planner' && planner.dirty && (
+          <div className="draft-line">
+            <a href="#planner">
+              {planner.status || t('Resume reminder draft', 'የማስታወሻ ረቂቁን ይቀጥሉ')}
+            </a>
+          </div>
+        )}
         {path === 'home' ? (
           <>
             {uploadNotice}
@@ -281,6 +293,8 @@ export function NoticeApp() {
                 loading={saved === undefined}
                 uploader={uploader}
               />
+            ) : path === 'planner' ? (
+              <Planner draft={planner} />
             ) : path === 'new' ? (
               <NewAnalysis>{uploader}</NewAnalysis>
             ) : path === 'settings' ? (

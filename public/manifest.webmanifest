@@ -1,11 +1,63 @@
 {
-  "name":"NoticeLens","short_name":"NoticeLens",
-  "description":"Understand important notices in English and Amharic.",
-  "start_url":"/#overview","scope":"/","id":"/",
-  "display":"standalone","theme_color":"#145844","background_color":"#faf9f4",
-  "icons":[
-    {"src":"/icon-192.png","sizes":"192x192","type":"image/png"},
-    {"src":"/icon-512.png","sizes":"512x512","type":"image/png"},
-    {"src":"/icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  "name": "NoticeLens",
+  "short_name": "NoticeLens",
+  "description": "Understand notices and turn messages or screenshots into reminders.",
+  "start_url": "/#overview",
+  "scope": "/",
+  "id": "/",
+  "display": "standalone",
+  "theme_color": "#145844",
+  "background_color": "#faf9f4",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "share_target": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "attachment",
+          "accept": [
+            "image/jpeg",
+            "image/png",
+            "application/pdf",
+            ".jpg",
+            ".jpeg",
+            ".png",
+            ".pdf"
+          ]
+        }
+      ]
+    }
+  },
+  "shortcuts": [
+    {
+      "name": "New reminder",
+      "url": "/#planner"
+    },
+    {
+      "name": "Analyze a document",
+      "url": "/#new"
+    }
   ]
 }

@@ -9,9 +9,11 @@ import './workspace.css'
 import './reader.css'
 import './reminders.css'
 import './theme.css'
+import './planner.css'
 export const metadata: Metadata = {
   title: 'NoticeLens — Understand every important notice',
-  description: "Don't just read a document. Understand it.",
+  description:
+    'Understand notices, verify dates and turn messages or screenshots into reminders and calendar events.',
   manifest: '/manifest.webmanifest',
   icons: { icon: '/mark.svg', apple: '/apple-touch-icon.png' },
 }

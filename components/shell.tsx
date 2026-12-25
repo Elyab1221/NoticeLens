@@ -1,5 +1,6 @@
 'use client'
 import {
+  CalendarClock,
   LayoutDashboard,
   Files,
   FilePlus2,
@@ -29,6 +30,7 @@ import {
 } from './common'
 import { Button } from './ui/button'
 import { ReminderBanner, ReminderBell, useReminders } from './reminders'
+import { nextDue } from '@/lib/planner'
 import { bytesOf, readableBytes } from '@/lib/database'
 import type { Notice, Fact } from '@/lib/types'
 
@@ -50,6 +52,7 @@ export function AppShell({
     ['overview', LayoutDashboard, t('Overview', 'አጠቃላይ'), t('Home', 'መነሻ')],
     ['notices', Files, t('My Notices', 'ማስታወቂያዎቼ'), t('Notices', 'ሰነዶች')],
     ['new', FilePlus2, t('New Analysis', 'አዲስ ትንታኔ'), t('Analyze', 'ትንታኔ')],
+    ['planner', CalendarClock, t('Planner', 'ዕቅድ'), t('Plan', 'ዕቅድ')],
     ['offline', HardDrive, t('Saved Offline', 'ከመስመር ውጭ የተቀመጡ'), t('Offline', 'የተቀመጡ')],
     ['settings', Settings2, t('Settings', 'ቅንብሮች'), t('Settings', 'ቅንብር')],
   ] as const
@@ -184,7 +187,11 @@ export function Overview({
   name: string
 }) {
   const { t } = useLanguage()
-  const { dates } = useReminders()
+  const { dates, tasks, today } = useReminders()
+  const upcoming = tasks
+    .map((task) => ({ task, iso: nextDue(task, today) }))
+    .filter((item) => item.iso)
+    .sort((a, b) => (a.iso + a.task.time).localeCompare(b.iso + b.task.time))
   return (
     <div className="container-page">
       <header className="page-title">
@@ -250,6 +257,37 @@ export function Overview({
                 {t(
                   'No upcoming deadlines found in your saved notices.',
                   'በተቀመጡ ሰነዶች ውስጥ መጪ ቀነ ገደብ አልተገኘም።',
+                )}
+              </p>
+            )}
+            <div className="section-top planner-top">
+              <h2>
+                <CalendarClock />
+                {t('Planner', 'ዕቅድ')}
+              </h2>
+              <a href="#planner">
+                {t('Add reminder', 'ማስታወሻ ጨምር')}
+                <ArrowRight />
+              </a>
+            </div>
+            {upcoming.length ? (
+              upcoming.slice(0, 3).map(({ task, iso }) => (
+                <a className="deadline" key={task.id} href="#planner">
+                  <CalendarClock />
+                  <div>
+                    <b>
+                      {iso} · {task.time}
+                    </b>
+                    <p>{task.title}</p>
+                  </div>
+                  <ChevronRight />
+                </a>
+              ))
+            ) : (
+              <p className="subtle">
+                {t(
+                  'Turn messages or photos into reminders for bills, renewals and bookings.',
+                  'መልዕክቶችንና ፎቶዎችን ለክፍያ፣ ለእድሳትና ለቀጠሮ ማስታወሻ ይቀይሩ።',
                 )}
               </p>
             )}

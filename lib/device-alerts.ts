@@ -22,7 +22,9 @@ export async function notifyDevice(t: T, reminders?: Reminder[]) {
   const body = single
     ? dueLabel(single.iso, localDay(new Date()), t) +
       ' · ' +
-      t('Open the saved notice to check the details.', 'ዝርዝሩን ለማየት የተቀመጠውን ሰነድ ይክፈቱ።')
+      (single.task
+        ? t('Open your planner to review the task.', 'የተግባር ዝርዝሩን ይክፈቱ።')
+        : t('Open the saved notice to check the details.', 'ዝርዝሩን ለማየት የተቀመጠውን ሰነድ ይክፈቱ።'))
     : first
       ? t(
           'You have ' + reminders.length + ' deadline reminders to review.',
@@ -30,7 +32,9 @@ export async function notifyDevice(t: T, reminders?: Reminder[]) {
         )
       : t('Notifications are working on this device.', 'ማሳወቂያዎች በዚህ መሣሪያ ላይ እየሰሩ ነው።')
   const target = single
-    ? 'notice/' + single.notice.id + '/dates'
+    ? single.task
+      ? 'planner'
+      : 'notice/' + single.notice.id + '/dates'
     : first
       ? 'reminders'
       : 'settings/reminders'

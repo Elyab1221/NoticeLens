@@ -282,8 +282,8 @@ export function ReminderSettings() {
       </div>
       <p>
         {t(
-          'For clear deadlines in saved notices. Reminders work online and offline while the app runs. Reopen it to catch up on missed alerts.',
-          'ለተቀመጡ ማስታወቂያዎች ግልጽ ቀነ ገደቦች ማስታወሻ ያግኙ። መተግበሪያው ሲሰራ ያለ በይነመረብም ይሰራል። ያመለጡዎትን ለማየት ዳግም ይክፈቱ።',
+          'This switch controls all alerts. The schedule below applies to saved notices. Planner tasks have their own times. Reopen the app to catch up offline.',
+          'ይህ ማብሪያ ሁሉንም ማሳወቂያዎች ይቆጣጠራል። የታችኛው መርሐግብር ለማስታወቂያዎች ነው። የዕቅድ ተግባራት የራሳቸው ሰዓት አላቸው።',
         )}
       </p>
       {error === 'storage' && (
@@ -313,7 +313,7 @@ export function ReminderSettings() {
             <h3>{t('Calendar alerts · offline', 'የቀን መቁጠሪያ ማሳወቂያዎች · ያለ በይነመረብ')}</h3>
             <p>
               {t(
-                'Import upcoming reminders into your calendar for offline alerts. The file contains dates and links, with no document titles or text. Check your calendar’s alarm settings and replace imported events after changes.',
+                'Import notice deadlines into your calendar for offline alerts. Export personal tasks from Planner. The file contains dates and links, with no document titles or text. Check your calendar’s alarm settings and replace imported events after changes.',
                 'መጪ ማስታወሻዎችን ወደ ቀን መቁጠሪያዎ በማስገባት ያለ በይነመረብ ማሳወቂያ ያግኙ። ፋይሉ ቀኖችና አገናኞችን ብቻ ይይዛል። ማንቂያውን ያረጋግጡ። ለውጥ ሲያደርጉ እንደገና ያስገቡ።',
               )}
             </p>

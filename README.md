@@ -35,6 +35,21 @@ For students in Ethiopia, opportunities like scholarships, university admissions
 
 ---
 
+## Personal planner
+
+Open **Planner** (or **Plan** on phones) to track bills, renewals, bookings and other tasks.
+
+1. Enter the details yourself or paste a message from WhatsApp, Telegram or another app and choose **Create draft**. Photos, screenshots and PDFs use the on-device reader. The first OCR scan needs a connection to load language files.
+2. Check the title, Gregorian date and local time. The draft suggests the next matching date for a missing year, interprets relative dates from today and suggests 09:00 when the time is unclear. Check forwarded messages carefully.
+3. Choose once, daily, weekly, monthly or yearly. Set an optional early alert in addition to the due time. For short months, monthly tasks use the last available day and return to the original day when possible.
+4. **Save reminder** stores the fields locally. Check off a repeating task to move it forward. **Export calendar event** downloads a private 30-minute event with the title and alarms. Open the file in a calendar app and check its notification settings. Calendar copies are independent and may sync through your calendar provider.
+
+On devices that support installed web share targets, use **Share → NoticeLens** to send selected text or one image or PDF into a draft. The service worker hands the content to the app in memory for up to 45 seconds. NoticeLens does not read chat histories or automatically save shared content. If the share option is unavailable, paste the message or choose the file in Planner.
+
+The master reminder switch also controls planner alerts. While closed, use opt-in background delivery with internet or your device calendar. Background schedules cover up to 366 distinct times over two years and up to 24 per hour. Reopen the app periodically to refresh them.
+
+Run `node tests/planner.mjs` against the production build with `BASE_URL` set to its address to exercise sharing, offline editing, recurrence, export, OCR and accessibility.
+
 ## Deadline reminders
 
 Save a notice, then open the bell in the workspace or go to **Settings → Deadline reminders**. By default, NoticeLens reminds you three days before, one day before and on the due date at 09:00 on your device. Choose other days, add a custom lead time from 1 to 365 days and select **Save schedule**. You can switch reminders off or dismiss a single alert without cancelling the next one.
@@ -190,7 +205,7 @@ Use **HTTPS** in production so the service worker, PWA install prompt, and offli
 
 In-app reminders, local device alerts and calendar downloads require no server keys. Background alerts use the Workflow SDK and a server-only `NOTICELENS_PUSH` JSON secret. Set its `publicKey` and `privateKey` from one call to `generateVAPIDKeys()` in `web-push`, `cancelKey` to 32 independent random bytes encoded with base64url, and `subject` to your HTTPS site URL. Pass the JSON directly into your host’s secret store. Keep the values stable between deployments. Only the VAPID public key is returned by `GET /api/reminders`. Without configuration the optional enrollment control stays hidden.
 
-The production worker requires HTTPS or localhost. Development mode intentionally skips installation. Enrollment requires a separate user action after device notifications are allowed. The scheduler accepts up to 366 distinct alert days over the next two years, grouped across notices. It checks for changes on open, when a setting or saved notice changes and when connectivity returns. Browser push services and device settings control delivery. Vercel Workflow usage and retention limits apply. The scheduling route validates destination hosts, timing, origin and cancellation handles. Its per-instance throttle is a basic safeguard. Review service limits before distributing at scale.
+The production worker requires HTTPS or localhost. Development mode intentionally skips installation. Enrollment requires a separate user action after device notifications are allowed. The scheduler accepts up to 366 distinct alert times over the next two years, grouped across notices and planner tasks. It checks for changes on open, when a setting or saved notice changes and when connectivity returns. Browser push services and device settings control delivery. Vercel Workflow usage and retention limits apply. The scheduling route validates destination hosts, timing, origin and cancellation handles. Its per-instance throttle is a basic safeguard. Review service limits before distributing at scale.
 
 To test, run `npm run test:background` against a local production build. The test uses a fake push subscription, intercepts scheduling calls and exercises the actual service worker without contacting a push provider. The unit tests check the server and the empty Web Push request separately. No production key is needed.
 

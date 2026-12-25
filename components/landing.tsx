@@ -1,6 +1,10 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import {
+  CalendarClock,
+  Repeat2,
+  AlarmClock,
+  MessageSquareText,
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
@@ -193,8 +197,8 @@ function Hero() {
       </h1>
       <p>
         {t(
-          'Turn complicated announcements, scholarship instructions, and application documents into clear explanations and actionable steps.',
-          'ውስብስብ ማስታወቂያዎችን፣ የትምህርት ዕድል መመሪያዎችንና የማመልከቻ ሰነዶችን ወደ ግልጽ ማብራሪያና ተግባራዊ እርምጃዎች ይቀይሩ።',
+          'Understand scholarship notices, verify deadlines and turn messages or screenshots into reminders for bills, renewals and bookings.',
+          'የትምህርት ዕድል ማስታወቂያዎችን ይረዱ፣ ቀነ ገደቦችን ያረጋግጡ። መልዕክቶችንና የማያ ምስሎችን ለክፍያ፣ ለእድሳትና ለቀጠሮ ማስታወሻ ይቀይሩ።',
         )}
       </p>
       <div className="actions">
@@ -211,11 +215,105 @@ function Hero() {
           </a>
         </Button>
       </div>
-      <VideoDemo />
+      <div className="hero-tools">
+        <VideoDemo />
+        <a className="btn ghost" href="#planner">
+          <CalendarClock />
+          {t('Plan a reminder', 'ማስታወሻ ያቅዱ')}
+        </a>
+      </div>
     </section>
   )
 }
 
+function PlannerDemo() {
+  const { t } = useLanguage()
+  const [choice, choose] = useState(0)
+  const samples = [
+    [
+      t('Bill', 'ክፍያ'),
+      t(
+        'Your internet bill is due on the 15th of every month at 6 pm.',
+        'የበይነመረብ ክፍያዎ በየወሩ በ15ኛው ቀን 18:00 ላይ ነው።',
+      ),
+      t('Internet bill', 'የበይነመረብ ክፍያ'),
+      t('Monthly on the 15th', 'በየወሩ በ15ኛው ቀን'),
+      t('1 day before', 'ከ1 ቀን በፊት'),
+      '18:00',
+    ],
+    [
+      t('Renewal', 'እድሳት'),
+      t(
+        'Renew your library card every year on 2 September at 9 am.',
+        'የቤተ መጻሕፍት ካርድዎን በየዓመቱ 2 September 09:00 ያድሱ።',
+      ),
+      t('Library card', 'የቤተ መጻሕፍት ካርድ'),
+      t('Yearly on 2 September', 'በየዓመቱ 2 September'),
+      t('1 week before', 'ከ1 ሳምንት በፊት'),
+      '09:00',
+    ],
+    [
+      t('Booking', 'ቀጠሮ'),
+      t('Your study room is booked for 8 June at 2 pm.', 'የጥናት ክፍሉ ለ8 June 14:00 ተይዟል።'),
+      t('Study room', 'የጥናት ክፍል'),
+      t('Once on 8 June', 'አንድ ጊዜ 8 June'),
+      t('1 hour before', 'ከ1 ሰዓት በፊት'),
+      '14:00',
+    ],
+  ]
+  const [, message, name, repeat, alert, time] = samples[choice]
+  return (
+    <section className="plan-story">
+      <div>
+        <p className="section-label">{t('Personal planner', 'የግል ዕቅድ')}</p>
+        <h2>{t('From a message to a reminder.', 'ከመልዕክት ወደ ማስታወሻ።')}</h2>
+        <p>
+          {t(
+            'Paste a WhatsApp or Telegram message, or choose a photo or screenshot. Review the draft, set an early alert and save it on this device or export it to your calendar.',
+            'የWhatsApp ወይም Telegram መልዕክት ይለጥፉ፣ ፎቶ ወይም የማያ ምስል ይምረጡ። ረቂቁን ያረጋግጡ፣ ቅድመ ማሳወቂያ ያቅዱ፣ በመሣሪያው ያስቀምጡ ወይም ወደ ቀን መቁጠሪያዎ ይላኩ።',
+          )}
+        </p>
+        <Button asChild>
+          <a href="#planner">
+            {t('Open planner', 'ዕቅድ ይክፈቱ')}
+            <ArrowRight />
+          </a>
+        </Button>
+      </div>
+      <div className="plan-example">
+        <div
+          className="plan-options"
+          role="group"
+          aria-label={t('Example reminders', 'የማስታወሻ ምሳሌዎች')}
+        >
+          {samples.map(([label], i) => (
+            <button key={i} aria-pressed={i === choice} onClick={() => choose(i)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+          <blockquote>
+            <MessageSquareText />
+            {message}
+          </blockquote>
+          <small>{t('Example draft', 'ምሳሌ ረቂቅ')}</small>
+          <h3>
+            {name} · {time}
+          </h3>
+          <p>
+            <Repeat2 />
+            {repeat}
+          </p>
+          <p>
+            <AlarmClock />
+            {alert}
+          </p>
+        </div>
+      </div>
+    </section>
+  )
+}
 function Story() {
   const { t } = useLanguage()
   return (
@@ -343,6 +441,7 @@ export function Landing({ section, ...progress }: SampleProgress & { section?: s
       <main id="main" tabIndex={-1}>
         <Hero />
         <Demonstration {...progress} />
+        <PlannerDemo />
         <Story />
         <Questions />
       </main>

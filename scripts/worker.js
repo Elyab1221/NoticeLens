@@ -2,7 +2,7 @@
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const target = event.notification.data?.target
-  const safe = /^(?:notice\/[\w-]+\/dates|reminders|settings\/reminders)$/.test(target)
+  const safe = /^(?:notice\/[\w-]+\/dates|planner|reminders|settings\/reminders)$/.test(target)
     ? target
     : 'overview'
   event.waitUntil(
@@ -34,7 +34,9 @@ function claimDueAlarms() {
         resolve(null)
         return
       }
-      const tx = db.transaction(['delivery', 'reminders', 'notices'], 'readwrite')
+      const stores = ['delivery', 'reminders', 'notices']
+      if (db.objectStoreNames.contains('tasks')) stores.push('tasks')
+      const tx = db.transaction(stores, 'readwrite')
       const current = tx.objectStore('delivery').get('device')
       const receipts = tx.objectStore('reminders')
       const now = Date.now()
@@ -42,7 +44,9 @@ function claimDueAlarms() {
       current.onsuccess = () => {
         for (const alarm of current.result?.alarms || []) {
           if (alarm.at > now + 5000 || now - alarm.at > 3600000) continue
-          const exists = tx.objectStore('notices').getKey(alarm.noticeId)
+          const source = alarm.noticeId.startsWith('task-') ? 'tasks' : 'notices'
+          if (!stores.includes(source)) continue
+          const exists = tx.objectStore(source).getKey(alarm.noticeId)
           exists.onsuccess = () => {
             if (!exists.result) return
             const previous = receipts.get(alarm.receipt)
@@ -78,10 +82,16 @@ self.addEventListener('push', (event) => {
         {
           body: am
             ? 'ቀነ ገደቡን ለማየት የተቀመጡ ማስታወቂያዎችዎን ይክፈቱ።'
-            : 'Check your saved notices for an upcoming deadline.',
+            : 'Open NoticeLens to check your upcoming reminders.',
           icon: '/icon-192.png',
           tag: 'nl-deadline-' + (single || 'group'),
-          data: { target: single ? 'notice/' + single + '/dates' : 'reminders' },
+          data: {
+            target: single
+              ? single.startsWith('task-')
+                ? 'planner'
+                : 'notice/' + single + '/dates'
+              : 'reminders',
+          },
         },
       )
     })(),
@@ -157,4 +167,69 @@ self.addEventListener('fetch', (event) => {
       return res
     })(),
   )
+})
+
+// A single-use handoff. Shared bytes stay in memory and never enter the shell cache.
+// Keep the worker alive until the new window collects its draft (or the handoff expires).
+const shares = new Map()
+self.addEventListener('fetch', (event) => {
+  const req = event.request
+  const url = new URL(req.url)
+  if (req.method !== 'POST' || url.origin !== location.origin || url.pathname !== '/share') return
+  let finish
+  const claimed = new Promise((resolve) => {
+    finish = resolve
+  })
+  event.waitUntil(claimed)
+  const redirect = (token) =>
+    Response.redirect(new URL('/#planner/share/' + token, location.origin), 303)
+  event.respondWith(
+    (async () => {
+      try {
+        if (
+          Number(req.headers.get('content-length')) > 13 * 1024 * 1024 ||
+          !req.headers.get('content-type')?.startsWith('multipart/form-data')
+        )
+          throw Error()
+        const form = await req.formData()
+        const files = form.getAll('attachment').filter((f) => f instanceof File && f.size)
+        const text = ['text', 'title', 'url']
+          .map((k) => form.get(k))
+          .filter((v) => typeof v === 'string' && v.trim())
+          .join('\n')
+        if (
+          files.length > 1 ||
+          files[0]?.size > 12 * 1024 * 1024 ||
+          text.length > 12000 ||
+          (!text && !files.length) ||
+          shares.size >= 4
+        )
+          throw Error()
+        const token = crypto.randomUUID()
+        const timer = setTimeout(() => {
+          shares.delete(token)
+          finish()
+        }, 45000)
+        shares.set(token, {
+          payload: { text, file: files[0] },
+          done() {
+            clearTimeout(timer)
+            finish()
+          },
+        })
+        return redirect(token)
+      } catch {
+        finish()
+        return redirect('invalid')
+      }
+    })(),
+  )
+})
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'nl:claim-share' || !event.ports[0]) return
+  const token = event.data.token
+  const share = shares.get(token)
+  event.ports[0].postMessage(share?.payload || null)
+  shares.delete(token)
+  share?.done()
 })

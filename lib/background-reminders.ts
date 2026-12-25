@@ -62,7 +62,12 @@ export function syncDelivery(
     if (!current()) return 'off'
     const now = Date.now()
     const future = [...new Set(plan.alarms.filter((a) => a.at > now).map((a) => a.at))]
-    const times = future.filter((t) => t <= now + 2 * 366 * 86400000).slice(0, 366)
+    const times: number[] = []
+    for (const at of future) {
+      if (times.length === 366 || at > now + 2 * 366 * 86400000) break
+      if (times.length >= 24 && at - times[times.length - 24] < 3600000) continue
+      times.push(at)
+    }
     const result = times.length < future.length ? 'limit' : 'ready'
     const previous = plan.scheduled.filter((t) => t > now)
     const handle = previous.length ? plan.handle : undefined

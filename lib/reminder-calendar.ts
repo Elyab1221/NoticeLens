@@ -90,3 +90,44 @@ export function reminderCalendar(
   lines.push('END:VCALENDAR')
   return lines.map(fold).join('\r\n') + '\r\n'
 }
+
+export function taskCalendar(task: import('./planner').Task, first: string, now: number) {
+  const [, month, day] = task.date.split('-').map(Number)
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//NoticeLens//Planner//EN',
+    'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT',
+    'UID:' + task.id + '@noticelens',
+    'DTSTAMP:' + stamp(now),
+    'DTSTART:' + first.replaceAll('-', '') + 'T' + task.time.replace(':', '') + '00',
+    'DURATION:PT30M',
+    'CLASS:PRIVATE',
+    'SUMMARY:' + escapeText(task.title),
+  ]
+  if (task.repeat !== 'once') {
+    // The negative month day supplies the last day of shorter months.
+    let rule = 'RRULE:FREQ=' + task.repeat.toUpperCase()
+    if (task.repeat === 'monthly' && day > 28) rule += ';BYMONTHDAY=' + day + ',-1;BYSETPOS=1'
+    if (task.repeat === 'yearly' && month === 2 && day === 29)
+      rule += ';BYMONTH=2;BYMONTHDAY=29,-1;BYSETPOS=1'
+    lines.push(rule)
+  }
+  for (const minutes of task.lead ? [task.lead, 0] : [0]) {
+    const trigger = !minutes
+      ? 'PT0S'
+      : minutes >= 1440
+        ? '-P' + minutes / 1440 + 'D'
+        : '-PT' + minutes + 'M'
+    lines.push(
+      'BEGIN:VALARM',
+      'TRIGGER:' + trigger,
+      'ACTION:DISPLAY',
+      'DESCRIPTION:' + escapeText(task.title),
+      'END:VALARM',
+    )
+  }
+  lines.push('END:VEVENT', 'END:VCALENDAR')
+  return lines.map(fold).join('\r\n') + '\r\n'
+}

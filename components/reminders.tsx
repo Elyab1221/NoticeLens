@@ -13,7 +13,8 @@ import {
   type Reminder,
   type ReminderPreferences,
 } from '@/lib/reminders'
-import { markReminders, reminderReceipts, setting, setSetting } from '@/lib/database'
+import { taskSchedule, taskAlarms } from '@/lib/planner'
+import { savedTasks, markReminders, reminderReceipts, setting, setSetting } from '@/lib/database'
 import { notificationPermission, notifyDevice, type Permission } from '@/lib/device-alerts'
 import type { Notice } from '@/lib/types'
 import { alarmPlan, syncDelivery, type SyncState } from '@/lib/background-reminders'
@@ -30,6 +31,8 @@ function useSchedule(items: Notice[], loaded: boolean, online: boolean) {
   const [permission, setPermission] = useState<Permission>('unsupported')
   const [open, show] = useState(false)
   const [error, report] = useState<'storage' | 'device' | ''>('')
+  const savedPlans = useLiveQuery(savedTasks, [])
+  const tasks = useMemo(() => savedPlans || [], [savedPlans])
   const receipts = useLiveQuery(reminderReceipts, [])
   const [hidden, hide] = useState<string[]>([])
 
@@ -65,14 +68,17 @@ function useSchedule(items: Notice[], loaded: boolean, online: boolean) {
   }, [clock])
   const today = localDay(new Date(clock))
   const dates = useMemo(() => (clock ? deadlinesFor(items, today) : []), [items, today, !!clock])
-  const hydrated = clock > 0 && loaded
+  const hydrated = clock > 0 && loaded && Array.isArray(savedPlans)
   const zoneOffset = new Date(clock).getTimezoneOffset()
   useEffect(() => {
     if (!hydrated) return
     let current = true
     const enabled = prefs.background && permission === 'granted'
     if (enabled) status('syncing')
-    const alarms = enabled ? alarmPlan(dates, prefs, Date.now()) : []
+    const now = Date.now()
+    const alarms = enabled
+      ? [...alarmPlan(dates, prefs, now), ...taskAlarms(tasks, now)].sort((a, b) => a.at - b.at)
+      : []
     void syncDelivery(enabled, alarms, language, () => current)
       .then((value) => {
         if (current) status(value)
@@ -83,9 +89,17 @@ function useSchedule(items: Notice[], loaded: boolean, online: boolean) {
     return () => {
       current = false
     }
-  }, [hydrated, online, language, prefs, dates, permission, zoneOffset, attempt])
+  }, [hydrated, online, language, prefs, dates, tasks, permission, zoneOffset, attempt])
 
-  const { due, next } = useMemo(() => schedule(dates, prefs, clock), [dates, prefs, clock])
+  const { due, next } = useMemo(() => {
+    const notices = schedule(dates, prefs, clock)
+    if (!prefs.enabled || !clock) return notices
+    const personal = taskSchedule(tasks, clock)
+    return {
+      due: [...notices.due, ...personal.due].sort((a, b) => a.at - b.at),
+      next: [...notices.next, ...personal.next].sort((a, b) => a.at - b.at),
+    }
+  }, [dates, tasks, prefs, clock])
   const active = due.filter(
     (r) =>
       receipts !== undefined && !receipts?.get(r.receipt)?.dismissed && !hidden.includes(r.receipt),
@@ -126,6 +140,8 @@ function useSchedule(items: Notice[], loaded: boolean, online: boolean) {
     }
   }
   return {
+    tasks,
+    taskStorage: savedPlans !== null,
     prefs,
     online,
     sync,
@@ -264,24 +280,21 @@ function ReminderCenter() {
   const description = !prefs.enabled
     ? t('Reminders are turned off on this device.', 'በዚህ መሣሪያ ላይ ማስታወሻዎች ጠፍተዋል።')
     : active.length
-      ? t(
-          'Check the original notice for the exact cutoff time.',
-          'ትክክለኛውን ሰዓት በዋናው ማስታወቂያ ላይ ያረጋግጡ።',
-        )
+      ? t('Review the details before marking a task complete.', 'ተግባሩን ከማጠናቀቅዎ በፊት ዝርዝሩን ያረጋግጡ።')
       : next.length
         ? t(
             'You’re up to date. Your next reminders are below.',
             'ሁሉንም አይተዋል። የሚቀጥሉት ማስታወሻዎች ከታች አሉ።',
           )
         : t(
-            'No reminders right now. Save a notice with a clear upcoming deadline to get started.',
-            'አሁን ማስታወሻ የለም። ግልጽ የሆነ መጪ ቀነ ገደብ ያለውን ማስታወቂያ ያስቀምጡ።',
+            'No reminders right now. Create a task or save a notice with a clear upcoming deadline.',
+            'አሁን ማስታወሻ የለም። ተግባር ይፍጠሩ ወይም ቀነ ገደብ ያለውን ማስታወቂያ ያስቀምጡ።',
           )
   function row(r: Reminder, current: boolean) {
     const label = t('Dismiss reminder for ', 'ማስታወሻውን ዝጋ ') + r.notice.title
     return (
       <li key={r.receipt}>
-        <a href={'#notice/' + r.notice.id + '/dates'} onClick={close}>
+        <a href={r.task ? '#planner' : '#notice/' + r.notice.id + '/dates'} onClick={close}>
           <span>
             {current
               ? dueLabel(r.iso, today, t)
@@ -296,8 +309,14 @@ function ReminderCenter() {
           </span>
           <b>{r.notice.title}</b>
           <small>
-            {t('Deadline', 'ቀነ ገደብ')} · {r.fact.value} · {t('Page ', 'ገጽ ')}
-            {r.fact.page}
+            {r.task ? (
+              r.iso + ' · ' + r.task.time
+            ) : (
+              <>
+                {t('Deadline', 'ቀነ ገደብ')} · {r.fact.value} · {t('Page ', 'ገጽ ')}
+                {r.fact.page}
+              </>
+            )}
           </small>
         </a>
         {current && (
@@ -343,6 +362,11 @@ function ReminderCenter() {
         </p>
       )}
       <div className="buttons reminder-actions">
+        <Button asChild variant="outline">
+          <a href="#planner" onClick={close}>
+            {t('Open planner', 'ዕቅድ ይክፈቱ')}
+          </a>
+        </Button>
         <ReminderSettingsLink onClick={close} />
         {active.length > 1 && (
           <Button variant="ghost" size="sm" onClick={() => void dismiss(active)}>

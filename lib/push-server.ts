@@ -76,7 +76,10 @@ export const PushRequest = z.discriminatedUnion('action', [
 export function validTimes(times: number[], now: number) {
   return times.every(
     (ms, i) =>
-      ms > now && ms <= now + 2 * 366 * 86400000 && (!i || ms - times[i - 1] >= 20 * 3600000),
+      ms > now &&
+      ms <= now + 2 * 366 * 86400000 &&
+      (!i || ms - times[i - 1] >= 60000) &&
+      (i < 24 || ms - times[i - 24] >= 3600000),
   )
 }
 

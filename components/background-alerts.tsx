@@ -92,7 +92,7 @@ export function BackgroundAlerts() {
               ? t('Background alerts are on.', 'የዳራ ማሳወቂያዎች በርተዋል።')
               : sync === 'limit'
                 ? t(
-                    'Only the next 366 alert days within two years can run in the background.',
+                    'Background delivery covers up to 24 alerts per hour and 366 times within two years. Reopen NoticeLens to refresh the schedule.',
                     'በሁለት ዓመት ውስጥ ለሚቀጥሉት 366 የማሳወቂያ ቀናት ብቻ ይሰራል።',
                   )
                 : t('Updating background alerts…', 'ማሳወቂያዎችን በማዘመን ላይ…')
