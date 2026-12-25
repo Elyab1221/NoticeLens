@@ -19,6 +19,7 @@ import {
 import { useMemo, useState, type ReactNode } from 'react'
 import {
   Brand,
+  ThemeToggle,
   LanguageSwitcher,
   ConnectionStatus,
   EmptyState,
@@ -97,7 +98,7 @@ export function AppShell({
           <div>
             <ConnectionStatus online={online} />
             <ReminderBell />
-            <LanguageSwitcher />
+            <ThemeToggle /> <LanguageSwitcher />
           </div>
         </header>
         <ReminderBanner />

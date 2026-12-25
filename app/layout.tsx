@@ -8,6 +8,7 @@ import './landing.css'
 import './workspace.css'
 import './reader.css'
 import './reminders.css'
+import './theme.css'
 export const metadata: Metadata = {
   title: 'NoticeLens — Understand every important notice',
   description: "Don't just read a document. Understand it.",
@@ -22,7 +23,18 @@ export const viewport: Viewport = {
 }
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try {
+          const stored = localStorage.getItem('noticelens-theme')
+          if (stored === 'dark' || (!stored && matchMedia('(prefers-color-scheme: dark)').matches))
+            document.documentElement.dataset.theme = 'dark'
+        } catch {}`,
+          }}
+        />
+      </head>
       <body>{children}</body>
     </html>
   )

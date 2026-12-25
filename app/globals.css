@@ -85,7 +85,7 @@ a:active {
   opacity: 0.76;
 }
 :focus-visible {
-  outline: 3px solid #28785c;
+  outline: 3px solid var(--night-pine, #28785c);
   outline-offset: 3px;
 }
 button:disabled {
@@ -110,14 +110,14 @@ svg.lucide {
 }
 .btn.solid {
   background: var(--pine);
-  color: white;
+  color: var(--on-accent, white);
   box-shadow: 0 2px 3px #1637280c;
 }
 .btn.solid:hover {
   background: var(--deep);
 }
 .btn.outline-btn {
-  border-color: #c9d0c8;
+  border-color: var(--night-edge, #c9d0c8);
   background: var(--paper);
   color: var(--deep);
 }
@@ -128,11 +128,11 @@ svg.lucide {
 .btn.ghost:hover,
 .btn.outline-btn:hover {
   background: var(--mint);
-  border-color: #c0d2c4;
+  border-color: var(--night-edge, #c0d2c4);
 }
 .btn.danger {
   background: var(--error);
-  color: white;
+  color: var(--on-accent, white);
 }
 .btn.link-btn {
   text-decoration: underline;
@@ -173,7 +173,7 @@ svg.lucide {
   max-width: 610px;
   margin: 23px auto 28px;
   font-size: clamp(1rem, 1.36vw, 1.15rem);
-  color: #4e5951;
+  color: var(--night-body, #4e5951);
   line-height: 1.58;
   letter-spacing: -0.014em;
 }

@@ -9,7 +9,7 @@
   border: 2px solid var(--bg);
   border-radius: 20px;
   background: var(--pine);
-  color: white;
+  color: var(--on-accent, white);
   font-size: 0.69rem;
   line-height: 1rem;
   padding-inline: 4px;
@@ -36,7 +36,7 @@
   padding: 3px clamp(14px, 4vw, 60px);
   color: var(--deep);
   background: var(--mint);
-  border-bottom: 1px solid #c2d8c8;
+  border-bottom: 1px solid var(--night-line, #c2d8c8);
   font-size: 0.88rem;
 }
 .reminder-banner button:first-of-type {
@@ -123,7 +123,7 @@
   width: 18px;
   height: 18px;
   border-radius: 100%;
-  background: white;
+  background: var(--night-paper, white);
   transition: transform 0.15s;
 }
 .reminder-switch[aria-checked='true'] {
@@ -153,7 +153,7 @@
   gap: 6px;
   min-height: 44px;
   background: var(--paper);
-  border: 1px solid #a9b5ab;
+  border: 1px solid var(--night-edge, #a9b5ab);
   border-radius: 8px;
   font-size: 0.87rem;
   padding: 6px 12px;
@@ -184,9 +184,9 @@
 }
 .schedule-fields input,
 .custom-days input {
-  border: 1px solid #a9b5ab;
+  border: 1px solid var(--night-edge, #a9b5ab);
   border-radius: 7px;
-  background: white;
+  background: var(--night-paper, white);
   height: 46px;
   font-size: 1rem;
   padding: 0 11px;

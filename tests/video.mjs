@@ -32,8 +32,10 @@ try {
       'The demo should play with an audible soundtrack after the user opens it',
     )
     if (mobile)
-      await page.waitForFunction(
-        () => document.querySelector('video').textTracks[0].activeCues?.length > 0,
+      await page.waitForFunction(() =>
+        Array.from(document.querySelector('video').textTracks).some(
+          (track) => track.language === 'am' && track.activeCues?.length > 0,
+        ),
       )
     await player.evaluate((v) => {
       v.pause()

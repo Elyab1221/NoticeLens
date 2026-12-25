@@ -1,0 +1,80 @@
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #101916;
+  --paper: #192420;
+  --stone: #202e29;
+  --ink: #f3f4eb;
+  --muted: #b8c7bf;
+  --line: #394a43;
+  --pine: #90dfbb;
+  --deep: #b6efd3;
+  --mint: #233f34;
+  --amber: #ffd58c;
+  --honey: #3d311e;
+  --error: #ffb8ab;
+  --on-accent: #10241c;
+  --night-edge: #637c70;
+  --night-body: #d1ddd6;
+  --night-highlight: #684d1a;
+  --night-warning: #452725;
+  --night-ink: var(--ink);
+  --night-muted: var(--muted);
+  --night-amber: var(--amber);
+  --night-deep: var(--deep);
+  --night-line: var(--line);
+  --night-mint: var(--mint);
+  --night-stone: var(--stone);
+  --night-paper: var(--paper);
+  --night-honey: var(--honey);
+  --night-pine: var(--pine);
+}
+[data-theme='dark'] .hero:before {
+  mix-blend-mode: screen;
+  filter: invert(1) hue-rotate(180deg) saturate(0.65);
+  opacity: 0.42;
+}
+[data-theme='dark'] .maker-story img {
+  mix-blend-mode: normal;
+  filter: brightness(0.78);
+}
+[data-theme='dark'] .brand > span {
+  filter: brightness(0) saturate(100%) invert(91%);
+}
+.media canvas,
+.media img {
+  background-color: white;
+}
+.mast .mast-tools {
+  gap: clamp(2px, 1vw, 16px);
+}
+.mast .mast-links {
+  margin-left: 0;
+}
+@media (max-width: 480px) {
+  .app-bar > div,
+  .mast .mast-tools {
+    gap: 0;
+  }
+  .mast > div {
+    gap: 2px;
+  }
+  .mast .outline-btn {
+    width: 44px;
+    padding: 0;
+  }
+  .mast .outline-btn .workspace-short {
+    display: none;
+  }
+  .mast .outline-btn svg {
+    display: block;
+  }
+}
+@media (max-width: 400px) {
+  .app-bar > .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .app-bar {
+    padding-inline: 10px;
+  }
+}

@@ -22,7 +22,7 @@
   align-items: center;
   justify-content: space-between;
   background: var(--honey);
-  color: #623907;
+  color: var(--night-amber, #623907);
   padding: 8px 4%;
   overflow-wrap: anywhere;
   font-size: 0.86rem;
@@ -53,7 +53,7 @@
   font-size: min(1.4rem, 24px);
   font-weight: 690;
   letter-spacing: -0.055em;
-  color: #143c2f;
+  color: var(--night-deep, #143c2f);
   min-height: 44px;
 }
 .brand > span {
@@ -105,7 +105,7 @@
 }
 .mast .outline-btn {
   background: transparent;
-  border-color: #a0ada3;
+  border-color: var(--night-edge, #a0ada3);
 }
 .mast .outline-btn:hover {
   background: var(--mint);
@@ -144,7 +144,7 @@
 }
 .actions .btn.outline-btn {
   color: var(--ink);
-  background: #fffefaad;
+  background: var(--night-paper, #fffefaad);
 }
 .actions .btn.outline-btn:hover {
   background: var(--mint);
@@ -160,7 +160,7 @@
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
-  border-left: 1px solid #a0ada3;
+  border-left: 1px solid var(--night-edge, #a0ada3);
   padding-left: 9px;
 }
 .dialog:has(.demo-video) {
@@ -205,7 +205,7 @@
   content: '';
   width: 30px;
   height: 1px;
-  background: #a4b6a8;
+  background: var(--night-edge, #a4b6a8);
 }
 .landing :is(.hero-intro, .section-label):lang(am) {
   text-transform: none;
@@ -223,14 +223,14 @@
   box-shadow:
     0 18px 54px #2a3e2a10,
     0 3px 12px #2a3e2a08,
-    0 0 0 6px #fffefa80;
+    0 0 0 6px var(--night-paper, #fffefa80);
   display: grid;
   grid-template-columns: minmax(0, 49fr) minmax(0, 51fr);
   position: relative;
   width: min(1080px, 88%);
   margin: 0 auto;
   overflow: hidden;
-  border: 1px solid #d5dbcf;
+  border: 1px solid var(--night-line, #d5dbcf);
   background: var(--paper);
 }
 
@@ -318,23 +318,23 @@
   color: var(--pine);
 }
 .demo-tabs button:hover {
-  background-color: #f4f7f2;
+  background-color: var(--night-mint, #f4f7f2);
 }
 .demo-tabs button[aria-selected='true'] {
   border-color: var(--pine);
   font-weight: 660;
 }
 .paper-wrap {
-  background: #eeeee7;
+  background: var(--night-stone, #eeeee7);
   padding: 26px clamp(18px, 2.5vw, 38px) 0;
   flex: 1;
   display: flex;
 }
 .sample-paper {
-  background: white;
+  background: var(--night-paper, white);
   padding: 30px 9%;
-  border: 1px solid #deded8;
-  color: #343831;
+  border: 1px solid var(--night-line, #deded8);
+  color: var(--night-ink, #343831);
   font:
     1rem/1.68 Georgia,
     'Times New Roman',
@@ -352,9 +352,9 @@
   align-items: center;
   gap: 10px;
   justify-content: center;
-  border-bottom: 3px double #a2ae9b;
+  border-bottom: 3px double var(--night-edge, #a2ae9b);
   padding-bottom: 15px;
-  color: #2e4e40;
+  color: var(--night-deep, #2e4e40);
   font-size: 0.94em;
   text-transform: uppercase;
   letter-spacing: 0.055em;
@@ -375,10 +375,10 @@
   margin-top: 0.7em;
 }
 mark {
-  background: #f7e6ae;
+  background: var(--night-highlight, #f7e6ae);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  color: #353427;
+  color: var(--night-ink, #353427);
   padding: 2px 1px;
 }
 
@@ -418,13 +418,13 @@ mark {
   background: var(--stone);
 }
 .demo-row[aria-pressed='true'] {
-  background: #fbf4df;
+  background: var(--night-honey, #fbf4df);
   box-shadow: inset 3px 0 #c3983b;
   border-bottom-color: transparent;
 }
 .demo-row b,
 .demo-task b {
-  color: #3d4c44;
+  color: var(--night-body, #3d4c44);
   display: block;
   font-size: 0.83rem;
   font-weight: 610;
@@ -435,7 +435,7 @@ mark {
   font-weight: 645;
   line-height: 1.35;
   letter-spacing: -0.035em;
-  color: #744608;
+  color: var(--night-amber, #744608);
 }
 .row-icon {
   display: grid;
@@ -457,7 +457,7 @@ mark {
 }
 .demo-row > svg {
   align-self: center;
-  color: #637468;
+  color: var(--night-muted, #637468);
   margin-left: auto;
 }
 
@@ -559,7 +559,7 @@ mark {
 .passage-picker button {
   display: grid;
   place-items: center;
-  border: 1px solid #acbeb0;
+  border: 1px solid var(--night-edge, #acbeb0);
   border-radius: 50%;
   width: 44px;
   height: 44px;
@@ -573,7 +573,7 @@ mark {
 }
 .passage-pair > div:first-child {
   border-left: 3px solid #c3983b;
-  background: #fbf4df;
+  background: var(--night-honey, #fbf4df);
 }
 .passage-pair h3 {
   font: 600 0.86rem/1.5 var(--sans);
@@ -625,7 +625,7 @@ mark {
 }
 .maker-story p:not(.section-label),
 .landing-questions details p {
-  color: #414f47;
+  color: var(--night-body, #414f47);
   font-size: 1rem;
   line-height: 1.73;
 }
@@ -734,7 +734,7 @@ mark {
 }
 .error {
   padding: 14px;
-  background: #fff0ed;
+  background: var(--night-warning, #fff0ed);
   color: var(--error);
   border-radius: 8px;
   margin: 14px 0;
@@ -991,7 +991,7 @@ mark {
     height: auto;
     margin-top: 14px;
     padding: 12px 15px;
-    background: #fbf4df;
+    background: var(--night-honey, #fbf4df);
     border-left: 3px solid #c3983b;
     line-height: 1.4;
   }

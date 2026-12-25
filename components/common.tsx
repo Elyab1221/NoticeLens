@@ -1,6 +1,15 @@
 'use client'
-import { ChevronDown, Globe2, WifiOff, CheckCircle2, AlertCircle, Landmark } from 'lucide-react'
-import { createContext, useContext, useRef, useEffect, type ReactNode } from 'react'
+import {
+  Sun,
+  Moon,
+  ChevronDown,
+  Globe2,
+  WifiOff,
+  CheckCircle2,
+  AlertCircle,
+  Landmark,
+} from 'lucide-react'
+import { createContext, useState, useContext, useRef, useEffect, type ReactNode } from 'react'
 import type { Fact, Language, T } from '@/lib/types'
 import { example } from '@/lib/example'
 import { Button } from './ui/button'
@@ -19,6 +28,44 @@ export function Brand() {
     </a>
   )
 }
+export function ThemeToggle() {
+  const { t } = useLanguage()
+  const [dark, setDark] = useState(false)
+  useEffect(() => {
+    setDark(document.documentElement.dataset.theme === 'dark')
+  }, [])
+  useEffect(() => {
+    if (dark === (document.documentElement.dataset.theme === 'dark'))
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute('content', dark ? '#101916' : '#faf9f4')
+  }, [dark])
+  const label = dark
+    ? t('Switch to light mode', 'ወደ ብሩህ ገጽታ ቀይር')
+    : t('Switch to dark mode', 'ወደ ጨለማ ገጽታ ቀይር')
+  return (
+    <Button
+      className="theme-toggle"
+      variant="ghost"
+      size="icon"
+      aria-label={label}
+      title={label}
+      onClick={() => {
+        const theme = dark ? 'light' : 'dark'
+        document.documentElement.dataset.theme = theme
+        setDark(!dark)
+        try {
+          localStorage.setItem('noticelens-theme', theme)
+        } catch {
+          /* In-memory preference only. */
+        }
+      }}
+    >
+      {dark ? <Sun /> : <Moon />}
+    </Button>
+  )
+}
+
 export function LanguageSwitcher() {
   const { language, setLanguage, t } = useLanguage()
   return (

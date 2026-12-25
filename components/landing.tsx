@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { Dialog } from './ui/dialog'
 import { Button } from './ui/button'
-import { Brand, LanguageSwitcher, useLanguage } from './common'
+import { Brand, ThemeToggle, LanguageSwitcher, useLanguage } from './common'
 import { Demonstration, type SampleProgress } from './demonstration'
 
 function focusSection(section: string) {
@@ -69,7 +69,7 @@ function Masthead() {
           {sections}
         </nav>
         <div className="mast-tools">
-          <LanguageSwitcher />
+          <ThemeToggle /> <LanguageSwitcher />
           <Button asChild variant="outline">
             <a href="#overview" aria-label={t('Open workspace', 'የሥራ ቦታዬ')}>
               <span className="workspace-wide">{t('Open workspace', 'የሥራ ቦታዬ')}</span>
@@ -159,6 +159,7 @@ function VideoDemo() {
             src="/noticelens-demo.mp4"
             onError={() => setFailed(true)}
           >
+            <track kind="captions" label="English" srcLang="en" src="/demo-en.vtt" />
             <track
               kind="subtitles"
               label="አማርኛ"
