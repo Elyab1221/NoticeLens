@@ -59,6 +59,28 @@ export function Reader({
   const answer = question === job?.question ? job?.answer : undefined
   const [tab, open] = useState(category || 'overview')
   const panel = useRef<HTMLDivElement>(null)
+  const inlineQuestion = job?.action === 'ask' && tab === 'overview'
+  const reply = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (inlineQuestion) reply.current?.scrollIntoView({ block: 'nearest' })
+  }, [inlineQuestion, job?.status])
+  const feedback = (
+    <>
+      {working && (
+        <div>
+          <ProcessingState>{t('Waiting for Gemini…', 'የGemini መልስ በመጠበቅ ላይ…')}</ProcessingState>
+          <Button variant="outline" onClick={() => requests.stop(n.id)}>
+            {t('Stop waiting', 'መጠበቅ አቁም')}
+          </Button>
+        </div>
+      )}
+      {error && (
+        <ErrorState>
+          {error} <GeminiKeyButton {...{ apiKey, setKey, online }} />
+        </ErrorState>
+      )}
+    </>
+  )
   const top = useRef<HTMLDivElement>(null)
   const sample = n.id === 'example'
   const allowed = online && !working && !saving
@@ -114,7 +136,7 @@ export function Reader({
   function send() {
     if (!request || !allowed) return
     ask(undefined)
-    panel.current?.scrollTo(0, 0)
+    if (request.action !== 'ask') panel.current?.scrollTo(0, 0)
     void requests.run(n, request)
   }
   function switchSource(source: boolean) {
@@ -260,21 +282,7 @@ export function Reader({
             role="region"
             aria-label={t('Findings', 'ውጤቶች')}
           >
-            {working && (
-              <div>
-                <ProcessingState>
-                  {t('Waiting for Gemini…', 'የGemini መልስ በመጠበቅ ላይ…')}
-                </ProcessingState>
-                <Button variant="outline" onClick={() => requests.stop(n.id)}>
-                  {t('Stop waiting', 'መጠበቅ አቁም')}
-                </Button>
-              </div>
-            )}
-            {error && (
-              <ErrorState>
-                {error} <GeminiKeyButton {...{ apiKey, setKey, online }} />
-              </ErrorState>
-            )}
+            {!inlineQuestion && feedback}
             {tab === 'overview' && (
               <OverviewPanel
                 {...basic}
@@ -378,24 +386,35 @@ export function Reader({
                 >
                   {t('Ask Gemini', 'Geminiን ይጠይቁ')}
                 </Button>
-                {answer && (
-                  <div role="status">
-                    <p>
-                      {answer.answer ||
-                        t('No supported answer in this document.', 'በሰነዱ ውስጥ የተደገፈ መልስ የለም።')}
-                    </p>
-                    {!!answer.sources.length && (
-                      <Findings
-                        {...basic}
-                        items={answer.sources.map((s) => ({
-                          ...s,
-                          kind: 'purpose',
-                          value: s.quote,
-                        }))}
-                      />
-                    )}
-                  </div>
-                )}
+                <div ref={reply}>
+                  {inlineQuestion && job.question === question && feedback}
+                  {answer && (
+                    <div role="status">
+                      <p>
+                        {answer.answer ||
+                          (answer.sources.length
+                            ? t(
+                                'I couldn’t verify a direct answer. Check these passages from the notice.',
+                                'ቀጥተኛ መልስ ማረጋገጥ አልተቻለም። ከማስታወቂያው የተወሰዱትን ክፍሎች ይመልከቱ።',
+                              )
+                            : t(
+                                'I couldn’t find an answer in this notice.',
+                                'በማስታወቂያው ውስጥ መልስ አልተገኘም።',
+                              ))}
+                      </p>
+                      {!!answer.sources.length && (
+                        <Findings
+                          {...basic}
+                          items={answer.sources.map((s) => ({
+                            ...s,
+                            kind: 'purpose',
+                            value: s.quote,
+                          }))}
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
               </details>
             )}
           </div>

@@ -56,6 +56,35 @@ export const Analysis = z.object({
   missing: z.array(z.string().max(280)).max(8),
 })
 export const Answer = z.object({ answer: z.string().max(1200), sources: z.array(Source).max(6) })
+export const CitedAnswer = z.object({
+  answer: Answer.shape.answer,
+  passageIds: z.array(z.number().int().positive()).max(6),
+})
+
+// The model selects evidence by ID. Quotes and page numbers come from the local text.
+export function answerPassages(pages: string[]) {
+  const passages: z.infer<typeof Source>[] = []
+  pages.forEach((page, index) => {
+    let text = compact(page)
+    while (text.length >= 3) {
+      let end = text.length
+      if (end > 550) {
+        const head = text.slice(0, 550)
+        const boundary = Math.max(
+          head.lastIndexOf('. '),
+          head.lastIndexOf('። '),
+          head.lastIndexOf('? '),
+        )
+        const space = head.lastIndexOf(' ')
+        end = boundary >= 200 ? boundary + 1 : space >= 200 ? space : 550
+        if (text.length - end < 4) end = text.length
+      }
+      passages.push({ page: index + 1, quote: text.slice(0, end) })
+      text = text.slice(end).trimStart()
+    }
+  })
+  return passages
+}
 export const Translation = z.object({ translated: z.string().min(1).max(24000) })
 export type RequestData = z.infer<typeof Input>
 export type Result = {

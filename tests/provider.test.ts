@@ -130,3 +130,37 @@ test('only schema rejection retries with JSON mode and errors stay private', asy
     globalThis.fetch = original
   }
 })
+
+test('Grade 12 questions use document passages and never promote unsupported eligibility', async () => {
+  const original = globalThis.fetch
+  const question = 'can i register if i am grade 12'
+  const quote = 'Applicants must have completed secondary school.'
+  const pages = ['Registration', quote]
+  let answer = 'You must have completed secondary school.'
+  let passageIds = [2]
+  try {
+    globalThis.fetch = async (url, options) => {
+      const body = await new Request(url, options).json()
+      const data = JSON.parse(body.contents[0].parts[0].text)
+      assert.equal(data.question, question)
+      assert.deepEqual(data.passages[1], { id: 2, text: quote })
+      return Response.json({
+        candidates: [
+          { content: { role: 'model', parts: [{ text: JSON.stringify({ answer, passageIds }) }] } },
+        ],
+      })
+    }
+    const provider = new Gemini('test-fixture-only')
+    const ask = () => provider.answerQuestion(pages, question, 'en')
+    const sources = [{ quote, page: 2 }]
+    assert.deepEqual(await ask(), { answer, sources })
+    answer = 'Yes, all Grade 12 students are eligible.'
+    assert.deepEqual(await ask(), { answer: '', sources })
+    passageIds = [99]
+    assert.deepEqual(await ask(), { answer: '', sources: [] })
+    passageIds = []
+    assert.deepEqual(await ask(), { answer: '', sources: [] })
+  } finally {
+    globalThis.fetch = original
+  }
+})

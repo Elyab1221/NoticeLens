@@ -61,6 +61,8 @@ await c.route('**/api/gemini', async (route) => {
       },
     })
   if (d.action === 'translate') return route.fulfill({ json: { translated } })
+  if (d.action === 'ask' && d.question === 'can i register if i am grade 12')
+    return route.fulfill({ json: { answer: '', sources: [{ page: 2, quote }] } })
   if (d.action === 'ask')
     return route.fulfill({ json: { answer: '15 March 2027', sources: [{ page: 2, quote }] } })
   throw Error('unexpected operation')
@@ -80,6 +82,14 @@ try {
   await action('Save offline')
   await page.locator('.doc-meta .saved').waitFor()
   await page.locator('.ask summary').click()
+  await page.locator('textarea').fill('can i register if i am grade 12')
+  await action('Ask Gemini')
+  await action('Send to Gemini')
+  await page
+    .locator('.ask')
+    .getByText(/couldn’t verify a direct answer/)
+    .waitFor()
+  await page.locator('.ask .fact').waitFor()
   await page.locator('textarea').fill('When is the deadline?')
   await action('Ask Gemini')
   await sendInBackground()
@@ -131,7 +141,7 @@ try {
   await c.setOffline(false)
   await page.locator('a[href="#settings"]').first().click()
   assert.equal(await page.locator('input[type=password]').inputValue(), '')
-  assert.deepEqual(calls, ['test', 'analyze', 'ask', 'translate'])
+  assert.deepEqual(calls, ['test', 'analyze', 'ask', 'ask', 'translate'])
   assert.deepEqual(failures, [])
   console.log(
     'Fixture transport passed: key lifetime, consent, background analysis, Q&A, translation, offline reading, evidence, checklist and translation search',

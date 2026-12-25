@@ -2,6 +2,8 @@ import { GoogleGenAI } from '@google/genai'
 import { z } from 'zod'
 import {
   Answer,
+  answerPassages,
+  CitedAnswer,
   Analysis,
   Translation,
   checkAnswer,
@@ -102,16 +104,25 @@ export class Gemini implements Provider {
     return { translated: checkTranslation(text, result.translated) }
   }
   async answerQuestion(pages: string[], question: string, language: Language) {
-    return checkAnswer(
-      await this.generate(
-        'Answer only from the document in ' +
-          lang(language) +
-          '. Include at least one complete supporting sentence quoted verbatim with its 1-based page. If the answer is not stated, return an empty answer and empty sources.',
-        { pages, question },
-        Answer,
-      ),
-      pages,
+    const passages = answerPassages(pages)
+    const reply = await this.generate(
+      'Answer the question in ' +
+        lang(language) +
+        ' using only the supplied passages. Give a concise answer (under 1200 characters). Cite up to 6 supporting passage IDs in passageIds. Do not copy numbers or names from the question unless present in cited text. For eligibility, distinguish current enrollment from graduation. If eligibility is unclear, state what is required and what is unclear without guessing. If there is no relevant passage return an empty answer and empty passageIds.',
+      { passages: passages.map(({ quote }, index) => ({ id: index + 1, text: quote })), question },
+      CitedAnswer,
     )
+    const ids = [...new Set(reply.passageIds)]
+    const sources = ids.flatMap((id) => (passages[id - 1] ? [passages[id - 1]] : []))
+    if (!sources.length) return { answer: '', sources: [] }
+    if (sources.length !== ids.length) return { answer: '', sources }
+    try {
+      return checkAnswer({ answer: reply.answer.trim(), sources }, pages)
+    } catch (error) {
+      // Show original passages alone if the model adds unsupported details.
+      if (error instanceof InvalidResponse) return { answer: '', sources }
+      throw error
+    }
   }
   async testConnection() {
     const result = await this.client.models.get({ model: this.model })
