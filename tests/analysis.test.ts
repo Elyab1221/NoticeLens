@@ -111,6 +111,6 @@ test('limits and provider failures', () => {
   )
   assert.equal(Input.safeParse({ action: 'test', pages }).success, false)
   assert.deepEqual(providerError({ status: 429 }), ['quota', 429])
-  assert.deepEqual(providerError({ status: 403 }), ['credentials', 401])
+  assert.deepEqual(providerError({ status: 403 }), ['permission', 403])
   assert.deepEqual(providerError(new Error()), ['network', 503])
 })

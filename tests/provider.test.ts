@@ -70,3 +70,63 @@ test('cross-origin, malformed and over-limit requests do not reach the SDK', asy
   assert.equal((await POST(request(origin, 'bad'))).status, 400)
   assert.equal((await POST(request(origin, '{}', 9999999))).status, 413)
 })
+
+test('only schema rejection retries with JSON mode and errors stay private', async () => {
+  const original = globalThis.fetch
+  const body = JSON.stringify({ action: 'translate', text: 'Hello', target: 'am' })
+  const send = () =>
+    POST(
+      new Request('https://demo.example/api/gemini', {
+        method: 'POST',
+        body,
+        headers: {
+          host: 'demo.example',
+          origin: 'https://demo.example',
+          'content-type': 'application/json',
+          'x-noticelens': 'consent',
+          'content-length': String(body.length),
+          'x-session-key': 'AQ.only-for-a-browser-test',
+        },
+      }),
+    )
+  try {
+    let calls = 0
+    const reject = (code: number, message: string) =>
+      Response.json({ error: { code, message } }, { status: code })
+    globalThis.fetch = async (url, options) => {
+      calls++
+      const request = await new Request(url, options).json()
+      const config = request.generationConfig
+      assert.equal(config.responseMimeType, 'application/json')
+      if (calls === 1) {
+        assert.ok(config.responseJsonSchema)
+        assert.doesNotMatch(JSON.stringify(config.responseJsonSchema), /maxLength|minLength/)
+        return reject(400, 'Response schema too complex')
+      }
+      assert.equal(config.responseJsonSchema, undefined)
+      assert.match(JSON.stringify(request.systemInstruction), /translated/)
+      return Response.json({
+        candidates: [{ content: { role: 'model', parts: [{ text: '{"translated":"ሰላም"}' }] } }],
+      })
+    }
+    assert.deepEqual(await (await send()).json(), { translated: 'ሰላም' })
+    assert.equal(calls, 2)
+    for (const [code, message, error] of [
+      [400, 'API_KEY_INVALID', 'credentials'],
+      [403, 'Restricted', 'permission'],
+      [400, 'User location is not supported', 'region'],
+      [400, 'Invalid argument', 'request'],
+      [429, 'Quota', 'quota'],
+    ] as const) {
+      calls = 0
+      globalThis.fetch = async () => {
+        calls++
+        return reject(code, message + ' private data')
+      }
+      assert.deepEqual(await (await send()).json(), { error })
+      assert.equal(calls, 1)
+    }
+  } finally {
+    globalThis.fetch = original
+  }
+})

@@ -113,7 +113,6 @@ export function GeminiKeyForm({
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
-          maxLength={256}
           disabled={testing || !secure}
           value={candidate}
           onKeyDown={(e) => {

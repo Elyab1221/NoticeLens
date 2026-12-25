@@ -1,3 +1,4 @@
+import { validKeyFormat } from '@/lib/ai/key'
 import type { RequestData } from './schemas'
 import type { T } from '../types'
 export async function gemini<R>(
@@ -15,8 +16,24 @@ export async function gemini<R>(
       'No Gemini key configured. Add a session key in Settings to use AI.',
       'የGemini ቁልፍ የለም። በቅንብሮች ስር ቁልፍ ያስገቡ።',
     ),
+    key_format: t(
+      'Paste the complete key without spaces or quotes.',
+      'ሙሉውን ቁልፍ ያለ ክፍተት ወይም ጥቅስ ያስገቡ።',
+    ),
+    permission: t(
+      'Gemini denied access. Check the project’s API permissions and key restrictions in Google AI Studio.',
+      'Gemini ፈቃድ አልሰጠም። በGoogle AI Studio የፕሮጀክቱን ፈቃዶች እና የቁልፉን ገደቦች ያረጋግጡ።',
+    ),
+    region: t(
+      'Gemini is unavailable in this region. You can still read the notice locally.',
+      'Gemini በዚህ አካባቢ አይገኝም። ማስታወቂያውን በመሣሪያዎ ማንበብ ይችላሉ።',
+    ),
+    request: t(
+      'Gemini rejected the request format. Reload NoticeLens after saving your notice and try again.',
+      'Gemini የጥያቄውን ቅርጸት አልተቀበለም። ማስታወቂያውን ያስቀምጡ፣ ገጹን ዳግም ይክፈቱና ይሞክሩ።',
+    ),
     credentials: t(
-      'Gemini rejected this request. Check your key and model access in Settings.',
+      'Gemini rejected the API key. Check the key in Settings.',
       'Gemini ጥያቄውን አልተቀበለም። ቁልፉን ያረጋግጡ።',
     ),
     model: t(
@@ -39,7 +56,7 @@ export async function gemini<R>(
     throw Error(
       t('Use HTTPS or localhost to send a personal key.', 'የግል ቁልፍ ለመላክ HTTPS ወይም localhost ይጠቀሙ።'),
     )
-  if (key && !/^[a-zA-Z0-9_-]{15,256}$/.test(key)) throw Error(messages.credentials)
+  if (key && !validKeyFormat(key)) throw Error(messages.key_format)
   let response: Response
   try {
     response = await fetch('/api/gemini', {

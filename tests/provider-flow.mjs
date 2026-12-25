@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 // requests to a provider. The production server has no fixture mode.
 const b = await launch()
 const c = await b.newContext({ viewport: { width: 390, height: 850 } })
-const key = 'only-for-a-browser-test'
+const key = 'AQ.only-for-a-browser-test'
 const summary = 'The scholarship is for eligible students.'
 const translated = 'የትምህርት ዕድሉ ብቁ ለሆኑ ተማሪዎች ነው።'
 const quote = 'The application deadline is 15 March 2027.'

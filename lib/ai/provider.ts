@@ -43,18 +43,40 @@ export class Gemini implements Provider {
     data: object,
     shape: S,
   ): Promise<z.infer<S>> {
-    const schema = z.toJSONSchema(shape, { target: 'draft-7' })
-    delete schema.$schema
-    const result = await this.client.models.generateContent({
-      model: this.model,
-      contents: JSON.stringify(data),
-      config: {
-        systemInstruction: rules + ' ' + task,
-        responseMimeType: 'application/json',
-        responseJsonSchema: schema,
-        maxOutputTokens: 16000,
-        temperature: 0,
+    const schema = z.toJSONSchema(shape, {
+      target: 'draft-7',
+      // Keep length limits in local validation without expanding the generation grammar.
+      override({ jsonSchema }) {
+        for (const field of ['minLength', 'maxLength', 'minItems', 'maxItems'])
+          delete jsonSchema[field]
       },
+    })
+    delete schema.$schema
+    const send = (structured: boolean) =>
+      this.client.models.generateContent({
+        model: this.model,
+        contents: JSON.stringify(data),
+        config: {
+          systemInstruction:
+            rules +
+            ' ' +
+            task +
+            (structured ? '' : ' Return only JSON matching this schema: ' + JSON.stringify(schema)),
+          responseMimeType: 'application/json',
+          ...(structured ? { responseJsonSchema: schema } : {}),
+          maxOutputTokens: 16000,
+        },
+      })
+    const started = Date.now()
+    const result = await send(true).catch((err: unknown) => {
+      // Retry only explicit schema rejections, within the route's 60-second budget.
+      if (
+        providerError(err)[0] !== 'request' ||
+        !/schema/i.test(errorMessage(err)) ||
+        Date.now() - started > 10000
+      )
+        throw err
+      return send(false)
     })
     try {
       return shape.parse(JSON.parse(result.text || ''))
@@ -93,14 +115,34 @@ export class Gemini implements Provider {
   }
   async testConnection() {
     const result = await this.client.models.get({ model: this.model })
+    if (result.supportedActions?.length && !result.supportedActions.includes('generateContent'))
+      throw Object.assign(new Error('Unsupported model'), { status: 404 })
     return Boolean(result.name)
   }
+}
+// Inspect SDK errors only on the server. Never forward upstream messages or keys.
+function errorMessage(err: unknown) {
+  return err instanceof Error ? err.message : ''
 }
 export function providerError(err: unknown): [string, number] {
   if (err instanceof InvalidResponse) return ['invalid_response', 502]
   const status = Number((err as { status?: number })?.status)
   if (status === 429) return ['quota', 429]
-  if ([400, 401, 403].includes(status)) return ['credentials', 401]
+  const message = errorMessage(err)
+  if (status === 400 || status === 403) {
+    if (
+      /API_KEY_INVALID|API_KEY_EXPIRED|api key (?:not valid|expired|was reported as leaked)/i.test(
+        message,
+      )
+    )
+      return ['credentials', 401]
+    if (/user location is not supported|unsupported region/i.test(message)) return ['region', 403]
+    if (status === 403 || /PERMISSION_DENIED|API_KEY_\w+_BLOCKED/i.test(message))
+      return ['permission', 403]
+    if (/input token count|context length|request payload size/i.test(message)) return ['size', 413]
+    return ['request', 400]
+  }
+  if (status === 401) return ['credentials', 401]
   if (status === 404) return ['model', 502]
   return ['network', 503]
 }

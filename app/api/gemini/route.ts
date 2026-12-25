@@ -1,3 +1,4 @@
+import { validKeyFormat } from '@/lib/ai/key'
 import { Gemini, providerError } from '@/lib/ai/provider'
 import { Input } from '@/lib/ai/schemas'
 export const runtime = 'nodejs'
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return respond({ error: 'input' }, 400)
   const key = req.headers.get('x-session-key') ?? process.env.GEMINI_API_KEY
   if (!key) return respond({ error: 'missing' }, 400)
-  if (!/^[a-zA-Z0-9_-]{15,256}$/.test(key)) return respond({ error: 'credentials' }, 401)
+  if (!validKeyFormat(key)) return respond({ error: 'key_format' }, 400)
   if (!allowed(req)) return respond({ error: 'quota' }, 429)
   try {
     const client = new Gemini(key)
