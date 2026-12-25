@@ -26,10 +26,23 @@ try {
     else await trigger.click()
     const player = page.locator('video')
     await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.15)
-    assert.equal(await player.evaluate((v) => v.duration), 24)
+    assert.equal(await player.evaluate((v) => v.duration), 90)
     assert(
       await player.evaluate((v) => !v.muted && v.volume > 0 && v.webkitAudioDecodedByteCount > 0),
       'The demo should play with an audible soundtrack after the user opens it',
+    )
+    assert.match(await trigger.textContent(), /1:30/)
+    if (!mobile)
+      await player.evaluate((v) => {
+        v.textTracks[0].mode = 'hidden'
+      })
+    await page.waitForFunction(
+      (lang) =>
+        Array.from(document.querySelector('video').textTracks).some(
+          (track) =>
+            track.language === lang && track.cues?.length === 14 && track.cues[13].endTime === 89.8,
+        ),
+      mobile ? 'am' : 'en',
     )
     if (mobile)
       await page.waitForFunction(() =>

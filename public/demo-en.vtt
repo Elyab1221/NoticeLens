@@ -1,22 +1,57 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:02.200
-Applying for a scholarship?
+1
+00:00:00.250 --> 00:00:03.660
+This is NoticeLens, built for AIGEN Hackathon 2026.
 
-00:00:02.200 --> 00:00:05.000
-Upload your notice and tap Read Document.
+2
+00:00:03.660 --> 00:00:08.040
+The idea started because I missed real deadlines buried inside long announcements and messages.
 
-00:00:05.000 --> 00:00:07.800
-NoticeLens finds important dates.
+3
+00:00:08.040 --> 00:00:13.010
+NoticeLens works in both English and Amharic, with remembered light and dark mode, right in your browser.
 
-00:00:07.800 --> 00:00:12.000
-Tap the deadline to see the exact sentence in your notice.
+4
+00:00:13.010 --> 00:00:16.400
+On the homepage, anyone can try the interactive scholarship example right away.
 
-00:00:12.000 --> 00:00:14.200
-Choose Save Offline.
+5
+00:00:16.400 --> 00:00:22.550
+Select a deadline to highlight its exact sentence, track required steps on the checklist, and read the Amharic translation side by side.
 
-00:00:14.200 --> 00:00:18.900
-Use the checklist to track what you've submitted, like your transcript.
+6
+00:00:22.550 --> 00:00:27.200
+In New Analysis, drop a PDF, choose a photo, or paste a screenshot with Ctrl+V.
 
-00:00:18.900 --> 00:00:24.000
-You can reopen your notice and update your checklist, even without internet.
+7
+00:00:27.200 --> 00:00:35.530
+Up to 12 MB and 20 pages are read locally on your device using PDF.js and Tesseract OCR for English and Amharic — with no upload needed just to read it.
+
+8
+00:00:35.530 --> 00:00:42.500
+Every date and requirement links directly to its exact source sentence, and you can switch back to Original anytime to verify scans or dates yourself.
+
+9
+00:00:42.500 --> 00:00:52.750
+For a plain-language explanation, translation, or Q&A, Gemini runs only after you confirm consent — verifying quotes, dates, and numbers while keeping your file on your device, even with your own tab-memory API key.
+
+10
+00:00:52.750 --> 00:01:01.600
+Next is the offline Personal Planner for bills, renewals, and bookings. Paste a message from WhatsApp or Telegram — or share one item directly into NoticeLens — and click Create draft.
+
+11
+00:01:01.600 --> 00:01:09.950
+Review the title, date, time, repeat schedule, and early alert. Checking off a repeating task moves it forward with Undo, and you can export it as a 30-minute calendar event.
+
+12
+00:01:09.950 --> 00:01:14.150
+Saved notices stay searchable offline in IndexedDB as an installable PWA.
+
+13
+00:01:14.150 --> 00:01:22.570
+One reminder switch covers both notices and planner tasks with an offline bell, private device alerts, optional empty Web Push wake-ups while closed, and private calendar exports.
+
+14
+00:01:22.570 --> 00:01:29.800
+Try NoticeLens live at noticelens-psi.vercel.app. Don't just read a document — understand it. · «ሰነዱን ከማንበብ አልፈው ትርጉሙን ይረዱ።»

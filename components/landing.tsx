@@ -106,7 +106,7 @@ function VideoDemo() {
   const { language, t } = useLanguage()
   const [open, setOpen] = useState(false)
   const [failed, setFailed] = useState(false)
-  const title = t('NoticeLens in 24 seconds', 'NoticeLens በ24 ሰከንዶች')
+  const title = t('NoticeLens in 90 seconds', 'NoticeLens በ90 ሰከንዶች')
   return (
     <>
       <Button
@@ -120,7 +120,7 @@ function VideoDemo() {
       >
         <CirclePlay />
         {t('Watch demo', 'ማሳያውን ይመልከቱ')}
-        <span>0:24</span>
+        <span>1:30</span>
       </Button>
       <Dialog
         open={open}
@@ -128,8 +128,8 @@ function VideoDemo() {
         close={t('Close', 'ዝጋ')}
         title={title}
         description={t(
-          'Follow a sample scholarship notice from upload to offline reading.',
-          'የትምህርት ዕድል ማስታወቂያን ከመጫን ጀምሮ ከመስመር ውጭ እስከ ማንበብ ድረስ ያሉትን ደረጃዎች ይመልከቱ።',
+          'See how to verify deadlines, translate notices and plan recurring reminders.',
+          'ቀነ ገደቦችን ማረጋገጥ፣ ሰነዶችን መተርጎምና ተደጋጋሚ ማስታወሻዎችን ማቀድ ይመልከቱ።',
         )}
       >
         {failed ? (
@@ -175,8 +175,8 @@ function VideoDemo() {
         )}
         <p className="sr-only">
           {t(
-            'Choose the sample PDF and select Read document. In Dates, select 15 March 2027 to check the highlighted deadline on page 1. Save offline, tick the transcript task in Checklist, then find the notice in Saved Offline without internet.',
-            'የምሳሌውን PDF ይምረጡና ይክፈቱ። በቀናት ክፍል 15 March 2027 የሚለውን ይጫኑና በገጽ 1 ላይ የተለየውን ቀነ ገደብ ያረጋግጡ። ሰነዱን ያስቀምጡ። በተግባር ዝርዝሩ ላይ የውጤት ማስረጃውን እንዳስረከቡ ምልክት ያድርጉ። ሰነዱን ከመስመር ውጭ ከተቀመጡት መካከል ያግኙ።',
+            'Try the scholarship example, check dates against the original and read translations. Use New Analysis to read a file or screenshot, then use Planner to create reminders and export calendar events. Saved notices work offline.',
+            'የትምህርት ዕድል ምሳሌውን ይሞክሩ፣ ቀናትን ያረጋግጡና ትርጉሙን ያንብቡ። በአዲስ ትንታኔ ሰነድ ያንብቡ። በዕቅድ ውስጥ ማስታወሻ ይፍጠሩና ወደ ቀን መቁጠሪያ ይላኩ። የተቀመጡ ሰነዶችን ያለ በይነመረብ ያንብቡ።',
           )}
         </p>
       </Dialog>
