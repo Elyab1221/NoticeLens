@@ -9,11 +9,9 @@ import {
   ScanText,
   ChevronDown,
   ArrowUpRight,
-  ShieldCheck,
 } from 'lucide-react'
-import { ErrorState, ProcessingState, Saved, useLanguage } from './common'
+import { Saved, useLanguage } from './common'
 import { Dialog } from './ui/dialog'
-import { GeminiKeyButton } from './gemini-key'
 import { Button } from './ui/button'
 import { DocumentPreview, EvidencePanel } from './preview'
 import { ActionChecklist } from './roadmap'
@@ -24,7 +22,7 @@ import { StatusPicker } from './opportunities'
 import { EligibilityPanel } from './eligibility'
 import { OverviewPanel, TranslationPanel, Findings } from './insights'
 import { type Notice, type Fact } from '@/lib/types'
-import type { NoticeRequests, Operation } from './use-notice-requests'
+import { PassageSearch } from './passage-search'
 import type { Link } from '@/lib/cloud/model'
 type Props = {
   link?: Link
@@ -33,13 +31,10 @@ type Props = {
   category?: string
   evidenceIndex?: string
   online: boolean
-  apiKey: string
-  setKey: (value: string) => void
   update: (n: Notice, persist?: boolean) => Promise<boolean>
   saving: boolean
   remove: (n: Notice) => void
   saved: boolean
-  requests: NoticeRequests
 }
 
 export function Reader({
@@ -49,13 +44,10 @@ export function Reader({
   category,
   evidenceIndex,
   online,
-  apiKey,
-  setKey,
   update,
   saving,
   remove,
   saved,
-  requests,
 }: Props) {
   const { t, language } = useLanguage()
   const [selected, setSelected] = useState<Fact>()
@@ -64,39 +56,10 @@ export function Reader({
   const [mobileSource, viewSource] = useState(false)
   const [taskDialog, confirmTask] = useState<string>()
   const [optimistic, checkNow] = useState<string[]>()
-  const [request, ask] = useState<Operation>()
-  const job = requests.jobs.get(n.id)
-  const working = job?.status === 'waiting'
-  const error = job?.error
-  const [question, query] = useState(job?.question || '')
-  const answer = question === job?.question ? job?.answer : undefined
   const [tab, open] = useState(category || 'overview')
   const panel = useRef<HTMLDivElement>(null)
-  const inlineQuestion = job?.action === 'ask' && tab === 'overview'
-  const reply = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (inlineQuestion) reply.current?.scrollIntoView({ block: 'nearest' })
-  }, [inlineQuestion, job?.status])
-  const feedback = (
-    <>
-      {working && (
-        <div>
-          <ProcessingState>{t('Waiting for Gemini…', 'የGemini መልስ በመጠበቅ ላይ…')}</ProcessingState>
-          <Button variant="outline" onClick={() => requests.stop(n.id)}>
-            {t('Stop waiting', 'መጠበቅ አቁም')}
-          </Button>
-        </div>
-      )}
-      {error && (
-        <ErrorState>
-          {error} <GeminiKeyButton {...{ apiKey, setKey, online }} />
-        </ErrorState>
-      )}
-    </>
-  )
   const top = useRef<HTMLDivElement>(null)
   const sample = n.id === 'example'
-  const allowed = online && !working && !saving
   const tabs = [
     ['overview', t('Overview', 'አጠቃላይ')],
     ['eligibility', t('Eligibility', 'ብቁነት')],
@@ -119,7 +82,6 @@ export function Reader({
     if (optimistic && optimistic.join() === n.checked.join()) checkNow(undefined)
   }, [optimistic, n.checked])
   function go(code: string) {
-    if (error) requests.stop(n.id)
     open(code)
     setSelected(undefined)
     viewSource(false)
@@ -153,12 +115,6 @@ export function Reader({
     })
     confirmTask(undefined)
   }
-  function send() {
-    if (!request || !allowed) return
-    ask(undefined)
-    if (request.action !== 'ask') panel.current?.scrollTo(0, 0)
-    void requests.run(n, request)
-  }
   function switchSource(source: boolean) {
     viewSource(source)
     requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'start' }))
@@ -168,21 +124,6 @@ export function Reader({
   const basic = { notice: n, select }
   const prep = clauses('eligibility', 'requirement')
   const saveLabel = t('Save offline', 'ያስቀምጡ')
-  const consent =
-    request?.action === 'translate'
-      ? t(
-          'Only the selected text will go through the NoticeLens server to Google Gemini for translation.',
-          'የመረጡት ጽሑፍ ብቻ በNoticeLens አገልጋይ በኩል ለትርጉም ወደ Google Gemini ይላካል።',
-        )
-      : request?.action === 'ask'
-        ? t(
-            'Your question and the extracted text of all pages will go through the NoticeLens server to Google Gemini.',
-            'ጥያቄዎና የሁሉም ገጾች ጽሑፍ በNoticeLens አገልጋይ በኩል ወደ Google Gemini ይላካሉ።',
-          )
-        : t(
-            'The extracted text of all pages will go through the NoticeLens server to Google Gemini for analysis. This request does not include the file itself.',
-            'የሁሉም ገጾች ጽሑፍ በNoticeLens አገልጋይ በኩል ለትንታኔ ወደ Google Gemini ይላካል። ጥያቄው ዋናውን ፋይል አያካትትም።',
-          )
   return (
     <div className="reader">
       <header className="reader-heading">
@@ -240,7 +181,7 @@ export function Reader({
           ) : (
             <>
               {!saved && (
-                <Button disabled={saving || working} onClick={() => update(n, true)}>
+                <Button disabled={saving} onClick={() => update(n, true)}>
                   <HardDriveDownload />
                   {saving ? t('Saving…', 'በማስቀመጥ ላይ…') : saveLabel}
                 </Button>
@@ -248,7 +189,7 @@ export function Reader({
               <Button
                 variant="outline"
                 size="icon"
-                disabled={saving || working}
+                disabled={saving}
                 title={t('Remove notice', 'ሰነዱን አስወግድ')}
                 aria-label={t('Remove notice', 'ሰነዱን አስወግድ')}
                 onClick={() => remove(n)}
@@ -317,22 +258,9 @@ export function Reader({
             role="region"
             aria-label={t('Findings', 'ውጤቶች')}
           >
-            {!inlineQuestion && feedback}
-            {tab === 'overview' && (
-              <OverviewPanel
-                {...basic}
-                go={go}
-                allowed={allowed}
-                askAI={() => ask({ action: 'analyze' })}
-              />
-            )}
+            {tab === 'overview' && <OverviewPanel {...basic} go={go} />}
             {tab === 'eligibility' && (
-              <EligibilityPanel
-                {...basic}
-                update={update}
-                disabled={working || saving}
-                saved={saved}
-              />
+              <EligibilityPanel {...basic} update={update} disabled={saving} saved={saved} />
             )}
             {tab === 'dates' && (
               <section>
@@ -382,9 +310,9 @@ export function Reader({
                   go={go}
                   select={select}
                   toggle={toggle}
-                  disabled={working || saving}
+                  disabled={saving}
                 />
-                {saved && <StatusPicker notice={n} update={update} disabled={working || saving} />}
+                {saved && <StatusPicker notice={n} update={update} disabled={saving} />}
                 {sample && (
                   <p className="subtle">
                     {t(
@@ -400,7 +328,7 @@ export function Reader({
                 {...basic}
                 save={update}
                 saved={saved}
-                disabled={working || saving}
+                disabled={saving}
                 online={online}
                 go={go}
               />
@@ -409,15 +337,13 @@ export function Reader({
               <TranslationPanel
                 save={update}
                 saved={saved}
-                busy={working || saving}
+                busy={saving}
                 notice={n}
                 page={page}
-                allowed={allowed}
                 setPage={(p) => {
                   setSelected(undefined)
                   setPage(p)
                 }}
-                ask={(text, page) => ask({ action: 'translate', text, page })}
               />
             )}
             {tab === 'evidence' && (
@@ -441,57 +367,7 @@ export function Reader({
                 <Findings {...basic} items={n.facts} />
               </section>
             )}
-            {!sample && tab === 'overview' && (
-              <details className="ask" open={job?.action === 'ask' ? true : undefined}>
-                <summary>{t('Ask about this notice', 'ስለ ማስታወቂያው ይጠይቁ')}</summary>
-                <label className="field">
-                  {t('Question for Gemini', 'ጥያቄ ለGemini')}
-                  <textarea
-                    maxLength={600}
-                    rows={3}
-                    value={question}
-                    disabled={working}
-                    onChange={(e) => query(e.target.value)}
-                  />
-                </label>
-                <Button
-                  variant="outline"
-                  disabled={!allowed || !question.trim()}
-                  onClick={() => ask({ action: 'ask', question })}
-                >
-                  {t('Ask Gemini', 'Geminiን ይጠይቁ')}
-                </Button>
-                <div ref={reply}>
-                  {inlineQuestion && job.question === question && feedback}
-                  {answer && (
-                    <div role="status">
-                      <p>
-                        {answer.answer ||
-                          (answer.sources.length
-                            ? t(
-                                'I couldn’t verify a direct answer. Check these passages from the notice.',
-                                'ቀጥተኛ መልስ ማረጋገጥ አልተቻለም። ከማስታወቂያው የተወሰዱትን ክፍሎች ይመልከቱ።',
-                              )
-                            : t(
-                                'I couldn’t find an answer in this notice.',
-                                'በማስታወቂያው ውስጥ መልስ አልተገኘም።',
-                              ))}
-                      </p>
-                      {!!answer.sources.length && (
-                        <Findings
-                          {...basic}
-                          items={answer.sources.map((s) => ({
-                            ...s,
-                            kind: 'purpose',
-                            value: s.quote,
-                          }))}
-                        />
-                      )}
-                    </div>
-                  )}
-                </div>
-              </details>
-            )}
+            {!sample && tab === 'overview' && <PassageSearch notice={n} select={select} />}
           </div>
         </section>
       </div>
@@ -508,32 +384,6 @@ export function Reader({
         <div className="buttons">
           <Button onClick={() => taskDialog && toggle(taskDialog, true)}>{saveLabel}</Button>
           <Button variant="outline" onClick={() => confirmTask(undefined)}>
-            {t('Cancel', 'ተው')}
-          </Button>
-        </div>
-      </Dialog>
-      <Dialog
-        open={!!request}
-        onClose={() => ask(undefined)}
-        title={t('Send text to Gemini?', 'ጽሑፍ ወደ Gemini ይላክ?')}
-        description={consent}
-        close={t('Close', 'ዝጋ')}
-      >
-        <p className="note">
-          <ShieldCheck />
-          {t(
-            'Google’s data policies apply. Avoid sharing sensitive personal information. AI results may contain errors.',
-            'የGoogle የውሂብ ፖሊሲ ተፈጻሚ ነው። ሚስጥራዊ መረጃ አይላኩ። የAI መልስ ስህተት ሊኖረው ይችላል።',
-          )}
-        </p>
-        <div className="consent-key">
-          <GeminiKeyButton {...{ apiKey, setKey, online }} />
-        </div>
-        <div className="buttons">
-          <Button disabled={!allowed} onClick={send}>
-            {t('Send to Gemini', 'ወደ Gemini ላክ')}
-          </Button>
-          <Button variant="outline" onClick={() => ask(undefined)}>
             {t('Cancel', 'ተው')}
           </Button>
         </div>

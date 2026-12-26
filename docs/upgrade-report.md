@@ -1,6 +1,6 @@
 # NoticeLens student workspace
 
-Local verification on 26 December 2026 used an isolated Chrome profile and fictional documents. Nothing was pushed, published or provisioned in a production cloud account.
+Local verification on 26 December 2026 used an isolated Chrome profile and fictional documents. Account and sync tests ran against local emulators.
 
 ## What changed
 
@@ -24,7 +24,7 @@ The existing uploader, PDF.js viewer, OCR, source-linked reader, saved files, re
 
 ## Before release
 
-- **Cloud AI** remains a release blocker for this student audience. [Google’s Gemini API terms](https://ai.google.dev/gemini-api/terms#age-requirements) exclude clients likely to be accessed by minors. The existing integration is retained. Gemini Search grounding was not added, and live AI was not verified. Resolve this exposure before a student launch.
+- **Cloud AI** is disabled for this student audience. [Google’s Gemini API terms](https://ai.google.dev/gemini-api/terms#age-requirements) exclude services likely to be accessed by minors. Local search links word and phrase matches to their original pages. Older copies receive HTTP 410 for cloud AI requests. Previously saved explanations remain available.
 - **Coverage** is limited. Local parsing and bilingual phrase drafts can miss unfamiliar wording. Compare the original. Research uses selected pages or supplied material. It cannot certify current eligibility or discover every update.
 - **Accounts** require a reviewed Firebase project, authorized domains and deployed rules. Configure `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID`, `FIREBASE_WEB_API_KEY` and optionally `FIREBASE_STORAGE_BUCKET`. Live Google OAuth and cloud storage remain untested. See [account setup](accounts.md).
 - **Run locally** with Node 24, `npm ci`, `npm run build` and `npm run start -- -H 127.0.0.1 -p 3210`. The guest workflow needs no cloud setup. For an approved release, follow the [HTTPS deployment checks](../README.md#deployment) with the Next.js preset on Vercel. Background push requires the optional `NOTICELENS_PUSH` secret.

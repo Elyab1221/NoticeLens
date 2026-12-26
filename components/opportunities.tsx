@@ -151,12 +151,10 @@ export function Opportunities({
   items,
   update,
   disabled,
-  busy,
 }: {
   items: Notice[]
   update: SaveNotice
   disabled: boolean
-  busy: (id: string) => boolean
 }) {
   const { t } = useLanguage()
   const [stage, setStage] = useState('')
@@ -208,12 +206,7 @@ export function Opportunities({
             </label>
           </div>
           {result.map((n) => (
-            <OpportunityRow
-              key={n.id}
-              notice={n}
-              disabled={disabled || busy(n.id)}
-              update={update}
-            />
+            <OpportunityRow key={n.id} notice={n} disabled={disabled} update={update} />
           ))}
           {!result.length && (
             <EmptyState title={t('No matching opportunities', 'ተዛማጅ ዕድሎች የሉም')}>

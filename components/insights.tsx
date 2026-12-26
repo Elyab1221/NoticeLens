@@ -1,12 +1,5 @@
 'use client'
-import {
-  CalendarDays,
-  ChevronRight,
-  CheckCircle2,
-  CircleAlert,
-  FileSearch,
-  Languages,
-} from 'lucide-react'
+import { CalendarDays, ChevronRight, CheckCircle2, CircleAlert, FileSearch } from 'lucide-react'
 import { useState } from 'react'
 import { SectionTranslation } from './section-translation'
 import type { SaveNotice } from '@/lib/opportunity'
@@ -82,13 +75,7 @@ export function Findings({
     </p>
   )
 }
-export function OverviewPanel({
-  notice: n,
-  select,
-  askAI,
-  allowed,
-  go,
-}: Props & { askAI: () => void; allowed: boolean; go: (s: string) => void }) {
+export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: string) => void }) {
   const { t, language } = useLanguage()
   const sample = n.id === 'example'
   const disputed = deadlineConflict(n)
@@ -191,12 +178,9 @@ export function OverviewPanel({
               {t('Research this opportunity', 'ዕድሉን ይመርምሩ')}
               <ChevronRight />
             </Button>
-            {!n.summary && (
-              <Button variant="link" onClick={askAI} disabled={!allowed}>
-                <FileSearch />
-                {t('Analyze with Gemini', 'በGemini ይተንትኑ')}
-              </Button>
-            )}
+            <Button variant="link" onClick={() => go('eligibility')}>
+              {t('Check eligibility', 'ብቁነትን ያረጋግጡ')}
+            </Button>
           </div>
         )}
         {!!main.length && <Findings notice={n} select={select} items={main} />}
@@ -273,20 +257,16 @@ export function OverviewPanel({
 }
 export function TranslationPanel({
   notice: n,
-  ask,
   save,
   saved,
   busy,
-  allowed,
   page,
   setPage,
 }: {
   notice: Notice
-  ask: (text: string, page?: number) => void
   save: SaveNotice
   saved: boolean
   busy: boolean
-  allowed: boolean
   page: number
   setPage: (p: number) => void
 }) {
@@ -404,17 +384,7 @@ export function TranslationPanel({
               'ለትርጉም ምሳሌ ማጠቃለያን ወይም ዋናውን ገጽ ይምረጡ።',
             )}
           </p>
-        ) : (
-          !!part.text &&
-          (part.id === 'summary' || part.id === 'page') && (
-            <Button variant="outline" disabled={!allowed} onClick={() => ask(part.text, part.page)}>
-              <Languages />
-              {am
-                ? t('Translate to English', 'ወደ እንግሊዝኛ ተርጉም')
-                : t('Translate to Amharic', 'ወደ አማርኛ ተርጉም')}
-            </Button>
-          )
-        )}
+        ) : null}
         {n.id !== 'example' && !!part.text && (!tr || tr.by === 'student') && (
           <SectionTranslation
             key={part.id + '-' + page}

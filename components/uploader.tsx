@@ -186,13 +186,7 @@ export function useDocumentUpload(t: T, onComplete: (n: Notice) => void) {
 
 export type Upload = ReturnType<typeof useDocumentUpload>
 
-export function DocumentUploader({
-  upload,
-  keyControl,
-}: {
-  upload: Upload
-  keyControl: React.ReactNode
-}) {
+export function DocumentUploader({ upload }: { upload: Upload }) {
   const { t } = useLanguage()
   const input = useRef<HTMLInputElement>(null)
   const [drag, setDrag] = useState(false)
@@ -329,11 +323,10 @@ export function DocumentUploader({
         <p className="note">
           <ShieldCheck />
           {t(
-            'Text is read on this device. You decide whether to send it to Gemini.',
-            'ጽሑፉ በዚህ መሣሪያ ይነበባል። ለGemini መላክ የእርስዎ ምርጫ ነው።',
+            'Your device reads the file. You choose what to save and sync.',
+            'ፋይሉ በመሣሪያዎ ይነበባል። የሚያስቀምጡትንና የሚያመሳስሉትን እርስዎ ይመርጣሉ።',
           )}
         </p>
-        {!status && keyControl}
       </div>
     </div>
   )

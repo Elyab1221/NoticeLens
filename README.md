@@ -64,7 +64,7 @@ Save a notice, then open the bell in the workspace or go to **Settings → Deadl
 ## Quick Demo
 
 1. Select **See how it works** on the landing page. In the fictional scholarship example, choose a highlight to find its source sentence or select a sentence to see the matching detail. Turn to **Translation** to compare English and Amharic, or mark a step in **Checklist** and select **Open in reader**. The sample uses no Gemini requests. Its checklist stays in this tab until you reload or close it, and the example stays out of your saved notices.
-2. Open **New Analysis** or **Overview**. Choose a PDF, JPEG or PNG, or paste a screenshot with **Ctrl+V** or **Cmd+V**. Check the preview, then choose **Read document**. For an image with one language, choosing **English only** or **Amharic only** loads just that recognition model. Always verify the extracted text against the original.
+2. Open **New Analysis** or **Overview**. Choose a PDF, JPEG or PNG, or paste a screenshot with **Ctrl+V** or **Cmd+V**. Check the preview, then choose **Read document**. For an image with one language, choosing **English only** or **Amharic only** loads just that recognition model. Use **Find text in this notice** to find a word or phrase and open its source page. Always verify the extracted text against the original.
 3. Open **Research this opportunity**. Use a current provider source if you have one. Compare differences, check the original and use **Eligibility** to enter only the answers you want to save.
 4. Select **Save offline** if it is still available. In **Checklist**, add a personal deadline, complete a step and open **My Opportunities** to change the application status. Check **Planner** for the timeline.
 5. Wait for the offline-ready indicator in the desktop sidebar or mobile Settings. Disconnect, reopen NoticeLens, search **Saved Offline**, check evidence and update a step. Reconnect to start new research. Guest documents are never queued automatically.
@@ -83,7 +83,7 @@ You can change sections while the reader is working. Use the progress link to re
 | Evidence and languages | Quotation matching, reading guides, phrase drafts | `lib/evidence.ts`, `lib/reading-guide.ts`, `lib/bilingual.ts` |
 | Public sources | Fixed provider pages, htmlparser2, Zod and local reporting | `app/api/research/route.ts`, `lib/public-pages.ts`, `lib/research.ts` |
 | Optional accounts | Firebase Auth, Firestore, optional Storage, local revision queue | `app/api/account/route.ts`, `lib/cloud/`, `firestore.rules`, `storage.rules` |
-| Existing provider | Restricted release dependency, see [release requirements](#privacy-and-release-requirements) | `lib/ai/` |
+| Passage search | On-device matching, linked source pages and offline highlighting | `components/passage-search.tsx` |
 | Offline Storage & PWA | Dexie (IndexedDB), web manifest, build-versioned service worker | `lib/database.ts`, `public/manifest.webmanifest`, `scripts/sw.mjs`, `scripts/verify-worker.mjs` |
 | Verification | `tsx` + `node:test`, Playwright Core, axe-core, Python fixtures (Pillow / ReportLab) | `tests/` |
 
@@ -131,8 +131,8 @@ Open [http://127.0.0.1:3210](http://127.0.0.1:3210).
 ## Privacy and release requirements
 
 - The guest workflow, evidence, comparisons, roadmap, reading guide and public-source research need no cloud AI credential. There is no automatic provider fallback.
-- **Student release blocker.** The inherited Gemini integration has been retained. [Google’s Gemini API terms](https://ai.google.dev/gemini-api/terms#age-requirements) require users to be at least 18 and prohibit API clients directed toward or likely to be accessed by minors. Do not make that integration available in a student deployment, including through personal keys. This upgrade adds no Gemini Search grounding. Resolve the inherited provider exposure before a public student launch.
-- Existing cloud AI features involve sending extracted content to an external service with consent. Existing saved explanations and translations remain readable locally. Never put secrets in client code, URLs, service worker caches, IndexedDB or version control.
+- **Student edition.** Reading and passage search run on the device. [Google’s Gemini API terms](https://ai.google.dev/gemini-api/terms#age-requirements) exclude services likely to be accessed by minors. This release disables cloud AI, personal keys and Gemini Search. The legacy endpoint returns HTTP 410 without reading a key or document. Saved explanations and translations remain readable. The original tour shows an earlier version.
+- The legacy provider code is excluded from the Vercel upload. Never put secrets in client code, URLs, service worker caches, IndexedDB or version control.
 - Public research and Google Search are separate, explicit actions. The provider lookup takes a fixed page ID. A Google search sends the chosen query to Google when opened. Review the terms for private details first.
 - Optional Google sign-in uses Firebase Authentication. Linking a notice sends its extracted text and selected work, including answers and research, to that account. Original file backup is a separate choice. Review [setup, isolation, conflict handling and deletion](docs/accounts.md).
 - Guest records are local to one browser profile and origin. A shared profile can expose saved data. Site-data clearing, private browsing or eviction can remove it. Keep a separate copy of important originals.
@@ -186,9 +186,9 @@ node tests/video.mjs
 
 ## Deployment
 
-Before any student deployment, resolve the [provider release blocker](#privacy-and-release-requirements), check the privacy notice, verify the Firebase project and review its deployed rules if sync is enabled. Never deploy emulator mode. An app build does not publish Firebase rules.
+Before deployment, check the privacy notice and verify the Firebase project and deployed rules if sync is enabled. Never deploy emulator mode. An app build does not publish Firebase rules.
 
-For an approved release, use the existing Vercel project with the **Next.js** framework preset, Node 24, `npm ci` and `npm run build`. Review a private HTTPS preview first. Check installability, an offline restart, the online source lookup and optional sign-in on its actual domain before promoting it.
+For an approved release, use the existing Vercel project with the **Next.js** framework preset and `npm run build`. The local test environment runs Node 24. The linked Vercel project uses Node 26. Review a private HTTPS preview first. Check installability, an offline restart, the online source lookup and optional sign-in on its actual domain before promoting it.
 
 1. `scripts/assets.mjs` — copies PDF.js/Tesseract assets, language data, and license files into `public/engine/` and generates app icons.
 2. `next build --webpack` — builds the Next.js application.

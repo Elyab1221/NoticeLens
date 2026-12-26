@@ -117,8 +117,8 @@ export function AppShell({
           <div className="offline-info">
             <WifiOff />
             {t(
-              'Saved notices, checklists and reminders work offline. New Gemini requests need a connection.',
-              'የተቀመጡ ሰነዶች፣ የሥራ ዝርዝሮችና ማስታወሻዎች ያለ በይነመረብ ይሰራሉ። Gemini በይነመረብ ይፈልጋል።',
+              'Saved notices, checklists and reminders work offline. Connect to check online sources or sync.',
+              'የተቀመጡ ሰነዶች፣ የሥራ ዝርዝሮችና ማስታወሻዎች ያለ በይነመረብ ይሰራሉ። ድረ ገጾችን ለመመልከትና ለማመሳሰል በይነመረብ ያገናኙ።',
             )}
           </div>
         )}

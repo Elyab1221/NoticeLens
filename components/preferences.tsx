@@ -5,7 +5,6 @@ import { useLanguage, LanguageSwitcher } from './common'
 import { Button } from './ui/button'
 import { setSetting, bytesOf, readableBytes } from '@/lib/database'
 import { ReminderSettings } from './reminder-settings'
-import { GeminiKeyForm } from './gemini-key'
 import { AccountPanel } from './account'
 import type { Account } from './use-account'
 import type { Notice } from '@/lib/types'
@@ -15,37 +14,17 @@ type SettingsProps = {
   name: string
   setName: (s: string) => void
   online: boolean
-  apiKey: string
-  setKey: (s: string) => void
   items: Notice[]
   ready: boolean
 }
-export function Settings({
-  account,
-  onExit,
-  name,
-  setName,
-  online,
-  apiKey,
-  setKey,
-  items,
-  ready,
-}: SettingsProps) {
+export function Settings({ account, onExit, name, setName, online, items, ready }: SettingsProps) {
   const { t, language } = useLanguage()
   const [edit, change] = useState(name)
   useEffect(() => {
     change(name)
   }, [name, account.uid])
-  const [info, show] = useState<{ model: string; configured: boolean }>()
   const [local, message] = useState('')
   const [install, setInstall] = useState('')
-  useEffect(() => {
-    if (online)
-      fetch('/api/gemini', { cache: 'no-store' })
-        .then((r) => r.json())
-        .then(show)
-        .catch(() => show(undefined))
-  }, [online])
   return (
     <div className="container-page settings">
       <header className="page-title">
@@ -108,24 +87,6 @@ export function Settings({
         </form>
       </section>
       <ReminderSettings />
-      <section>
-        <h2>Google Gemini</h2>
-        <p>
-          {t(
-            'Reading and finding passages runs locally. Only the text you choose to analyze, translate or ask about is sent through the NoticeLens server to Google. Google’s terms and data policies apply. Avoid sending confidential information.',
-            'ጽሑፍ በመሣሪያዎ ላይ ይነበባል። ለትንታኔ፣ ለትርጉም ወይም ለጥያቄ የመረጡት ጽሑፍ ብቻ በNoticeLens አገልጋይ በኩል ወደ Google ይላካል። የGoogle የውሂብ ፖሊሲ ተፈጻሚ ነው። ሚስጥራዊ መረጃ አይላኩ።',
-          )}
-        </p>
-        {online && info && (
-          <p>
-            {info.model} ·{' '}
-            {info.configured
-              ? t('Server key configured', 'የአገልጋይ ቁልፍ አለ')
-              : t('Personal key required', 'የግል ቁልፍ ያስፈልጋል')}
-          </p>
-        )}
-        <GeminiKeyForm {...{ apiKey, setKey, online }} serverConfigured={info?.configured} />
-      </section>
       <section>
         <h2>{t('Offline reading', 'ያለ በይነመረብ ማንበብ')}</h2>
         <p className="note">

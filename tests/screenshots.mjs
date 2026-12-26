@@ -1,8 +1,7 @@
 import { launch, base, shot } from './launch.mjs'
 import assert from 'node:assert/strict'
 
-// Real image recognition, using only synthetic screenshots. The browser intercepts
-// key checks so credentials and notice data can never go to an external service.
+// Real recognition on synthetic screenshots. Intercept any unexpected cloud AI traffic.
 const browser = await launch()
 const context = await browser.newContext({
   serviceWorkers: 'block',
@@ -11,20 +10,13 @@ const context = await browser.newContext({
 const errors = []
 const calls = []
 const languages = []
-const key = 'test-only-session-value'
 context.on('page', (page) => page.on('pageerror', (err) => errors.push(err.message)))
 context.on('request', (r) => {
   if (r.url().endsWith('.traineddata')) languages.push(new URL(r.url()).pathname)
 })
 await context.route('**/api/gemini', async (route) => {
-  const req = route.request()
-  if (req.method() === 'GET')
-    return route.fulfill({ json: { configured: false, model: 'Test model' } })
-  const data = req.postDataJSON()
-  calls.push(data)
-  if (req.headers()['x-session-key'] !== key)
-    return route.fulfill({ status: 401, json: { error: 'credentials' } })
-  return route.fulfill({ json: { ok: true, model: 'Test model' } })
+  calls.push(route.request().method())
+  await route.abort()
 })
 const page = await context.newPage()
 page.setDefaultTimeout(45000)
@@ -132,44 +124,18 @@ try {
   console.log(
     'Light screenshot, cancellation, retry, bilingual scan and unsaved notice protection passed',
   )
-  await button('Analyze with Gemini').click()
-  await button('Use my Gemini API key').click()
-  await page.locator('input[type=password]').fill(key)
-  await button('Test connection').click()
-  await page.getByText('Connected to Test model').waitFor()
-  assert.equal(await page.locator('input[type=password]').inputValue(), '')
+  assert.equal(await button('Analyze with Gemini').count(), 0)
+  await page.locator('.ask summary').click()
+  await page.getByLabel('Word or phrase').fill('deadline')
+  await button('Find passages').click()
+  await page.locator('.ask .fact').first().waitFor()
   await checkWidth()
-  await shot(page, 'screenshot-key-mobile')
-  await button('Done').click()
-  await button('Personal key active · Manage').waitFor()
-  await button('Cancel').click()
-  await visit('new', '.drop')
-  await button('Personal key active · Manage').click()
-  assert.equal(await page.locator('input[type=password]').inputValue(), '')
-  await page.locator('input[type=password]').fill('rejected-testing-key')
-  await button('Test connection').click()
-  await page.locator('.key-form [role=alert]').waitFor()
-  assert.equal(await page.locator('.active-key').count(), 1)
-  await button('Clear key').click()
-  await page.getByText('Session key cleared.').waitFor()
-  await button('Done').click()
-  await button('Use my Gemini API key').click()
-  await page.locator('input[type=password]').fill(key)
-  await button('Test connection').click()
-  await page.getByText('Connected to Test model').waitFor()
-  await button('Done').click()
-  assert.deepEqual(calls, [{ action: 'test' }, { action: 'test' }, { action: 'test' }])
-  assert.equal(
-    await page.evaluate((k) => JSON.stringify([sessionStorage, localStorage]).includes(k), key),
-    false,
-  )
-  await page.reload()
-  await button('Use my Gemini API key').waitFor()
-  assert.equal(await page.locator('.upload-review').count(), 0)
+  await shot(page, 'screenshot-search-mobile')
+  await visit('settings', '.settings')
+  assert.equal(await page.locator('input[type=password]').count(), 0)
+  assert.deepEqual(calls, [])
   assert.deepEqual(errors, [])
-  console.log(
-    'Consent and uploader key controls, rejected replacement, clear, reload and test-only request bodies passed',
-  )
+  console.log('Mobile passage search and no cloud AI requests passed')
 } catch (error) {
   await shot(page, 'screenshot-test-failure')
   throw error

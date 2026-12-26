@@ -17,8 +17,6 @@ import { useAccount } from './use-account'
 import { AccountStatus } from './account'
 import { Settings } from './preferences'
 import { ReminderBanner, ReminderProvider } from './reminders'
-import { GeminiKeyButton } from './gemini-key'
-import { useNoticeRequests } from './use-notice-requests'
 
 export function NoticeApp() {
   const [route, setRoute] = useState('home')
@@ -32,7 +30,6 @@ export function NoticeApp() {
   const [removing, remove] = useState<Notice>()
   const [pending, replaceDraft] = useState<Notice>()
   const [warning, warn] = useState('')
-  const [apiKey, setKey] = useState('')
   const [saving, busy] = useState(false)
   const [path, id, category, evidenceIndex] = route.split('/')
   const account = useAccount(online, path === 'settings')
@@ -42,22 +39,7 @@ export function NoticeApp() {
   const planner = usePlannerDraft(route, t)
   const upload = useDocumentUpload(t, replaceDraft)
   const onUploader = path === 'overview' || path === 'new'
-  const requests = useNoticeRequests(
-    path === 'notice' ? id : undefined,
-    language,
-    apiKey,
-    t,
-    update,
-  )
-  const background = [...requests.jobs].filter(([jobId]) => path !== 'notice' || jobId !== id)
-  const unsaved = !!(
-    planner.dirty ||
-    draft ||
-    pending ||
-    upload.file ||
-    upload.status ||
-    [...requests.jobs.values()].some((job) => job.status === 'waiting')
-  )
+  const unsaved = !!(planner.dirty || draft || pending || upload.file || upload.status)
   const saved = useLiveQuery(() => savedNotices(account.uid || undefined), [account.uid])
   // Dexie may still be returning the last snapshot as an account changes.
   const items = useMemo(
@@ -198,12 +180,7 @@ export function NoticeApp() {
     setDraft(n)
     location.hash = 'notice/' + n.id
   }
-  const uploader = (
-    <DocumentUploader
-      upload={upload}
-      keyControl={<GeminiKeyButton {...{ apiKey, setKey, online }} />}
-    />
-  )
+  const uploader = <DocumentUploader upload={upload} />
   const uploadNotice =
     !onUploader && (pending || upload.status || upload.file || upload.error) ? (
       <div className="draft-line scan-line">
@@ -225,28 +202,6 @@ export function NoticeApp() {
         )}
       </div>
     ) : null
-  const requestNotice = background.map(([jobId, job]) => {
-    const item = draft?.id === jobId ? draft : items.find((n) => n.id === jobId)
-    if (!item) return null
-    const waiting = job.status === 'waiting'
-    return (
-      <div key={jobId} className="draft-line scan-line">
-        <a href={'#notice/' + jobId + (job.action === 'translate' ? '/translate' : '')}>
-          <span role="status">
-            {waiting
-              ? t('Waiting for Gemini…', 'የGemini መልስ በመጠበቅ ላይ…')
-              : job.status === 'failed'
-                ? t('Gemini request failed · Review', 'የGemini ጥያቄ አልተሳካም · ይመልከቱ')
-                : t('Gemini response ready', 'የGemini መልስ ዝግጁ ነው')}
-          </span>{' '}
-          · {item.title}
-        </a>
-        <Button variant="ghost" size="sm" onClick={() => requests.stop(jobId)}>
-          {waiting ? t('Stop waiting', 'መጠበቅ አቁም') : t('Dismiss', 'ዝጋ')}
-        </Button>
-      </div>
-    )
-  })
   const storageError =
     saved === null
       ? t(
@@ -290,7 +245,6 @@ export function NoticeApp() {
         {path === 'home' ? (
           <>
             {uploadNotice}
-            {requestNotice}
             <ReminderBanner />
             <Landing section={id} checked={exampleChecks} onCheck={setExampleChecks} />
           </>
@@ -303,9 +257,8 @@ export function NoticeApp() {
             ready={ready}
           >
             {uploadNotice}
-            {requestNotice}
             {(warning || storageError) && <ErrorState>{warning || storageError}</ErrorState>}
-            {draft && draft.id !== id && !requests.jobs.has(draft.id) && (
+            {draft && draft.id !== id && (
               <div className="draft-line">
                 <a href={'#notice/' + draft.id}>
                   {t('Resume unsaved notice', 'ያልተቀመጠ ሰነድ ይክፈቱ')} · {draft.title}
@@ -328,10 +281,8 @@ export function NoticeApp() {
               <NewAnalysis>{uploader}</NewAnalysis>
             ) : path === 'settings' ? (
               <Settings
-                {...{ name, setName, online, apiKey, setKey, items, ready, account }}
+                {...{ name, setName, online, items, ready, account }}
                 onExit={() => {
-                  setKey('')
-                  for (const job of requests.jobs.keys()) requests.stop(job)
                   remove(undefined)
                   warn('')
                 }}
@@ -339,7 +290,7 @@ export function NoticeApp() {
             ) : path === 'notice' && notice ? (
               <Reader
                 key={id}
-                {...{ notice, category, online, apiKey, setKey, update, saving, remove, requests }}
+                {...{ notice, category, online, update, saving, remove }}
                 evidenceIndex={evidenceIndex}
                 saved={!!current}
                 account={!!account.uid}
@@ -348,12 +299,7 @@ export function NoticeApp() {
             ) : saved === undefined ? (
               <ProcessingState>{t('Opening your notices…', 'በመክፈት ላይ…')}</ProcessingState>
             ) : path === 'opportunities' ? (
-              <Opportunities
-                items={items}
-                update={update}
-                disabled={saving}
-                busy={(id) => requests.jobs.get(id)?.status === 'waiting'}
-              />
+              <Opportunities items={items} update={update} disabled={saving} />
             ) : path === 'notices' || path === 'offline' ? (
               <Library items={items} offline={path === 'offline'} remove={remove} />
             ) : (
@@ -380,7 +326,7 @@ export function NoticeApp() {
         >
           <div className="buttons">
             <Button
-              disabled={saving || (!!draft && requests.jobs.get(draft.id)?.status === 'waiting')}
+              disabled={saving}
               onClick={async () => {
                 if (draft && pending && (await update(draft, true))) {
                   showDraft(pending)
@@ -394,7 +340,6 @@ export function NoticeApp() {
               variant="destructive"
               disabled={saving}
               onClick={() => {
-                if (draft) requests.stop(draft.id)
                 if (pending) showDraft(pending)
                 replaceDraft(undefined)
               }}
@@ -432,7 +377,6 @@ export function NoticeApp() {
             <Button
               variant="destructive"
               onClick={() => {
-                if (removing) requests.stop(removing.id)
                 if (draft && draft.id === removing?.id) {
                   setDraft(undefined)
                   remove(undefined)

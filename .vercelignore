@@ -22,3 +22,6 @@ output/
 tmp/
 public/engine/
 public/sw.js
+lib/ai/
+components/gemini-key.tsx
+components/use-notice-requests.ts

@@ -128,8 +128,8 @@ function VideoDemo() {
         close={t('Close', 'ዝጋ')}
         title={title}
         description={t(
-          'See how to verify deadlines, translate notices and plan recurring reminders.',
-          'ቀነ ገደቦችን ማረጋገጥ፣ ሰነዶችን መተርጎምና ተደጋጋሚ ማስታወሻዎችን ማቀድ ይመልከቱ።',
+          'This original tour shows an earlier version. The student edition reads notices on your device. Cloud AI and personal API keys are unavailable.',
+          'ይህ ቪዲዮ የቀድሞውን ስሪት ያሳያል። የተማሪዎች ስሪት ማስታወቂያዎችን በመሣሪያዎ ላይ ያነባል። የደመና AI እና የግል API ቁልፎች አይገኙም።',
         )}
       >
         {failed ? (
@@ -364,17 +364,17 @@ function Questions() {
       ),
     ],
     [
-      t('Do I need an account or a Gemini key?', 'መለያ ወይም የGemini ቁልፍ ያስፈልገኛል?'),
+      t('Do I need an account?', 'መለያ ያስፈልገኛል?'),
       t(
-        'No. You can compare eligibility, check evidence, add public sources and track applications as a guest. Where available, optional Google sign-in lets you sync selected opportunities across devices. Cloud AI features depend on the provider’s terms and availability.',
-        'አያስፈልግም። እንደ እንግዳ የብቁነት መስፈርቶችን ማነጻጸር፣ ምንጮችን ማረጋገጥ፣ ተጨማሪ ምንጮችን ማከልና ማመልከቻዎችን መከታተል ይችላሉ። አገልግሎቱ ሲኖር በGoogle መለያ ገብተው የመረጧቸውን ዕድሎች በመሣሪያዎችዎ ላይ ማመሳሰል ይችላሉ። የAI አገልግሎት በአቅራቢው ውሎችና ተገኝነት ይወሰናል።',
+        'No. You can compare eligibility, check evidence, add public sources and track applications as a guest. Where available, optional Google sign-in lets you sync selected opportunities across devices.',
+        'አያስፈልግም። እንደ እንግዳ የብቁነት መስፈርቶችን ማነጻጸር፣ ምንጮችን ማረጋገጥ፣ ተጨማሪ ምንጮችን ማከልና ማመልከቻዎችን መከታተል ይችላሉ። አገልግሎቱ ሲኖር በGoogle መለያ ገብተው የመረጧቸውን ዕድሎች በመሣሪያዎችዎ ላይ ማመሳሰል ይችላሉ።',
       ),
     ],
     [
       t('What leaves my device?', 'ከመሣሪያዬ የሚወጣው ምን መረጃ ነው?'),
       t(
-        'Reading starts on your device. Sync sends only selected records to Firebase. Original file backup is a separate choice. Search links send the displayed query to Google. Approved AI requests send the specified text through NoticeLens to Google Gemini. Optional background alerts share a push address and times with the scheduler on Vercel.',
-        'ጽሑፉ በመሣሪያዎ ላይ ይነበባል። ለማመሳሰል የመረጡት መረጃ ብቻ ወደ Firebase ይላካል። የዋናው ፋይል ምትኬ የተለየ ምርጫ ነው። የፍለጋ አገናኝ ሲከፍቱ የሚታየው ጥያቄ ወደ Google ይላካል። የAI ጥያቄ ካጸደቁ የተገለጸው ጽሑፍ በNoticeLens በኩል ወደ Google Gemini ይላካል። የዳራ ማሳወቂያ ካበሩ አድራሻውና ሰዓቶች ወደ Vercel ይላካሉ።',
+        'Reading and passage search run on your device. A provider lookup sends the page ID. Search links send the displayed query to Google. Sync sends selected records to Firebase. Original files require a separate choice. Optional background alerts share a push address and times with the scheduler on Vercel.',
+        'ሰነዱን ማንበብና በውስጡ መፈለግ በመሣሪያዎ ላይ ይከናወናሉ። የተቋሙን ገጽ ሲያዩ የገጹ መለያ ይላካል። የፍለጋ አገናኝ ሲከፍቱ ጥያቄው ወደ Google ይላካል። ለማመሳሰል የመረጡት መረጃ ወደ Firebase ይላካል። የዋናው ፋይል ምትኬ የተለየ ምርጫ ነው። የዳራ ማሳወቂያ ካበሩ አድራሻውና ሰዓቶች ወደ Vercel ይላካሉ።',
       ),
     ],
     [
@@ -394,8 +394,8 @@ function Questions() {
     [
       t('What can I do offline?', 'ያለ በይነመረብ ምን ማድረግ እችላለሁ?'),
       t(
-        'Choose Save offline and wait for the offline-ready indicator. You can reopen saved notices, search them, check sources, read past translations and update tasks in the same browser. New AI requests and the first download of scan languages need internet.',
-        'አስቀምጥን ይምረጡና ያለ በይነመረብ ለመሥራት ዝግጁ እስኪሆን ይጠብቁ። በዚሁ አሳሽ የተቀመጡ ሰነዶችን መክፈትና መፈለግ፣ ምንጮችን ማረጋገጥ፣ የቀድሞ ትርጉሞችን ማንበብና የሥራ ዝርዝርዎን ማዘመን ይችላሉ። አዲስ የAI ጥያቄና የቋንቋ ፋይሎችን ለመጀመሪያ ጊዜ ማውረድ በይነመረብ ይፈልጋሉ።',
+        'Choose Save offline and wait for the offline-ready indicator. You can reopen saved notices, search them, check sources, read past translations and update tasks in the same browser. Checking public pages, syncing and the first download of scan languages need internet.',
+        'አስቀምጥን ይምረጡና ያለ በይነመረብ ለመሥራት ዝግጁ እስኪሆን ይጠብቁ። በዚሁ አሳሽ የተቀመጡ ሰነዶችን መክፈትና መፈለግ፣ ምንጮችን ማረጋገጥ፣ የቀድሞ ትርጉሞችን ማንበብና የሥራ ዝርዝርዎን ማዘመን ይችላሉ። ድረ ገጾችን ለማየት፣ ለማመሳሰልና የቋንቋ ፋይሎችን ለመጀመሪያ ጊዜ ማውረድ በይነመረብ ይፈልጋሉ።',
       ),
     ],
   ]
