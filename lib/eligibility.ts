@@ -1,4 +1,5 @@
 import { compact, eligibilityContext } from './analysis'
+import { findingId, locate } from './passage'
 import { keyOf, type Fact, type Notice, type T } from './types'
 
 export type Criterion = {
@@ -33,11 +34,15 @@ const exception =
 // Conditions without a safe comparison stay visible for manual review.
 export function criteriaFor(n: Notice) {
   const list = new Map<string, Criterion>()
+  const seen = new Set<string>()
   for (const f of n.facts) {
     if (f.kind !== 'eligibility') continue
+    const identity = findingId(f, n.pages)
+    if (seen.has(identity)) continue
+    seen.add(identity)
     const text = compact(f.quote)
     const page = n.pages[f.page - 1]
-    if (text.length < 3 || !page || !compact(page.text).includes(text)) continue
+    if (!locate(page, text)) continue
     const context = eligibilityContext(text)
     if (context === 'background') continue
     const review = !!(

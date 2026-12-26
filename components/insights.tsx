@@ -8,6 +8,7 @@ import { readingGuide } from '@/lib/reading-guide'
 import { detect } from '@/lib/analysis'
 import { deadlineConflict } from '@/lib/timeline'
 import { support, uniquePassages } from '@/lib/evidence'
+import { passageId } from '@/lib/passage'
 import { Button } from './ui/button'
 import { useLanguage } from './common'
 import { keyOf, sourceStatus, type Fact, type Notice } from '@/lib/types'
@@ -85,7 +86,7 @@ export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: strin
   const main = n.facts.filter(
     (f) => f.kind === 'institution' || f.kind === 'purpose' || f.kind === 'audience',
   )
-  const missing = n.facts.filter((f) => f.uncertain || f.kind === 'unclear')
+  const missing = uniquePassages(n.facts, n).filter((f) => f.uncertain || f.kind === 'unclear')
   const first = n.pages.findIndex((p) => p.text.length > 0)
   const opening = n.pages[first]?.text
     .trim()
@@ -94,16 +95,15 @@ export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: strin
     ?.trim()
     .slice(0, 430)
   const unreadable = n.pages.flatMap((p, i) => (p.text ? [] : [i + 1]))
-  // One passage may establish both eligibility and a requirement.
-  const requirements = new Map<string, Fact>()
-  for (const fact of n.facts) {
-    if (
-      ['eligibility', 'requirement', 'document'].includes(fact.kind) &&
-      !requirements.has(keyOf(fact))
-    ) {
-      requirements.set(keyOf(fact), fact)
-    }
-  }
+  // Never let opening prose or document examples push a condition out of view.
+  const requirements = uniquePassages(
+    n.facts.filter((f) => f.kind === 'eligibility' || f.kind === 'requirement'),
+    n,
+  )
+  const inIntro = new Set(main.map((f) => passageId(f, n.pages)))
+  const overviewRequirements = requirements.length
+    ? requirements.filter((f) => !inIntro.has(passageId(f, n.pages)))
+    : n.facts.filter((f) => f.kind === 'document').slice(0, 2)
   return (
     <>
       <section>
@@ -222,7 +222,7 @@ export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: strin
       </section>
       <section>
         <h3>{t('Eligibility and requirements', 'ብቁነት እና መስፈርቶች')}</h3>
-        <Findings notice={n} select={select} items={[...requirements.values()].slice(0, 2)} />
+        <Findings notice={n} select={select} items={overviewRequirements} />
         <div className="buttons mt-2">
           <Button variant="outline" size="sm" onClick={() => go('eligibility')}>
             {t('Check eligibility', 'ብቁነት ይፈትሹ')}
@@ -247,9 +247,14 @@ export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: strin
                     'Some lines may be incomplete or repeated. Check the original wording, especially amounts and eligibility criteria.',
                     'አንዳንድ መስመሮች ላይሟሉ ወይም ሊደጋገሙ ይችላሉ። በተለይ መጠኖችንና የብቁነት መስፈርቶችን ከዋናው ሰነድ ያረጋግጡ።',
                   )
-                : m === 'limit'
-                  ? t('Finding limit reached. Check the remaining pages.', 'ቀሪዎቹን ገጾች ያረጋግጡ።')
-                  : m}
+                : m === 'eligibility-review'
+                  ? t(
+                      'Some lines in the eligibility section need manual review. Check that section in the original notice.',
+                      'በብቁነት ክፍል ያሉ አንዳንድ መስመሮችን በዋናው ሰነድ ላይ ያረጋግጡ።',
+                    )
+                  : m === 'limit'
+                    ? t('Finding limit reached. Check the remaining pages.', 'ቀሪዎቹን ገጾች ያረጋግጡ።')
+                    : m}
             </p>
           ))}
           {!!missing.length && <Findings notice={n} select={select} items={missing} />}

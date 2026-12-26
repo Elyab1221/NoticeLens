@@ -5,6 +5,8 @@ export type PageData = {
   ocr: boolean
   confidence?: number
   heading?: string
+  // Unjoined PDF lines, in reading order. Remains on this device.
+  rawText?: string
   positions?: [offset: number, x: number, y: number][]
 }
 export type Kind =

@@ -2,12 +2,22 @@
 // stream order, then find columns before considering soft wraps.
 export type Run = { str: string; transform: number[]; height: number; width: number }
 type Line = { text: string; x: number; y: number; size: number; end: number }
-const marker = /^(?:[•‣●▪◦–—*-]|\(?\d{1,3}[.)]|[a-z][.)])(?:\s|$)/i
+export const marker = /^(?:[•‣●▪◦–—*-]|\(?\d{1,3}[.)]|[a-z][.)])(?:\s|$)/i
 const orphan = /^(?:[•‣●▪◦–—*-]|\(?\d{1,3}[.)]|[a-z][.)])$/i
 const softEnd =
   /(?:[,(/&]|\b(?:of|to|in|with|or|and|must|a|an|the|from|minimum|at least|for|by|on|is|are|between))$/i
-const section =
-  /^(?:eligibility|application instructions|requirements|how to apply|selection criteria|benefits|contact(?: us)?|deadlines?|required documents|ብቁነት|መስፈርቶች)[:፡]?$/i
+export const section =
+  /^(?:overview|eligibility(?: criteria| requirements)?|who can apply|application instructions|requirements|how to apply|selection criteria|benefits|contact(?: us)?|important dates|deadlines?|required documents|documents to prepare|ብቁነት|የብቁነት መስፈርቶች|መስፈርቶች|አስፈላጊ ቀናት)[:?፡]?$/i
+
+// PDF producers often emit the decimal, thousands separator and percent
+// sign as their own glyph runs, sometimes with extra character spacing.
+function numericJoin(left: string, right: string) {
+  if (orphan.test(left) || /\d{4}\.$/.test(left)) return false
+  return (
+    (/\d$/.test(left) && /^(?:%|[,.]\d|[,.]$)/.test(right)) ||
+    (/\d[,.]$/.test(left) && /^\d/.test(right))
+  )
+}
 
 function baselines(runs: Run[]) {
   const ordered: Line[] = []
@@ -41,7 +51,10 @@ function baselines(runs: Run[]) {
         /\s$/.test(last.text) ||
         /^\s/.test(run.text) ||
         orphan.test(last.text.trim())
-      last.text = last.text.trimEnd() + (space ? ' ' : '') + run.text.trimStart()
+      const left = last.text.trimEnd()
+      const right = run.text.trimStart()
+      const attached = gap < size * 0.55 && numericJoin(left, right)
+      last.text = left + (space && !attached ? ' ' : '') + right
       last.size = size
       last.end = Math.max(run.end, last.end)
     }
@@ -124,12 +137,12 @@ export function textContinuation(left: string, right: string) {
   )
 }
 
-function continues(prev: Line, line: Line, start: Line) {
+function continues(prev: Line, line: Line, start: Line, leading: number) {
   const size = Math.max(prev.size, line.size),
     gap = (prev.y - line.y) / size
   if (
     gap < 0.45 ||
-    gap > 2.05 ||
+    gap > 2.6 ||
     Math.abs(line.size - prev.size) > size * 0.18 ||
     marker.test(line.text)
   )
@@ -141,7 +154,26 @@ function continues(prev: Line, line: Line, start: Line) {
     section.test(line.text)
   )
     return false
-  if (orphan.test(prev.text) || dateContinuation(prev.text, line.text)) return true
+  // Accommodate widely spaced body text only with a repeated baseline
+  // interval in this column and positive evidence of a continuation.
+  if (
+    gap > 2.05 &&
+    (!leading ||
+      Math.abs(leading - gap) > 0.21 ||
+      !(
+        textContinuation(prev.text, line.text) ||
+        dateContinuation(prev.text, line.text) ||
+        numericJoin(prev.text, line.text) ||
+        /[‐\u00ad-]$/.test(prev.text)
+      ))
+  )
+    return false
+  if (
+    orphan.test(prev.text) ||
+    dateContinuation(prev.text, line.text) ||
+    numericJoin(prev.text, line.text)
+  )
+    return true
   if (/[.!?።;]$/.test(prev.text) && !/\b(?:Mr|Dr|min|e\.g|No)\.$/i.test(prev.text)) return false
   if (/[:፡]$/.test(prev.text))
     return (
@@ -162,6 +194,7 @@ function continues(prev: Line, line: Line, start: Line) {
   )
 }
 function separator(prev: string, next: string) {
+  if (numericJoin(prev, next)) return 0
   if (prev.endsWith('\u00ad')) return -1
   if (/[\p{L}][‐-]$/u.test(prev) && /^[a-z]/.test(next)) {
     // Keep common compound words, such as full-time and merit-based.
@@ -196,10 +229,21 @@ export function readRuns(runs: Run[]) {
   }
   let text = ''
   const positions: [number, number, number][] = []
-  for (const col of blocks(lines, median)) {
+  const columns = blocks(lines, median)
+  const rawText = columns
+    .flat()
+    .map((line) => line.text)
+    .join('\n')
+  for (const col of columns) {
+    const gaps = col
+      .slice(1)
+      .map((line, i) => (col[i].y - line.y) / Math.max(line.size, col[i].size))
+      .filter((gap) => gap >= 0.45 && gap <= 2.6)
+      .sort((a, b) => a - b)
+    const leading = gaps.length >= 2 ? gaps[Math.floor((gaps.length - 1) / 2)] : 0
     let start = col[0]
     for (const [i, line] of col.entries()) {
-      if (i && continues(col[i - 1], line, start)) {
+      if (i && continues(col[i - 1], line, start, leading)) {
         const sep = separator(col[i - 1].text, line.text)
         if (sep < 0) text = text.slice(0, -1)
         else if (sep) text += ' '
@@ -211,7 +255,7 @@ export function readRuns(runs: Run[]) {
       text += line.text
     }
   }
-  return { text, heading, positions }
+  return { text, heading, positions, ...(rawText === text ? {} : { rawText }) }
 }
 
 export function suspiciousLayout(text: string) {

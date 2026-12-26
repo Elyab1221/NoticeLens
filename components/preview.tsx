@@ -1,4 +1,5 @@
 'use client'
+import { locate } from '@/lib/passage'
 import { sourceReference } from '@/lib/types'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -15,7 +16,7 @@ import {
 import { Button } from './ui/button'
 import { useLanguage, SamplePaper, ProcessingState } from './common'
 import { renderPDF } from '@/lib/extract'
-import type { Fact, Notice } from '@/lib/types'
+import type { Fact, Notice, PageData } from '@/lib/types'
 import { sourceStatus } from '@/lib/types'
 export function EvidencePanel({
   fact: f,
@@ -54,7 +55,9 @@ export function EvidencePanel({
   )
 }
 
-function HighlightText({ text, quote }: { text: string; quote?: string }) {
+function HighlightText({ page, quote }: { page: PageData; quote?: string }) {
+  const { text } = page
+  const { t } = useLanguage()
   const mark = useRef<HTMLElement>(null)
   useEffect(() => {
     const el = mark.current
@@ -70,15 +73,15 @@ function HighlightText({ text, quote }: { text: string; quote?: string }) {
     if (frame) observer.observe(frame)
     return () => observer.disconnect()
   }, [text, quote])
+  if (!text) return <>{t('No readable text on this page.', 'በዚህ ገጽ ላይ ሊነበብ የሚችል ጽሑፍ የለም።')}</>
   if (!quote) return <>{text}</>
-  const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const match = new RegExp(quote.trim().split(/\s+/).map(escape).join('\\s+')).exec(text)
+  const match = locate(page, quote)
   if (!match) return <>{text}</>
   return (
     <>
-      {text.slice(0, match.index)}
-      <mark ref={mark}>{match[0]}</mark>
-      {text.slice(match.index + match[0].length)}
+      {text.slice(0, match.start)}
+      <mark ref={mark}>{text.slice(match.start, match.end)}</mark>
+      {text.slice(match.end)}
     </>
   )
 }
@@ -205,10 +208,7 @@ export function DocumentPreview({
       >
         {textMode ? (
           <article lang={n.language} className="source-text" style={{ fontSize: zoom + 'rem' }}>
-            <HighlightText
-              text={p.text || t('No readable text on this page.', 'በዚህ ገጽ ላይ ሊነበብ የሚችል ጽሑፍ የለም።')}
-              quote={selected?.quote}
-            />
+            <HighlightText page={p} quote={selected?.quote} />
           </article>
         ) : (
           <div className="media" style={{ width: zoom * 100 + '%' }}>

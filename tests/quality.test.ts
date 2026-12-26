@@ -6,7 +6,9 @@ import { localDraft, validateTranslation } from '../lib/bilingual'
 import { readDates, reconcileDates, validatedDate } from '../lib/calendar-dates'
 import { readableBytes } from '../lib/database'
 import { compare, criteriaFor } from '../lib/eligibility'
-import { support, uniquePassages } from '../lib/evidence'
+import { evidenceFor, support, uniquePassages } from '../lib/evidence'
+import { reconcileSaved } from '../lib/reconcile'
+import { sourcePosition } from '../lib/passage'
 import { readRuns } from '../lib/layout'
 import { applicationDates } from '../lib/opportunity'
 import { parseDraft } from '../lib/planner'
@@ -301,4 +303,109 @@ test('an explicit cutoff time is not a second date in a range', () => {
     assert.equal(parseDraft(text).date, '2027-03-15')
     assert.equal(deadlinesFor([doc(text)], '2027-01-01').length, 1)
   }
+})
+
+test('repeated wide leading joins one column without joining unrelated paragraphs, bullets or list numbers', () => {
+  const page = readRuns([
+    run('Scholarship notice', 50, 710),
+    run('Recipients get a monthly award', 50, 688),
+    run('of 4', 50, 666, 18),
+    run(',', 69, 666, 2),
+    run('250 ETB for books.', 72, 666),
+    run('For a different programme.', 50, 625),
+    run('Eligibility criteria:', 50, 595),
+    run('1.', 50, 575, 8),
+    run('Minimum cumulative average of 92', 64, 575, 148),
+    run('%', 214, 575, 8),
+    run('in Biology, Physics, and Mathematics.', 64, 558),
+    run('2.', 50, 538, 8),
+    run('400 hours of volunteer service.', 64, 538),
+    run('Required documents:', 50, 502),
+    run('1. One transcript.', 50, 482),
+  ])
+  assert.match(page.text, /award of 4,250 ETB for books\.\nFor a different programme/)
+  assert.match(page.rawText!, /award\nof 4,250/)
+  assert.match(page.text, /92% in Biology, Physics, and Mathematics\.\n2\. 400 hours/)
+  const n = analyzeLocal([{ ...page, ocr: false }], new File([], 'notice.pdf'))
+  assert.deepEqual(
+    criteriaFor(n).map((c) => c.field),
+    ['percent', 'statement'],
+  )
+  assert.ok(criteriaFor(n)[1].review)
+  const f = criteriaFor(n)[0].fact
+  const position = sourcePosition(f, n.pages)!
+  assert.equal(position.original, f.quote)
+  assert.deepEqual(
+    position.lines?.map(([, x, y]) => [x, y]),
+    [
+      [50, 575],
+      [64, 558],
+    ],
+  )
+})
+test('one source instruction does not invent an unknown date or lose actual uncertainty', () => {
+  const email = 'Email or submit all files to awards@example.org before the application deadline.'
+  const n = doc(email + '\nInterview date to be announced.')
+  assert.deepEqual(
+    n.facts.filter((f) => f.quote === email).map((f) => f.kind),
+    ['instruction'],
+  )
+  assert.equal(timelineFor(n).length, 1)
+  assert.equal(timelineFor(n)[0].title, 'Interview date to be announced.')
+  const instruction = n.facts.find((f) => f.kind === 'instruction')!
+  const conflicting = { ...instruction, kind: 'unclear' as const, uncertain: true }
+  for (const entries of [
+    [instruction, conflicting],
+    [conflicting, instruction],
+  ]) {
+    const records = evidenceFor(entries, n)
+    assert.equal(records.length, 1)
+    assert.equal(records[0].classification, 'direct')
+    assert.equal(records[0].source?.original, email)
+    assert.equal(records[0].findings.length, 2)
+  }
+})
+test('saved analyses recover source conditions, keep independent criteria and preserve exact highlights', () => {
+  const one = 'Applicants must be Ethiopian citizens.'
+  const two = 'Parents must be Ethiopian citizens.'
+  const text = [
+    'Overview:',
+    offer.replace(' of 5', '\nof 5'),
+    'Eligibility Criteria:',
+    '- ' + one,
+    '- ' + two,
+    '- ' + requirement + ' .',
+  ].join('\r\n')
+  const n = doc(text)
+  const rule = n.facts.find((f) => f.quote.includes(one))!
+  const fragment = offer.slice(offer.indexOf('of 5'))
+  const older = {
+    ...n,
+    facts: [
+      rule,
+      { ...rule, kind: 'requirement' as const, quote: one, value: one },
+      { ...rule, quote: fragment, value: fragment },
+    ],
+  }
+  const restored = reconcileSaved(older)
+  assert.equal(older.facts.length, 3)
+  assert.equal(restored.pages[0].text, text)
+  assert.equal(reconcileSaved(restored), restored)
+  const passages = evidenceFor(restored.facts, restored)
+  assert.equal(passages.filter((p) => p.fact.quote.includes('citizens')).length, 2)
+  assert.equal(passages.filter((p) => p.fact.quote.includes('5,000')).length, 1)
+  const stipend = passages.find((p) => p.fact.quote.includes('5,000'))!
+  assert.equal(stipend.fact.quote, offer)
+  assert.ok(stipend.source?.original.includes('\nof 5,000'))
+  assert.equal(stipend.source?.start, text.indexOf('We offer'))
+  assert.ok(criteriaFor(restored).some((c) => c.expected === '85'))
+})
+
+test('unclassified lines under eligibility are disclosed for manual review', () => {
+  const n = doc(
+    'Eligibility requirements:\nDemonstrated community service\nRequired documents:\nA transcript.',
+  )
+  assert.ok(n.warnings?.includes('eligibility-review'))
+  assert.equal(criteriaFor(n).length, 0)
+  assert.ok(n.facts.some((f) => f.kind === 'document'))
 })

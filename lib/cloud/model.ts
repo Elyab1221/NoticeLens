@@ -172,6 +172,7 @@ export function encode(link: Link, n?: Notice): Envelope {
     const pages = data.pages.map((page) => {
       const copy = { ...page }
       delete copy.positions
+      delete copy.rawText
       return copy
     })
     body = JSON.stringify(content.parse({ ...data, pages }))

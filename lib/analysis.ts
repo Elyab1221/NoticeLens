@@ -1,9 +1,10 @@
-import { dateContinuation, suspiciousLayout, textContinuation } from './layout'
+import { dateContinuation, suspiciousLayout, textContinuation, section, marker } from './layout'
 import type { Fact, Language, Notice, PageData } from './types'
 
 import { readDates, validatedDate } from './calendar-dates'
 export { normalizeDate, dateMatches } from './calendar-dates'
-export const compact = (s: string) => s.replace(/\s+/g, ' ').trim()
+import { compact } from './passage'
+export { compact } from './passage'
 export const detect = (text: string): Language =>
   (text.match(/[\u1200-\u137f]/g)?.length || 0) > (text.match(/[a-z]/gi)?.length || 0) ? 'am' : 'en'
 export function splitSentences(text: string, wrapped = false) {
@@ -74,31 +75,47 @@ export function eligibilityContext(text: string) {
     return 'review'
   return 'condition'
 }
-export function analyzeLocal(pages: PageData[], file?: File): Notice {
-  const text = pages.map((p) => p.text).join('\n')
-  const lang = detect(text)
-  const pageLines = pages.map((p) => splitSentences(p.text, !file || p.ocr))
-  const lines = pageLines.flat()
-  const title =
-    pages[0]?.heading ||
-    lines.find(
-      (s) =>
-        s.length >= 5 &&
-        s.length <= 98 &&
-        !/[.!?።]$/.test(s) &&
-        /scholarship|admission|notice|announcement|application|registration|ማስታወቂያ|ምዝገባ|ዕድል/i.test(
-          s,
-        ),
-    ) ||
-    lines.find((s) => s.length >= 5 && s.length <= 125) ||
-    file?.name ||
-    (lang === 'am' ? 'የተለጠፈ ማስታወቂያ' : 'Pasted notice')
+
+// An instruction can refer to a date already given elsewhere without
+// introducing a second, undated event.
+export function deadlineReference(quote: string) {
+  return (
+    /\b(?:by|before|prior to|after|until)\s+(?:the\s+)?(?:(?:stated|published|application|submission|above)\s+)*(?:deadline|closing date|due date)\b/i.test(
+      quote,
+    ) &&
+    !/\b(?:tbd|tba|unclear|unknown|not specified|not announced|to be (?:announced|confirmed))\b/i.test(
+      quote,
+    )
+  )
+}
+
+export function localFindings(pages: PageData[], pageLines: string[][]) {
   const facts: Fact[] = []
   const warnings: string[] = []
   if (pages.some((page) => suspiciousLayout(page.text))) warnings.push('layout')
   pages.forEach((p, index) => {
     const seen = new Set<string>()
+    let underEligibility = false
+    let purposeNext = false
     for (const quote of pageLines[index]) {
+      if (
+        /^(?:eligibility(?: (?:criteria|requirements))?|who can apply|ብቁነት|የብቁነት መስፈርቶች)\s*[:?፡]?$/i.test(
+          quote,
+        )
+      ) {
+        underEligibility = true
+        purposeNext = false
+        continue
+      }
+      if (/^(?:overview|summary|purpose|አጠቃላይ እይታ|ዓላማ)[:፡]?$/i.test(quote)) {
+        purposeNext = true
+        underEligibility = false
+        continue
+      }
+      const purpose = purposeNext && !section.test(quote) && !marker.test(quote)
+      purposeNext = false
+      if (section.test(quote) || (!marker.test(quote) && quote.length < 65 && /[:፡]$/.test(quote)))
+        underEligibility = false
       if (seen.has(quote)) continue
       seen.add(quote)
       if (facts.length >= 150) {
@@ -125,6 +142,7 @@ export function analyzeLocal(pages: PageData[], file?: File): Notice {
       }
       if (
         !matches.length &&
+        !deadlineReference(quote) &&
         /\b(deadline|due date|closing date|interview date|exam date|next (?:week|month|friday)|within \d+ days)\b|ቀነ\s*ገደ[ብቡ]/i.test(
           quote,
         )
@@ -132,13 +150,21 @@ export function analyzeLocal(pages: PageData[], file?: File): Notice {
         add('unclear', quote, { uncertain: true })
       const eligible =
         eligibilityContext(quote) !== 'background' &&
-        (/\beligib(?:le|ility)\b|\b(C?GPA|grade point average|citizens?(?:hip)?|residents?|aged|(?:minimum|maximum) age|\d{1,2} years? old|enrolled|undergraduate students?|postgraduate students?|grade \d+ students?|(?:completed|passed|finished) grade \d+)\b|እድሜ|ዕድሜ|የ?\d{1,2}ኛ ክፍልን ያጠናቀቁ|ብቁ|አማካይ ውጤት|ዜጋ|ዜጎች|የ(?:መጀመሪያ|ሁለተኛ|ድኅረ ምረቃ)(?: ዲግሪ)? ተማሪ|የ?\d{1,2}ኛ ክፍል ተማሪ/i.test(
-          quote,
-        ) ||
+        ((underEligibility && marker.test(quote) && !matches.length) ||
+          /\beligib(?:le|ility)\b|\b(C?GPA|grade point average|citizens?(?:hip)?|residents?|aged|(?:minimum|maximum) age|\d{1,2} years? old|enrolled|undergraduate students?|postgraduate students?|grade \d+ students?|(?:completed|passed|finished) grade \d+)\b|እድሜ|ዕድሜ|የ?\d{1,2}ኛ ክፍልን ያጠናቀቁ|ብቁ|አማካይ ውጤት|ዜጋ|ዜጎች|የ(?:መጀመሪያ|ሁለተኛ|ድኅረ ምረቃ)(?: ዲግሪ)? ተማሪ|የ?\d{1,2}ኛ ክፍል ተማሪ/i.test(
+            quote,
+          ) ||
           /\b(?:minimum|at least|cumulative|overall|weighted|aggregate|average)\b[^.!?]{0,65}\d+(?:\.\d+)?\s*%|\d+(?:\.\d+)?\s*%\s*(?:or higher|minimum|average)\b/i.test(
             quote,
           ))
       if (eligible) add('eligibility')
+      else if (
+        underEligibility &&
+        !section.test(quote) &&
+        !warnings.includes('eligibility-review')
+      ) {
+        warnings.push('eligibility-review')
+      }
       if (
         /\b(?:must not|shall not|not (?:eligible|accepted|permitted|allowed)|ineligible|prohibited|only one application|excluded)\b|አይፈቀድም|አይችሉም|የለባቸውም|አይቀበልም/i.test(
           quote,
@@ -162,18 +188,48 @@ export function analyzeLocal(pages: PageData[], file?: File): Notice {
         /\b(must|required to|need to|shall|mandatory)\b|መሆን አለባቸው|ያስፈልጋል/i.test(quote)
       )
         add('requirement')
-      else if (!eligible && uncertain && !matches.length) add('unclear')
+      else if (
+        !eligible &&
+        uncertain &&
+        !matches.length &&
+        (facts.at(-1)?.quote !== quote || facts.at(-1)?.page !== index + 1)
+      )
+        add('unclear')
       if (
         !facts.some((f) => f.kind === 'purpose') &&
-        /invites applications|pleased to announce|scholarship is (available|open)|purpose of|የሚያመለክት/i.test(
-          quote,
-        )
+        (purpose ||
+          /invites applications|pleased to announce|scholarship is (available|open)|purpose of|የሚያመለክት/i.test(
+            quote,
+          ))
       )
         add('purpose')
       if (/\bGPA\b/.test(quote) && !facts.some((f) => f.kind === 'term'))
         add('term', 'GPA', { note: 'Grade point average' })
     }
   })
+  return { facts, warnings }
+}
+
+export function analyzeLocal(pages: PageData[], file?: File): Notice {
+  const text = pages.map((p) => p.text).join('\n')
+  const lang = detect(text)
+  const pageLines = pages.map((p) => splitSentences(p.text, !file || p.ocr || !p.positions?.length))
+  const lines = pageLines.flat()
+  const title =
+    pages[0]?.heading ||
+    lines.find(
+      (s) =>
+        s.length >= 5 &&
+        s.length <= 98 &&
+        !/[.!?።]$/.test(s) &&
+        /scholarship|admission|notice|announcement|application|registration|ማስታወቂያ|ምዝገባ|ዕድል/i.test(
+          s,
+        ),
+    ) ||
+    lines.find((s) => s.length >= 5 && s.length <= 125) ||
+    file?.name ||
+    (lang === 'am' ? 'የተለጠፈ ማስታወቂያ' : 'Pasted notice')
+  const { facts, warnings } = localFindings(pages, pageLines)
   const category = /scholarship|የትምህርት ዕድል/i.test(text)
     ? 'Scholarship'
     : /admission|መግቢያ/i.test(text)

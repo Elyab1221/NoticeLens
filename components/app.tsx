@@ -10,7 +10,7 @@ import { DocumentUploader, NewAnalysis, useDocumentUpload } from './uploader'
 import { LanguageContext, EmptyState, ErrorState, ProcessingState } from './common'
 import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
-import { reconcileDates } from '@/lib/calendar-dates'
+import { reconcileSaved } from '@/lib/reconcile'
 import { example } from '@/lib/example'
 import type { Language, Notice, T } from '@/lib/types'
 import { saveNotice, deleteNotice, savedNotices, setting, setSetting } from '@/lib/database'
@@ -54,7 +54,7 @@ export function NoticeApp() {
   const saved = useLiveQuery(() => savedNotices(account.uid || undefined), [account.uid])
   // Dexie may still be returning the last snapshot as an account changes.
   const items = useMemo(
-    () => (saved || []).filter((n) => !n.owner || n.owner === account.uid).map(reconcileDates),
+    () => (saved || []).filter((n) => !n.owner || n.owner === account.uid).map(reconcileSaved),
     [saved, account.uid],
   )
   // Keep the reader mounted until Dexie delivers the persisted version.
