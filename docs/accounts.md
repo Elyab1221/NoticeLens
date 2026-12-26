@@ -1,6 +1,6 @@
 # Optional accounts and sync
 
-NoticeLens works without Firebase. Sign-in is available in **Settings → Account and sync**. Guests can use the reader, compare eligibility, prepare applications, build research reports and work offline.
+NoticeLens works without Firebase. Choose **Sign in** on the landing page, in its mobile menu, in the workspace header or under **Settings → Account and sync**. Guests can use the reader, compare eligibility, prepare applications, build research reports and work offline.
 
 ## What gets saved
 
@@ -21,7 +21,9 @@ The Firebase SDK manages browser session credentials. A local viewer marker keep
 
 ## Hosted NoticeLens
 
-On [NoticeLens](https://noticelens-psi.vercel.app/#settings), choose **Continue with Google** to connect an account or **Continue without an account** to stay on this device. Google normally opens in the same tab and returns to Settings. To protect unsaved changes, NoticeLens uses a separate window when you have a draft. If your browser blocks that window, save the draft before trying again. You can also allow popups for the NoticeLens domain.
+On [NoticeLens](https://noticelens-psi.vercel.app/#settings), choose **Continue with Google** to connect an account or **Continue without an account** to stay on this device. Desktop browsers normally open a Google window. If it is blocked or unsupported, NoticeLens switches to same-tab sign-in when the host supports it and your work is saved. Closing the window cancels the attempt and leaves a same-tab retry available. Mobile browsers and installed apps prefer the same tab. Firebase checks the result before NoticeLens restores the session. A tab-local marker remembers the internal route, such as a saved notice’s Dates tab.
+
+Save any drafts before using same-tab sign-in. The popup remains available while you have unsaved work. If site storage is blocked, allow it for this site or continue as a guest. If the link opened inside a messaging app, use the app’s menu to open NoticeLens in your usual browser. Google may reject embedded browsers.
 
 The hosted app uses a Standard Firestore database in Frankfurt, Germany (`europe-west3`). Cloud records include extracted text and any application work you choose to sync. Original PDF and image backups are disabled on this deployment. Guest notices stay on the device until you explicitly select and confirm them for sync.
 
@@ -60,6 +62,8 @@ npm.cmd run start -- -H 127.0.0.1 -p 3210
 ```
 
 Run `npm run test:cloud` in a third terminal. This runner refuses a non-loopback host or live project. It uses synthetic accounts in the Auth emulator. The popup may fetch Google’s public iframe library. No personal credentials are required. Use disposable profiles and fictional test data. After testing, close the demo sessions and build again without `NOTICELENS_EMULATORS`. Never set that flag on the host.
+
+If the browser replaces the local Storage emulator’s PDF response with an empty HTTP 204 during the two-device test, check the same test using an isolated Playwright Chromium executable via `CHROME_PATH`. The expected response to a valid file range request is HTTP 206 with the original bytes. Leave the emulator rules and browser security checks enabled.
 
 ## How the data is protected
 

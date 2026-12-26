@@ -16,7 +16,7 @@ import type { Language, Notice, T } from '@/lib/types'
 import { saveNotice, deleteNotice, savedNotices, setting, setSetting } from '@/lib/database'
 import { Reader } from './workspace'
 import { useAccount } from './use-account'
-import { AccountStatus } from './account'
+import { AccountStatus, AccountEntry, AccountDialog } from './account'
 import { SettingsInfo } from './settings-info'
 import { Settings } from './preferences'
 import { ReminderBanner, ReminderProvider } from './reminders'
@@ -36,6 +36,7 @@ export function NoticeApp() {
   const [saving, busy] = useState(false)
   const [path, id, category, evidenceIndex] = route.split('/')
   const account = useAccount(online, path === 'settings')
+  const accountEntry = <AccountEntry account={account} />
   const language = account.prefs?.language ?? deviceLanguage
   const name = account.prefs?.name ?? deviceName
   const t = useMemo<T>(() => (en, am) => (language === 'am' ? am : en), [language])
@@ -256,10 +257,16 @@ export function NoticeApp() {
           <>
             {uploadNotice}
             <ReminderBanner />
-            <Landing section={id} checked={exampleChecks} onCheck={setExampleChecks} />
+            <Landing
+              accountEntry={accountEntry}
+              section={id}
+              checked={exampleChecks}
+              onCheck={setExampleChecks}
+            />
           </>
         ) : (
           <AppShell
+            accountEntry={accountEntry}
             accountStatus={<AccountStatus account={account} />}
             path={path}
             online={online}
@@ -326,6 +333,7 @@ export function NoticeApp() {
             )}
           </AppShell>
         )}
+        {account.accountOpen && <AccountDialog {...{ account, online, unsaved }} />}
         <Dialog
           open={!!pending && !!draft && onUploader}
           onClose={() => replaceDraft(undefined)}

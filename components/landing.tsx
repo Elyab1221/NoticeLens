@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   CalendarClock,
   Repeat2,
@@ -34,7 +34,7 @@ function revisit(section: string) {
   if (location.hash === '#home/' + section) requestAnimationFrame(() => focusSection(section))
 }
 
-function Masthead() {
+function Masthead({ accountEntry }: { accountEntry: ReactNode }) {
   const { t } = useLanguage()
   const [menu, setMenu] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -75,6 +75,7 @@ function Masthead() {
         </nav>
         <div className="mast-tools">
           <ThemeToggle /> <LanguageSwitcher />
+          {accountEntry}
           <Button asChild variant="outline">
             <a href="#overview" aria-label={t('Open workspace', 'የሥራ ቦታዬ')}>
               <span className="workspace-wide">{t('Open workspace', 'የሥራ ቦታዬ')}</span>
@@ -98,6 +99,7 @@ function Masthead() {
       </div>
       <nav id="mobile-sections" aria-label={t('On this page', 'በዚህ ገጽ ላይ')} hidden={!menu}>
         {sections}
+        {accountEntry}
       </nav>
     </header>
   )
@@ -445,14 +447,18 @@ function Questions() {
   )
 }
 
-export function Landing({ section, ...progress }: SampleProgress & { section?: string }) {
+export function Landing({
+  section,
+  accountEntry,
+  ...progress
+}: SampleProgress & { section?: string; accountEntry: ReactNode }) {
   const { t } = useLanguage()
   useEffect(() => {
     if (section) focusSection(section)
   }, [section])
   return (
     <div className="landing" id="home">
-      <Masthead />
+      <Masthead accountEntry={accountEntry} />
       <main id="main" tabIndex={-1}>
         <Hero />
         <Demonstration {...progress} />

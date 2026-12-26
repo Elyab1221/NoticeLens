@@ -1,7 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GET } from '../app/api/account/route'
-import { mayRestore, signInIssue } from '../lib/cloud/sign-in'
+import {
+  mayRestore,
+  signInIssue,
+  canFallback,
+  safeDestination,
+  loginEnvironment,
+} from '../lib/cloud/sign-in'
 
 // Isolate generated, nonfunctional web client IDs inside this test worker.
 test('account bootstrap is uncached, excludes server credentials and fails closed on partial configuration', async () => {
@@ -62,6 +68,7 @@ test('account bootstrap is uncached, excludes server credentials and fails close
 
 test('sign-in reports actionable problems without forwarding provider payloads', () => {
   for (const [code, issue] of Object.entries({
+    'operation-not-supported-in-this-environment': 'unsupported',
     'popup-blocked': 'popup-blocked',
     'popup-closed-by-user': 'cancelled',
     'unauthorized-domain': 'domain',
@@ -80,4 +87,23 @@ test('restoring a previous account needs a matching viewer or fresh verified res
   assert.equal(mayRestore('u1', '', {}), false)
   assert.equal(mayRestore('u1', '', { issue: 'cancelled' }), false)
   assert.equal(mayRestore('u1', 'u2', { uid: 'u3' }), false)
+})
+
+test('sign-in fallback respects cancellations, draft protection, and browser limitations', () => {
+  assert.equal(loginEnvironment('Chrome', false, false), 'popup')
+  assert.equal(loginEnvironment('iPhone', false, false), 'redirect')
+  assert.equal(loginEnvironment('Chrome', true, false), 'redirect')
+  assert.equal(loginEnvironment('Chrome', false, true), 'redirect')
+  for (const agent of ['Telegram 10', 'WhatsApp/2', 'Android; wv) Chrome']) {
+    assert.equal(loginEnvironment(agent, false, true), 'embedded')
+  }
+  for (const issue of ['popup-blocked', 'unsupported'] as const) {
+    assert.equal(canFallback(issue, true), true)
+    assert.equal(canFallback(issue, false), false)
+  }
+  for (const issue of ['cancelled', 'session-storage', 'auth-network', 'domain'] as const)
+    assert.equal(canFallback(issue, true), false)
+  assert.equal(safeDestination('#notice/uuid-1/dates/4'), '#notice/uuid-1/dates/4')
+  for (const input of ['https://other.example', '#//other', '#settings?token=x', '#home/../attack'])
+    assert.equal(safeDestination(input), '#home')
 })

@@ -6,7 +6,10 @@ import type { Cloud, Session } from '@/lib/cloud/firebase'
 import {
   clearSignIn,
   mayRestore,
-  pendingSignIn,
+  signInDestination,
+  loginEnvironment,
+  canFallback,
+  type LoginEnvironment,
   signInIssue,
   type SignInIssue,
 } from '@/lib/cloud/sign-in'
@@ -28,16 +31,36 @@ export function useAccount(online: boolean, settings: boolean) {
   const [retry, refresh] = useState(0)
   const active = useRef(false)
   const leaving = useRef(false)
+  const signingIn = useRef(false)
+  const [accountOpen, showAccount] = useState(false)
+  const [returning, setReturning] = useState(false)
+  const [environment, setEnvironment] = useState<LoginEnvironment>('popup')
   const rerun = useRef(false)
   const uid = session?.uid || viewer
   useEffect(() => {
     setViewer(setting('viewer'))
-    if (pendingSignIn() && !location.hash) location.replace('#settings')
+    const destination = signInDestination()
+    if (destination) {
+      setReturning(true)
+      if (!location.hash) location.replace(destination)
+      if ((location.hash || destination) !== '#settings') showAccount(true)
+    }
+    setEnvironment(
+      loginEnvironment(
+        navigator.userAgent,
+        matchMedia('(display-mode: standalone)').matches ||
+          !!(navigator as Navigator & { standalone?: boolean }).standalone,
+        typeof window.open !== 'function' ||
+          matchMedia('(pointer: coarse)').matches ||
+          (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1),
+      ),
+    )
     // Back can restore the sign-in page from the browser's page cache,
     // including the busy state from when the navigation began.
     const restored = (event: PageTransitionEvent) => {
       if (!event.persisted || !leaving.current) return
       leaving.current = false
+      signingIn.current = false
       clearSignIn()
       setBusy(false)
       fail('cancelled')
@@ -58,7 +81,7 @@ export function useAccount(online: boolean, settings: boolean) {
     window.addEventListener('storage', syncTabs)
     return () => window.removeEventListener('storage', syncTabs)
   }, [cloud, uid])
-  const initialize = settings || !!viewer || !!cloud
+  const initialize = settings || accountOpen || returning || !!viewer || !!cloud
   useEffect(() => {
     if (!initialize || !online || cloud) return
     let disposed = false
@@ -92,6 +115,7 @@ export function useAccount(online: boolean, settings: boolean) {
       .finishLogin()
       .then((result) => {
         if (disposed) return
+        setReturning(false)
         let restoring = true
         unsubscribe = cloud.subscribe((user) => {
           const first = restoring
@@ -170,18 +194,39 @@ export function useAccount(online: boolean, settings: boolean) {
       window.removeEventListener('focus', pull)
     }
   }, [session, online, queue, run, retry, settings])
-  async function login(inTab: boolean) {
-    if (!cloud || active.current || busy || !online || leaving.current) return
-    leaving.current = inTab && cloud.sameOrigin
+  async function login(inTab: boolean, allowRedirect: boolean) {
+    if (
+      !cloud ||
+      session ||
+      state !== 'available' ||
+      active.current ||
+      busy ||
+      !online ||
+      signingIn.current ||
+      environment === 'embedded'
+    )
+      return
+    // The ref also guards rapid clicks before React renders the disabled state.
+    signingIn.current = true
+    const redirect = allowRedirect && cloud.sameOrigin
+    leaving.current = inTab && redirect
     setBusy(true)
     fail(undefined)
     setErased(false)
     try {
-      await cloud.login(inTab)
+      try {
+        await cloud.login(leaving.current)
+      } catch (e) {
+        // A deliberate close is a cancellation, never permission to navigate.
+        if (leaving.current || !canFallback(signInIssue(e), redirect)) throw e
+        leaving.current = true
+        await cloud.login(true)
+      }
     } catch (e) {
       leaving.current = false
       fail(signInIssue(e))
     } finally {
+      signingIn.current = false
       setBusy(false)
     }
   }
@@ -240,6 +285,10 @@ export function useAccount(online: boolean, settings: boolean) {
     last,
     erased,
     login,
+    accountOpen,
+    showAccount,
+    environment,
+    returning,
     sameOrigin: !!cloud?.sameOrigin,
     logout,
     erase,

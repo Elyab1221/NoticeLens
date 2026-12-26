@@ -6,7 +6,11 @@ import assert from 'node:assert/strict'
 const url = new URL(base)
 assert.equal(url.hostname, '127.0.0.1')
 const b = await launch()
-const c = await b.newContext({ viewport: { width: 360, height: 820 } })
+const c = await b.newContext({
+  viewport: { width: 360, height: 820 },
+  isMobile: true,
+  hasTouch: true,
+})
 const p = await c.newPage()
 const testUser = randomUUID() + '@example.com'
 const button = (name) => p.getByRole('button', { name, exact: true }).first()

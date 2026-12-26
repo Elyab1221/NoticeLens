@@ -133,3 +133,74 @@ fieldset.sync-items label {
   color: var(--muted);
   font-size: 0.91rem;
 }
+
+.account-entry.btn {
+  min-width: 44px;
+  padding-inline: 10px;
+  gap: 7px;
+  white-space: nowrap;
+  color: var(--pine);
+}
+.account-entry.btn svg {
+  width: 19px;
+  height: 19px;
+}
+.dialog .account-panel {
+  margin-top: 14px;
+}
+.dialog .account-panel .buttons {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.dialog .account-panel p {
+  margin: 10px 0;
+}
+@media (max-width: 1130px) {
+  .app-bar .account-entry span,
+  .mast-tools .account-entry span {
+    display: none;
+  }
+  .app-bar .account-entry.btn,
+  .mast-tools .account-entry.btn {
+    padding: 0;
+  }
+}
+@media (max-width: 910px) {
+  .mast-tools .account-entry.btn {
+    display: none;
+  }
+  .mast #mobile-sections:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 12px;
+    align-items: center;
+    justify-items: center;
+  }
+  .mast #mobile-sections .account-entry {
+    font-size: 0.88rem;
+  }
+}
+@media (max-width: 490px) {
+  .app-bar > .brand {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 389px) {
+  html .app-bar > div > .status {
+    width: 68px;
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    gap: 5px;
+    max-width: 70px;
+  }
+  .app-bar > div > .status svg {
+    flex-shrink: 0;
+  }
+  .app-bar > div {
+    gap: 0;
+  }
+  .app-bar {
+    padding-inline: 8px;
+  }
+}

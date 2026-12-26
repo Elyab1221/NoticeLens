@@ -1,6 +1,14 @@
 'use client'
 import { useState } from 'react'
-import { Cloud, CloudOff, CloudCheck, LogOut, RefreshCw } from 'lucide-react'
+import {
+  Cloud,
+  CloudOff,
+  CloudCheck,
+  LogOut,
+  RefreshCw,
+  CircleUserRound,
+  UserRound,
+} from 'lucide-react'
 import type { Notice, T } from '@/lib/types'
 import type { Link } from '@/lib/cloud/model'
 import type { Decision } from '@/lib/cloud/sync'
@@ -22,6 +30,11 @@ function issueLabel(issue: Account['issue'], t: T) {
       return t(
         'Google sign-in was not completed. You can try again or continue as a guest.',
         'በGoogle የመግባት ሂደቱ አልተጠናቀቀም። እንደገና ይሞክሩ ወይም እንደ እንግዳ ይቀጥሉ።',
+      )
+    case 'unsupported':
+      return t(
+        'This browser cannot open Google sign-in. Save your work and try a regular browser.',
+        'ይህ አሳሽ የGoogle መግቢያን መክፈት አይችልም። ሥራዎን አስቀምጠው በመደበኛ አሳሽ ይሞክሩ።',
       )
     case 'session-storage':
       return t(
@@ -155,6 +168,231 @@ export function AccountStatus({ account: a }: { account: Account }) {
     </a>
   )
 }
+type AccessProps = { account: Account; online: boolean; unsaved: boolean }
+
+function SignInActions({
+  account: a,
+  online,
+  unsaved,
+  onGuest,
+}: AccessProps & { onGuest?: () => void }) {
+  const { t } = useLanguage()
+  const embedded = a.environment === 'embedded'
+  const redirect = a.sameOrigin && !unsaved
+  const sameTab = redirect && a.environment === 'redirect'
+  const openBrowser = t(
+    'Open NoticeLens in your usual browser to sign in with Google. You can still use this window as a guest.',
+    'በGoogle ለመግባት NoticeLensን በመደበኛ አሳሽዎ ይክፈቱ። እዚህ እንደ እንግዳ መቀጠል ይችላሉ።',
+  )
+  return (
+    <>
+      {a.uid && (
+        <p>
+          {t(
+            'Offline copies are available here. Sign back in to resume sync.',
+            'የተቀመጡ ቅጂዎችን እዚህ ያገኛሉ። ማመሳሰልን ለመቀጠል ዳግም ይግቡ።',
+          )}
+        </p>
+      )}
+      {embedded ? (
+        <p className="note" role="status">
+          {openBrowser}
+        </p>
+      ) : (
+        <>
+          {online && (a.state === 'loading' || a.state === 'idle') && (
+            <p role="status">
+              {a.returning
+                ? t('Finishing Google sign-in…', 'በGoogle መግባትን በማጠናቀቅ ላይ…')
+                : t('Checking sign-in availability…', 'የመግቢያ አገልግሎትን በማረጋገጥ ላይ…')}
+            </p>
+          )}
+          {a.state === 'missing' ? (
+            <p className="note">
+              {t(
+                'Google sign-in is not configured on this site. All guest features remain available.',
+                'በዚህ ጣቢያ በGoogle መግባት አልተዋቀረም። እንደ እንግዳ መቀጠል ይችላሉ።',
+              )}
+            </p>
+          ) : a.state === 'failed' ? (
+            <Button variant="link" disabled={!online} onClick={a.retry}>
+              {t('Retry account connection', 'ግንኙነቱን እንደገና ይሞክሩ')}
+            </Button>
+          ) : (
+            !online && <p>{t('Sign-in needs a connection.', 'ለመግባት በይነመረብ ያስፈልጋል።')}</p>
+          )}
+
+          {online && a.state === 'available' && (
+            <p className="subtle" role="status">
+              {a.busy
+                ? t('Opening Google…', 'Google በመክፈት ላይ…')
+                : unsaved
+                  ? t(
+                      'You have unsaved work. Google will open in a separate window. Save your work first to sign in here.',
+                      'ያልተቀመጠ ሥራ አለዎት። Google በሌላ መስኮት ይከፈታል። እዚህ ለመግባት ሥራዎን ቀድመው ያስቀምጡ።',
+                    )
+                  : sameTab
+                    ? t(
+                        'Google opens in this tab and brings you back here.',
+                        'Google በዚህ ትር ይከፈታል፣ ከዚያም ወደዚህ ይመለሳሉ።',
+                      )
+                    : redirect
+                      ? t(
+                          'If the sign-in window is blocked, Google will open in this tab.',
+                          'የመግቢያ መስኮቱ ከታገደ Google በዚህ ትር ይከፈታል።',
+                        )
+                      : null}
+            </p>
+          )}
+          {a.issue && (
+            <p role="alert" className="caution">
+              {issueLabel(a.issue, t)}
+            </p>
+          )}
+        </>
+      )}
+      <div className="buttons">
+        {!embedded && (
+          <Button
+            variant="outline"
+            disabled={!online || a.busy || a.state !== 'available'}
+            onClick={() => void a.login(sameTab, redirect)}
+          >
+            {t('Continue with Google', 'በGoogle ይቀጥሉ')}
+          </Button>
+        )}
+        {!embedded &&
+          online &&
+          redirect &&
+          a.state === 'available' &&
+          (!sameTab || a.issue === 'cancelled') && (
+            <Button variant="link" disabled={a.busy} onClick={() => void a.login(true, true)}>
+              {a.issue === 'cancelled'
+                ? t('Retry in this tab', 'በዚህ ትር እንደገና ይሞክሩ')
+                : t('Use this tab instead', 'በዚህ ትር ይግቡ')}
+            </Button>
+          )}
+        {!a.uid &&
+          (onGuest ? (
+            <Button variant="link" onClick={onGuest}>
+              {t('Continue without an account', 'ያለ መለያ ይቀጥሉ')}
+            </Button>
+          ) : (
+            <Button asChild variant="link">
+              <a href="#overview">{t('Continue without an account', 'ያለ መለያ ይቀጥሉ')}</a>
+            </Button>
+          ))}
+      </div>
+    </>
+  )
+}
+
+export function AccountEntry({ account: a }: { account: Account }) {
+  const { t } = useLanguage()
+  const label = a.uid ? t('My account', 'መለያዬ') : t('Sign in', 'ይግቡ')
+  return (
+    <Button
+      className="account-entry"
+      variant="ghost"
+      aria-label={label}
+      title={label}
+      onClick={() => {
+        const panel = document.getElementById('account-heading')
+        if (panel) {
+          panel.focus({ preventScroll: true })
+          panel.scrollIntoView({ block: 'center' })
+        } else a.showAccount(true)
+      }}
+    >
+      {a.uid ? <CircleUserRound /> : <UserRound />}
+      <span>{label}</span>
+    </Button>
+  )
+}
+
+function logoutInfo(t: T) {
+  return t(
+    'Your account copies will be hidden in this browser. Sign in again to access them or sync pending edits. Guest notices remain visible.',
+    'ከመለያዎ ጋር ያሉ ቅጂዎች በዚህ አሳሽ ይደበቃሉ። እንደገና ሲገቡ ያገኟቸዋል። የእንግዳ ሰነዶች ይታያሉ።',
+  )
+}
+
+export function AccountDialog(props: AccessProps) {
+  const { t } = useLanguage()
+  const { account: a } = props
+  const [confirm, ask] = useState(false)
+  const close = () => a.showAccount(false)
+  return (
+    <Dialog
+      open={a.accountOpen}
+      onClose={close}
+      close={t('Close', 'ዝጋ')}
+      title={
+        confirm
+          ? t('Sign out on this device?', 'ከዚህ መሣሪያ ይውጡ?')
+          : t('Account and sync', 'መለያና ማመሳሰል')
+      }
+      description={
+        confirm
+          ? logoutInfo(t)
+          : a.session
+            ? t('Signed in with Google', 'በGoogle ገብተዋል')
+            : t(
+                'Use NoticeLens as a guest, or sign in to sync only the notices you choose.',
+                'እንደ እንግዳ ይጠቀሙ ወይም የመረጧቸውን ሰነዶች ብቻ ለማመሳሰል ይግቡ።',
+              )
+      }
+    >
+      <div className="account-panel">
+        {confirm && a.uid ? (
+          <div className="buttons">
+            <Button variant="outline" onClick={() => ask(false)}>
+              {t('Cancel', 'ተው')}
+            </Button>
+            <Button
+              disabled={a.busy}
+              onClick={async () => {
+                if (await a.logout()) close()
+                else ask(false)
+              }}
+            >
+              {t('Confirm', 'አረጋግጥ')}
+            </Button>
+          </div>
+        ) : (
+          <>
+            {a.session ? (
+              <p role="status">
+                <strong>{a.session.email || t('Signed in', 'ገብተዋል')}</strong>
+              </p>
+            ) : (
+              <SignInActions {...props} onGuest={close} />
+            )}
+            {a.uid && (
+              <div className="buttons">
+                <Button asChild>
+                  <a href="#settings" onClick={close}>
+                    {t('Manage account', 'መለያዬን አስተዳድር')}
+                  </a>
+                </Button>
+                <Button variant="outline" disabled={a.busy} onClick={() => ask(true)}>
+                  <LogOut />
+                  {t('Sign out', 'ውጣ')}
+                </Button>
+              </div>
+            )}
+            {a.session && a.issue && (
+              <p role="alert" className="caution">
+                {issueLabel(a.issue, t)}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </Dialog>
+  )
+}
+
 export function AccountPanel({
   account: a,
   unsaved,
@@ -171,7 +409,6 @@ export function AccountPanel({
   onExit: () => void
 }) {
   const { t, language } = useLanguage()
-  const sameTab = a.sameOrigin && !unsaved
   const [ids, setIds] = useState<string[]>([])
   const [backup, setBackup] = useState(false)
   const [prefs, setPrefs] = useState(false)
@@ -211,10 +448,7 @@ export function AccountPanel({
             'የዚህ መለያ የክላውድ መረጃ፣ ምርጫዎችና ፋይሎች ይሰረዛሉ። የመሣሪያ ቅጂዎች ይቆያሉ። የGoogle መለያዎ አይሰረዝም።',
           )
         : confirm === 'logout'
-          ? t(
-              'Your account copies will be hidden in this browser. Sign in again to access them or sync pending edits. Guest notices remain visible.',
-              'ከመለያዎ ጋር ያሉ ቅጂዎች በዚህ አሳሽ ይደበቃሉ። እንደገና ሲገቡ ያገኟቸዋል። የእንግዳ ሰነዶች ይታያሉ።',
-            )
+          ? logoutInfo(t)
           : cloudErased && action?.keep === 'cloud'
             ? t(
                 'Leave the cloud empty and stop syncing this record. Your local copy will stay on this device.',
@@ -258,7 +492,9 @@ export function AccountPanel({
   }
   return (
     <section className="account-panel">
-      <h2>{t('Account and sync', 'መለያና ማመሳሰል')}</h2>
+      <h2 id="account-heading" tabIndex={-1}>
+        {t('Account and sync', 'መለያና ማመሳሰል')}
+      </h2>
       {!a.session && (
         <>
           <p>
@@ -267,60 +503,7 @@ export function AccountPanel({
               'ያለ መለያ በዚህ መሣሪያ ይቀጥሉ ወይም በመሣሪያዎችዎ ላይ የተመረጡ ዕድሎችንና ሂደትን ለማመሳሰል ይግቡ።',
             )}
           </p>
-          {a.uid && (
-            <p>
-              {t(
-                'Offline copies are available here. Sign back in to resume sync.',
-                'የተቀመጡ ቅጂዎችን እዚህ ያገኛሉ። ለማመሳሰል እንደገና ይግቡ።',
-              )}
-            </p>
-          )}
-          {online && a.state === 'loading' && (
-            <p role="status">{t('Checking sign-in availability…', 'የመግቢያ አገልግሎትን በማረጋገጥ ላይ…')}</p>
-          )}
-          {a.state === 'missing' ? (
-            <p className="note">
-              {t(
-                'Google sign-in is not configured on this site. All guest features remain available.',
-                'በዚህ ጣቢያ በGoogle መግባት አልተዋቀረም። እንደ እንግዳ መቀጠል ይችላሉ።',
-              )}
-            </p>
-          ) : a.state === 'failed' ? (
-            <Button variant="link" disabled={!online} onClick={a.retry}>
-              {t('Retry account connection', 'ግንኙነቱን እንደገና ይሞክሩ')}
-            </Button>
-          ) : (
-            !online && <p>{t('Sign-in needs a connection.', 'ለመግባት በይነመረብ ያስፈልጋል።')}</p>
-          )}
-          {online && a.state === 'available' && a.sameOrigin && (
-            <p className="subtle" role="status">
-              {a.busy
-                ? t('Opening Google…', 'Google በመክፈት ላይ…')
-                : sameTab
-                  ? t(
-                      'Google opens in this tab and brings you back to Settings.',
-                      'Google በዚህ ትር ይከፈታል፣ ከዚያም ወደ ቅንብሮች ይመልስዎታል።',
-                    )
-                  : t(
-                      'You have unsaved work. Google will open in a separate window. Save your work first to sign in here.',
-                      'ያልተቀመጠ ሥራ አለዎት። Google በሌላ መስኮት ይከፈታል። እዚህ ለመግባት ሥራዎን ቀድመው ያስቀምጡ።',
-                    )}
-            </p>
-          )}
-          <div className="buttons">
-            <Button
-              variant="outline"
-              disabled={!online || a.busy || a.state !== 'available'}
-              onClick={() => void a.login(sameTab)}
-            >
-              {t('Continue with Google', 'በGoogle ይቀጥሉ')}
-            </Button>
-            {!a.uid && (
-              <Button asChild variant="link">
-                <a href="#overview">{t('Continue without an account', 'ያለ መለያ ይቀጥሉ')}</a>
-              </Button>
-            )}
-          </div>
+          <SignInActions account={a} online={online} unsaved={unsaved} />
         </>
       )}
       {a.session && (
@@ -432,17 +615,9 @@ export function AccountPanel({
           </p>
         </>
       )}
-      {a.issue && (
+      {a.session && a.issue && (
         <p role="alert" className="caution">
           {issueLabel(a.issue, t)}
-          {!a.session &&
-            sameTab &&
-            online &&
-            ['signin', 'cancelled', 'auth-network'].includes(a.issue) && (
-              <Button variant="link" disabled={a.busy} onClick={() => void a.login(false)}>
-                {t('Try a separate window', 'በሌላ መስኮት ይሞክሩ')}
-              </Button>
-            )}
         </p>
       )}
       {a.uid && (

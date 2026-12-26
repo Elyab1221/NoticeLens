@@ -42,6 +42,7 @@ import type { Notice, Fact } from '@/lib/types'
 export function AppShell({
   children,
   accountStatus,
+  accountEntry,
   path,
   online,
   items,
@@ -49,6 +50,7 @@ export function AppShell({
 }: {
   children: ReactNode
   accountStatus: ReactNode
+  accountEntry: ReactNode
   path: string
   online: boolean
   items: Notice[]
@@ -110,6 +112,7 @@ export function AppShell({
           <div>
             <ConnectionStatus online={online} />
             <ReminderBell />
+            {accountEntry}
             <ThemeToggle /> <LanguageSwitcher />
           </div>
         </header>
