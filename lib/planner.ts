@@ -126,8 +126,11 @@ export function taskAlarms(tasks: Task[], now: number) {
   return alarms
 }
 
-// Only suggest a date or time if the message supports a single reading.
-// Do not treat a chat timestamp as the appointment time.
+const dateLabel =
+  /(?:\b(?:(?:application|submission|registration|payment)\s+)?(?:deadline|closing date|due date)|ቀነ\s*ገደ[ብቡ])(?:\s+(?:is|on|by))?\s*[:፡–—-]?\s*[([]?\s*$/i
+const chatTime =
+  /^(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4},?\s+)?\d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]m)?(?:,?\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4})?$/i
+
 // Strip only expressions that have already been captured for the draft.
 // Work on the complete message before choosing a line or enforcing title size.
 function draftTitle(
@@ -137,8 +140,6 @@ function draftTitle(
   repeating: string[],
   relative: string[],
 ) {
-  const label =
-    /(?:\b(?:(?:application|submission|registration|payment)\s+)?(?:deadline|closing date|due date)|ቀነ\s*ገደ[ብቡ])(?:\s+(?:is|on|by))?\s*[:፡–—-]?\s*[([]?\s*$/i
   const clean = (line: string) =>
     compact(
       line
@@ -157,7 +158,7 @@ function draftTitle(
     const index = rest.indexOf(value)
     if (index < 0) continue
     const left = rest.slice(0, index)
-    const before = left.trimEnd().replace(label, '')
+    const before = left.trimEnd().replace(dateLabel, '')
     const hasLabel = before !== left.trimEnd()
     if (hasLabel) labelled = true
     const after = rest.slice(index + value.length)
@@ -181,16 +182,25 @@ function draftTitle(
       .replace(/^(?:for|on|at|by)\s+/i, '')
       .replace(/^(?:UTC|GMT|EST|PST|EAT|CET|EDT|PDT)\b[.\s:–—-]*/i, '')
   }
-  return (clean(candidate) || (expressions.length ? '' : compact(text.split('\n')[0]))).slice(
-    0,
-    120,
-  )
+  return (
+    clean(candidate)
+      .replace(/^\[([^\]]+)\]$/, '$1')
+      .trim() || (expressions.length ? '' : compact(text.split('\n')[0]))
+  ).slice(0, 120)
 }
 
 export function parseDraft(source: string, now = new Date()) {
   const text = source
     .trim()
-    .replace(/^\[[^\]\n]{1,65}\]\s*(?:[^:\n]{1,45}:\s*)?/gm, '')
+    // A leading bracket can be a title or a due date, not just a chat time.
+    // A time without a sender may be followed by a labelled deadline.
+    .replace(
+      /^\[([^\]\n]{1,65})\][ \t]*([^:\n]{1,45}:[ \t]*)?/gm,
+      (prefix, stamp: string, sender = '') => {
+        if (!chatTime.test(stamp.trim())) return prefix
+        return dateLabel.test(sender) || /\b\d{4}\b/.test(sender) ? sender : ''
+      },
+    )
     .replace(
       /^\d{1,2}[./-]\d{1,2}[./-]\d{2,4},? \d{1,2}:\d{2}(?:\s?[ap]m)?\s+-\s+[^:\n]+:\s*/gim,
       '',

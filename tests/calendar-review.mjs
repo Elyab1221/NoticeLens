@@ -46,6 +46,12 @@ try {
     await input.fill(text)
     await btn('Create draft').click()
   }
+  await draft('[10:25] Ethiopian Stem Scholarship 2027. Deadline: ' + pair)
+  assert.equal(await title.inputValue(), 'Ethiopian Stem Scholarship 2027')
+  assert.equal(await date.inputValue(), '2027-03-15')
+  await draft('[' + pair + '] Engineering award')
+  assert.equal(await title.inputValue(), 'Engineering award')
+  assert.equal(await date.inputValue(), '2027-03-15')
   await draft('Ethiopian Stem Scholarship 2027. Deadline: ' + pair + '...')
   assert.equal(await title.inputValue(), 'Ethiopian Stem Scholarship 2027')
   assert.equal(await date.inputValue(), '2027-03-15')

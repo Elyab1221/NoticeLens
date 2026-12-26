@@ -86,3 +86,22 @@ test('calendar exports local series with safe title, recurrence and alarms', () 
   assert(ics.includes('TRIGGER:-P1D'))
   assert(ics.includes('TRIGGER:PT0S'))
 })
+
+test('bracketed scholarship names and dates survive chat cleanup', () => {
+  const title = 'Engineering award 2027'
+  const pair = 'March 15, 2027 (Megabit 6, 2019 E.C.)'
+  for (const line of [
+    '[' + title + '] Deadline: ' + pair,
+    '[' + pair + '] ' + title,
+    '[10:25, 02/01/27] Hana: [' + title + '] Deadline: ' + pair,
+    '[02/01/27, 10:25:35 PM] Sami: ' + title + ' — Deadline: ' + pair,
+    '[08:12] ' + title + '. Deadline: ' + pair,
+    '[08:12] Hana: ' + title + '\nDeadline: ' + pair,
+  ]) {
+    const draft = parseDraft(line)
+    assert.equal(draft.title, title, line)
+    assert.equal(draft.date, '2027-03-15', line)
+    assert.equal(draft.dateSource, pair)
+    assert.equal(draft.time, '')
+  }
+})
