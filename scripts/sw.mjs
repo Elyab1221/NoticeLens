@@ -8,7 +8,10 @@ export async function writeWorker(distDir, projectDir) {
     .filter(
       (f) =>
         /^(chunks|css|media)\/.+\.(js|css|woff2)$/.test(f) &&
-        !/(^|\/)(pages|development|api|\.well-known)\//.test(f),
+        // Server route chunks can contain encoded paths and dynamic segments.
+        // They are never used for offline rendering.
+        !/(^|\/)(pages|development|api|\.well-known)\//.test(f) &&
+        !/\/route-[\da-f]+\.js$/i.test(f),
     )
   const core = [
     '/',

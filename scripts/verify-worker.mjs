@@ -11,7 +11,12 @@ if (
 const urls = JSON.parse(worker.split('CORE=')[1].split(';')[0])
 for (const url of urls) {
   if (url === '/') continue
-  if (url.includes('/.well-known/') || url.includes('/api/'))
+  if (
+    url.includes('/.well-known/') ||
+    url.includes('/api/') ||
+    url.includes('/__/auth/') ||
+    /\/route-[\da-f]+\.js$/i.test(url)
+  )
     throw Error('Server URL in offline shell')
   await access(url.startsWith('/_next/') ? url.replace('/_next/', '.next/') : 'public' + url)
 }
