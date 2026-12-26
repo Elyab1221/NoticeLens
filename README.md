@@ -59,12 +59,14 @@ Save a notice, then open the bell in the workspace or go to **Settings → Deadl
 - The bell and banner work offline. Only clear, dated closing instructions in saved notices qualify. Verify OCR results, calendars and actual cutoff times against the source. NoticeLens never converts an ambiguous date into an alarm.
 - Device alerts require permission. They hide document text and titles. A browser can suspend a tab, so the latest outstanding reminder for a still-current deadline also appears when you reopen NoticeLens.
 - On supported browsers, first **Enable device alerts**, then optionally **Enable background alerts** for delivery while the app is closed and online. This sends the push subscription endpoint and upcoming alarm times to a Vercel Workflow. The workflow sends an empty Web Push signal. The service worker checks the current local schedule and looks up the saved notice on this device. Changes made offline update locally first. Open NoticeLens online to finish synchronizing them. A missed push does not prevent in-app catch-up.
-- For alerts with the app closed and no connection, **Download calendar reminders** and import the file into a calendar that supports local alarms. The file includes dates and links to this device’s notices. It excludes document text and titles. Check alarm settings in your calendar. Imported events are independent copies and must be updated or removed there after changes.
+- In a saved notice, open **Dates** to add, edit or remove alerts for a particular deadline. A custom schedule replaces the device defaults for that date. Removing it silences that deadline. Other dates keep their own settings.
+- **Export deadline (.ics)** downloads a single deadline. **Download calendar reminders** in Settings includes upcoming deadlines from saved notices. Each notice and date gets one all-day event with a link back to this device and an alarm for each future alert. Alert times use the device’s time zone at export and are encoded in UTC. Muted dates have no alarms. Titles are opt-in and document text is excluded. Imported events are separate copies. Check your calendar’s alarm support and update or remove imported entries there.
 
 ## Quick Demo
 
 1. Select **See how it works** on the landing page. In the fictional scholarship example, choose a highlight to find its source sentence or select a sentence to see the matching detail. Turn to **Translation** to compare English and Amharic, or mark a step in **Checklist** and select **Open in reader**. The sample uses no Gemini requests. Its checklist stays in this tab until you reload or close it, and the example stays out of your saved notices.
 2. Open **New Analysis** or **Overview**. Choose a PDF, JPEG or PNG, or paste a screenshot with **Ctrl+V** or **Cmd+V**. Check the preview, then choose **Read document**. For an image with one language, choosing **English only** or **Amharic only** loads just that recognition model. Use **Find text in this notice** to find a word or phrase and open its source page. Always verify the extracted text against the original.
+   For a copied announcement, select **Paste notice text**, paste the original and choose **Analyze text**. Evidence points to **User-provided text**. Saving keeps the original wording and line breaks on this device.
 3. Open **Research this opportunity**. Use a current provider source if you have one. Compare differences, check the original and use **Eligibility** to enter only the answers you want to save.
 4. Select **Save offline** if it is still available. In **Checklist**, add a personal deadline, complete a step and open **My Opportunities** to change the application status. Check **Planner** for the timeline.
 5. Wait for the offline-ready indicator in the desktop sidebar or mobile Settings. Disconnect, reopen NoticeLens, search **Saved Offline**, check evidence and update a step. Reconnect to start new research. Guest documents are never queued automatically.
@@ -141,7 +143,7 @@ Open [http://127.0.0.1:3210](http://127.0.0.1:3210).
 
 - Extraction and plain-language guides use conservative patterns. They can miss conditions or misread a scan. A missing finding never establishes eligibility. The guide only simplifies recognized sentences. Section drafts are limited to common phrases and are editable. Check the original before relying on any translation, excerpt or prior AI explanation.
 - Highlighting uses reflowed text. Switch to **Original** to inspect PDF columns, unusual fonts, tables, line wrapping or OCR errors. On another device, the original file is available only if you selected file backup and the download finished.
-- Ethiopian calendar dates, missing years, ambiguous numeric dates and tentative dates stay unconverted. Check the date, calendar and cutoff time with the provider. Differing deadlines can refer to separate application rounds.
+- A paired Gregorian and Ethiopian date counts once when the browser’s Ethiopic calendar confirms that they refer to the same day in UTC. Both expressions remain visible. Ethiopian-only dates, conflicts, incomplete dates, ambiguous numbers, ranges and tentative deadlines need confirmation. The app does not infer a notice deadline from them. Check the exact cutoff with the provider.
 - The first download of OCR language files, new online lookups, sign-in and synchronization need a connection. Previously saved data and locally available OCR resources work offline. Signed-in changes to linked records wait for a connection. A conflict requires an explicit choice.
 - **Input limits:**
   - Formats: PDF, JPEG/JPG, PNG (verified by magic bytes, extension, and MIME type)
@@ -155,6 +157,8 @@ Open [http://127.0.0.1:3210](http://127.0.0.1:3210).
 
 Use Node 24. TypeScript and local tests cover evidence, eligibility, dates, translations, sync, source parsing and validation. The optional network test below is separate.
 
+See the [QA report](docs/qa-report.md) for the fixes, test coverage and device limitations.
+
 ```powershell
 npm.cmd run typecheck
 npm.cmd run test:local
@@ -165,6 +169,7 @@ With a production server at `http://127.0.0.1:3210`, generate the fictional Wind
 
 ```powershell
 python tests/fixtures.py
+npm.cmd run test:qa
 npm.cmd run test:opportunities
 npm.cmd run test:ui
 npm.cmd run test:extraction
