@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
+import { restoreNotice } from '../lib/local-file'
 import { analyzeLocal } from '../lib/analysis'
 import { saveNotice, deleteNotice, queueSelection, db, savedNotices } from '../lib/database'
 import { reconcile, eraseRemote } from '../lib/cloud/sync'
@@ -74,7 +75,7 @@ function transport() {
   }
   return { rows, files, api }
 }
-const latest = async (id: string) => (await db.notices.get(id))!
+const latest = async (id: string) => restoreNotice((await db.notices.get(id))!)
 const state = async (uid: string, id: string) => (await db.links.get([uid, id]))!
 after(() => db.close())
 test('payload round trips only validated notice data and preferences, never device fields or unknown secrets', () => {
@@ -279,4 +280,28 @@ test('a failed original download leaves a readable copy, preserves changes and r
   assert.equal((await state(uid, n.id)).issue, undefined)
   assert.equal((await latest(n.id)).title, 'Edited while file missing')
   assert.equal((await latest(n.id)).original?.size, n.original!.size)
+})
+
+test('fallback PDF bytes stay local during text sync and are restored only for explicit file backup', async () => {
+  const { n, uid } = pair()
+  const { api, rows, files } = transport()
+  const f = n.original!
+  const contents = await f.arrayBuffer()
+  await db.notices.put({
+    ...n,
+    original: { name: f.name, type: f.type, lastModified: f.lastModified, contents },
+  })
+  await queueSelection(uid, [n.id], false)
+  await reconcile(api, uid)
+  assert.equal(files.size, 0)
+  assert.equal(rows.get(n.id)?.filename, '')
+  assert.doesNotMatch(rows.get(n.id)!.body, /contents|private\.pdf|%PDF-/)
+  const restored = (await savedNotices(uid))?.find((row) => row.id === n.id)
+  assert.equal(restored?.original?.name, f.name)
+  assert.deepEqual(await restored?.original?.arrayBuffer(), contents)
+  await queueSelection(uid, [n.id], true)
+  await reconcile(api, uid)
+  assert.equal(files.size, 1)
+  assert.equal(files.get(n.id)?.name, f.name)
+  assert.deepEqual(await files.get(n.id)?.arrayBuffer(), contents)
 })

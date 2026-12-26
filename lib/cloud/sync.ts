@@ -1,5 +1,6 @@
 import { ZodError } from 'zod'
 import { db } from '../database'
+import { restoreNotice, storeOriginal } from '../local-file'
 import { decode, encode, SyncError, type Link, type Remote, type SyncIssue } from './model'
 import type { Cloud } from './firebase'
 export type Decision = { id: string; version: number; sequence: number; keep: 'local' | 'cloud' }
@@ -22,55 +23,55 @@ async function pull(cloud: Cloud, uid: string, record: Remote, before?: Link) {
   if (local && local.owner !== uid) throw new SyncError('permission')
   if (local && !before) throw new SyncError('conflict', rev)
   let needsFile = false
-  if (data.kind === 'notice') {
-    if (local?.original) data.notice.original = local.original
-    else if (filename) {
-      // A missing attachment or a blocked Storage request must never prevent
-      // access to the text, sources, deadlines or application progress.
-      try {
-        data.notice.original = await cloud.download(uid, id, filename)
-      } catch {
-        if (before?.rev === rev) throw new SyncError('file')
-        needsFile = true
-      }
+  let file = data.kind === 'notice' ? local?.original : undefined
+  if (data.kind === 'notice' && !file && filename) {
+    // A missing attachment or a blocked Storage request must never prevent
+    // access to the text, sources, deadlines or application progress.
+    try {
+      file = await cloud.download(uid, id, filename)
+    } catch {
+      if (before?.rev === rev) throw new SyncError('file')
+      needsFile = true
     }
   }
-  await db.transaction('rw', db.notices, db.links, db.delivery, db.reminders, async () => {
-    if (before ? await changed(before) : await db.links.get([uid, id])) return
-    const fresh = await db.notices.get(id)
-    if (fresh?.localVersion !== local?.localVersion || fresh?.owner !== local?.owner) return
-    if (data.kind === 'removed') {
-      if (fresh) {
-        await db.notices.delete(id)
-        await db.reminders.where('noticeId').equals(id).delete()
-        await db.delivery
-          .where('id')
-          .equals('device')
-          .modify((d) => {
-            d.alarms = d.alarms.filter((a) => a.noticeId !== id)
-          })
+  await storeOriginal(file, (original) =>
+    db.transaction('rw', db.notices, db.links, db.delivery, db.reminders, async () => {
+      if (before ? await changed(before) : await db.links.get([uid, id])) return
+      const fresh = await db.notices.get(id)
+      if (fresh?.localVersion !== local?.localVersion || fresh?.owner !== local?.owner) return
+      if (data.kind === 'removed') {
+        if (fresh) {
+          await db.notices.delete(id)
+          await db.reminders.where('noticeId').equals(id).delete()
+          await db.delivery
+            .where('id')
+            .equals('device')
+            .modify((d) => {
+              d.alarms = d.alarms.filter((a) => a.noticeId !== id)
+            })
+        }
+        await db.links.delete([uid, id])
+        return
       }
-      await db.links.delete([uid, id])
-      return
-    }
-    const next: Link = {
-      uid,
-      id,
-      rev,
-      seq: (before?.seq || 0) + 1,
-      backup: !!filename,
-      issue: needsFile ? 'file' : undefined,
-      title: '',
-      pending: false,
-    }
-    if (data.kind === 'preferences') next.prefs = data.prefs
-    else {
-      const n = data.notice
-      next.title = n.title
-      await db.notices.put({ ...n, localVersion: (fresh?.localVersion || 0) + 1 })
-    }
-    await db.links.put(next)
-  })
+      const next: Link = {
+        uid,
+        id,
+        rev,
+        seq: (before?.seq || 0) + 1,
+        backup: !!filename,
+        issue: needsFile ? 'file' : undefined,
+        title: '',
+        pending: false,
+      }
+      if (data.kind === 'preferences') next.prefs = data.prefs
+      else {
+        const n = data.notice
+        next.title = n.title
+        await db.notices.put({ ...n, original, localVersion: (fresh?.localVersion || 0) + 1 })
+      }
+      await db.links.put(next)
+    }),
+  )
 }
 
 async function acknowledge(link: Link, rev: number, backup: boolean, needsFile = false) {
@@ -92,7 +93,8 @@ async function acknowledge(link: Link, rev: number, backup: boolean, needsFile =
 }
 async function push(cloud: Cloud, link: Link, remote?: Remote, force = false) {
   const { id, uid } = link
-  const original = await db.notices.get(id)
+  const stored = await db.notices.get(id)
+  const original = stored && restoreNotice(stored)
   if (await changed(link)) return
   const version = remote?.rev || 0
   const entry = encode(link, original)

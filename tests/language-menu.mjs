@@ -1,6 +1,8 @@
 import { launch, base, selectLanguage } from './launch.mjs'
 import assert from 'node:assert/strict'
-const browser = await launch()
+// Run with either Playwright engine as an optional argument for cross-browser checks.
+const engine = process.argv[2] || 'chromium'
+const browser = await launch(engine)
 const errors = []
 const open = '[role=listbox].language-menu'
 const waitFocus = async (p, code) =>
@@ -18,7 +20,7 @@ try {
       colorScheme: theme,
       reducedMotion: 'reduce',
       hasTouch: mobile,
-      isMobile: mobile,
+      isMobile: mobile && engine !== 'firefox',
     })
     p.setDefaultTimeout(13000)
     p.on('pageerror', (e) => errors.push(e.name))
@@ -50,7 +52,7 @@ try {
     )
     for (const el of await options.all()) assert.ok((await el.boundingBox()).height >= 44)
     await p.screenshot({
-      path: 'test-results/lang-' + theme + '-' + width + '.png',
+      path: 'test-results/lang-' + engine + '-' + theme + '-' + width + '.png',
       animations: 'disabled',
       clip: { x: width - Math.min(width, 640), y: 0, width: Math.min(width, 640), height: 245 },
     })
@@ -110,6 +112,7 @@ try {
   }
   assert.deepEqual(errors, [])
   console.log(
+    engine,
     'Open language menu, focus, contrast, Amharic navigation, Settings and persistence passed',
   )
 } finally {

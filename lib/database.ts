@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie'
 import type { Task } from './planner'
 import type { Link, Preferences } from './cloud/model'
 import type { Notice } from './types'
+import { restoreNotice, storeOriginal, type StoredNotice } from './local-file'
 import type { Delivery } from './background-reminders'
 import {
   ruleId,
@@ -14,7 +15,7 @@ import {
   type Deadline,
 } from './reminders'
 class NoticeDB extends Dexie {
-  notices!: Table<Notice, string>
+  notices!: Table<StoredNotice, string>
   links!: Table<Link, [string, string]>
   tasks!: Table<Task, string>
   reminders!: Table<Receipt, string>
@@ -107,7 +108,7 @@ export function confirmDeadline(choice: DeadlineChoice, accept: boolean) {
   const { notice, fact, iso, id } = choice
   return db.transaction('rw', db.notices, db.reminders, db.delivery, async () => {
     const current = await db.notices.get(notice.id)
-    const live = current && deadlineChoice(fact, current)
+    const live = current && deadlineChoice(fact, restoreNotice(current))
     if (
       !current ||
       current.owner !== notice.owner ||
@@ -170,11 +171,12 @@ export function markReminders(reminders: Reminder[], action: 'sent' | 'dismissed
 
 export async function savedNotices(uid?: string) {
   try {
-    return await db.notices
+    const rows = await db.notices
       .orderBy('created')
       .reverse()
       .filter((n) => !n.owner || n.owner === uid)
       .toArray()
+    return rows.map(restoreNotice)
   } catch {
     return null
   }
@@ -204,30 +206,32 @@ export function setSetting(key: string, value: string) {
 }
 
 export async function saveNotice(n: Notice, alreadySaved: boolean, uid?: string) {
-  await db.transaction('rw', db.notices, db.links, async () => {
-    const current = await db.notices.get(n.id)
-    if (
-      !!current !== alreadySaved ||
-      current?.localVersion !== n.localVersion ||
-      current?.owner !== n.owner ||
-      (n.owner && n.owner !== uid)
-    )
-      throw Error('stale')
-    const owner = alreadySaved ? n.owner : uid
-    await db.notices.put({ ...n, owner, localVersion: (n.localVersion || 0) + 1 })
-    if (owner) {
-      const link = await db.links.get([owner, n.id])
-      if (link)
-        await db.links.put({
-          ...link,
-          title: n.title,
-          seq: link.seq + 1,
-          pending: true,
-          deleted: false,
-          issue: link.issue === 'conflict' ? link.issue : undefined,
-        })
-    }
-  })
+  await storeOriginal(n.original, (original) =>
+    db.transaction('rw', db.notices, db.links, async () => {
+      const current = await db.notices.get(n.id)
+      if (
+        !!current !== alreadySaved ||
+        current?.localVersion !== n.localVersion ||
+        current?.owner !== n.owner ||
+        (n.owner && n.owner !== uid)
+      )
+        throw Error('stale')
+      const owner = alreadySaved ? n.owner : uid
+      await db.notices.put({ ...n, original, owner, localVersion: (n.localVersion || 0) + 1 })
+      if (owner) {
+        const link = await db.links.get([owner, n.id])
+        if (link)
+          await db.links.put({
+            ...link,
+            title: n.title,
+            seq: link.seq + 1,
+            pending: true,
+            deleted: false,
+            issue: link.issue === 'conflict' ? link.issue : undefined,
+          })
+      }
+    }),
+  )
 }
 // Selection is the sole route from unlinked device data into the sync queue.
 export async function queueSelection(

@@ -2,9 +2,14 @@
 import { base, launch } from './launch.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { basename } from 'node:path'
 const file = process.env.NOTICE_PDF
 assert.ok(file, 'Set NOTICE_PDF to the original scholarship PDF')
-const browser = await launch()
+assert.ok(
+  ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(base).hostname),
+  'Run the original fixture on a local server',
+)
+const browser = await launch(process.argv[2])
 const context = await browser.newContext({
   viewport: { width: 1440, height: 940 },
   timezoneId: 'Africa/Addis_Ababa',
@@ -52,7 +57,18 @@ const checkEvidence = async (needle, mobile = false) => {
     }),
     true,
   )
-  if (mobile) await btn('Analysis', p.locator('.phone-mode')).click()
+  if (mobile) {
+    const [saved] = await Promise.all([
+      p.waitForEvent('download'),
+      p.getByRole('link', { name: 'Download original', exact: true }).click(),
+    ])
+    assert.equal(saved.suggestedFilename(), basename(file))
+    assert.ok(
+      readFileSync(await saved.path()).equals(readFileSync(file)),
+      'The offline file changed',
+    )
+    await btn('Analysis', p.locator('.phone-mode')).click()
+  }
 }
 const download = async (label) => {
   const [dl] = await Promise.all([p.waitForEvent('download'), btn(label).click()])

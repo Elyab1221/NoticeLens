@@ -1,4 +1,4 @@
-import { chromium } from 'playwright-core'
+import { chromium, firefox, webkit } from 'playwright-core'
 import { mkdirSync, existsSync } from 'node:fs'
 export const base = process.env.BASE_URL || 'http://127.0.0.1:3210'
 export const exe =
@@ -9,8 +9,11 @@ export const exe =
     '/usr/bin/chromium',
     '/usr/bin/google-chrome',
   ].find(existsSync)
-export async function launch() {
+export async function launch(engine = 'chromium') {
   mkdirSync('test-results', { recursive: true })
+  if (engine === 'firefox') return firefox.launch({ headless: true })
+  if (engine === 'webkit') return webkit.launch({ headless: true })
+  if (engine !== 'chromium') throw Error('Expected chromium, firefox or webkit')
   return chromium.launch({ executablePath: exe, headless: true })
 }
 export async function shot(page, name) {

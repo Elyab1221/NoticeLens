@@ -10,6 +10,7 @@ import { evidenceFor, support, uniquePassages } from '../lib/evidence'
 import { reconcileSaved } from '../lib/reconcile'
 import { sourcePosition } from '../lib/passage'
 import { readRuns } from '../lib/layout'
+import { restoreNotice, storeOriginal, type StoredNotice } from '../lib/local-file'
 import { applicationDates } from '../lib/opportunity'
 import { parseDraft } from '../lib/planner'
 import { reminderCalendar } from '../lib/reminder-calendar'
@@ -509,4 +510,58 @@ test('calendar conflict confirmation applies only to the exact source and Gregor
       text,
     )
   }
+})
+
+test('a rejected File can round-trip as bytes without hiding quota or revision failures', async () => {
+  const original = new File([new Uint8Array([0, 2, 255, 1, 42])], 'ማስታወቂያ.pdf', {
+    type: 'application/pdf',
+    lastModified: 1285,
+  })
+  const n = doc('Deadline: March 15, 2027.')
+  let attempts = 0
+  await storeOriginal(original, async (row) => {
+    assert.equal(row, original)
+    attempts++
+  })
+  assert.equal(attempts, 1)
+  for (const error of [
+    new Error('stale'),
+    new DOMException('No space', 'QuotaExceededError'),
+    new DOMException('Database is closed', 'UnknownError'),
+  ]) {
+    attempts = 0
+    await assert.rejects(
+      storeOriginal(original, async () => {
+        attempts++
+        throw error
+      }),
+      (e) => e === error,
+    )
+    assert.equal(attempts, 1)
+  }
+  attempts = 0
+  let result: StoredNotice['original']
+  await storeOriginal(original, async (file) => {
+    attempts++
+    if (file === original)
+      throw new DOMException(
+        'Error preparing Blob/File data to be stored in object store',
+        'UnknownError',
+      )
+    result = file
+  })
+  assert.equal(attempts, 2)
+  const restored = restoreNotice({ ...n, original: result })
+  assert.ok(restored.original instanceof File)
+  assert.equal(restored.original.name, original.name)
+  assert.equal(restored.original.type, original.type)
+  assert.equal(restored.original.lastModified, original.lastModified)
+  assert.deepEqual(await restored.original.arrayBuffer(), await original.arrayBuffer())
+  assert.equal(JSON.stringify(restored).includes('"contents"'), false)
+  await assert.rejects(
+    storeOriginal(original, async () => {
+      throw new Error('stale')
+    }),
+    /stale/,
+  )
 })
