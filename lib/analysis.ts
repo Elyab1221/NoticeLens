@@ -60,7 +60,7 @@ export function eligibilityContext(text: string) {
     return 'review'
   return 'condition'
 }
-export function analyzeLocal(pages: PageData[], file: File): Notice {
+export function analyzeLocal(pages: PageData[], file?: File): Notice {
   const text = pages.map((p) => p.text).join('\n')
   const lang = detect(text)
   const lines = splitSentences(text)
@@ -76,7 +76,8 @@ export function analyzeLocal(pages: PageData[], file: File): Notice {
         ),
     ) ||
     lines.find((s) => s.length >= 5 && s.length <= 125) ||
-    file.name
+    file?.name ||
+    (lang === 'am' ? 'የተለጠፈ ማስታወቂያ' : 'Pasted notice')
   const facts: Fact[] = []
   const warnings: string[] = []
   if (pages.some((page) => suspiciousLayout(page.text))) warnings.push('layout')
@@ -176,7 +177,7 @@ export function analyzeLocal(pages: PageData[], file: File): Notice {
     language: lang,
     created: Date.now(),
     pages,
-    original: file,
+    ...(file ? { original: file } : { sourceKind: 'text' as const }),
     facts,
     checked: [],
     translations: [],

@@ -1,4 +1,5 @@
 'use client'
+import { sourceReference } from '@/lib/types'
 import { useState } from 'react'
 import { CheckCircle2, CircleHelp, CircleMinus, Quote } from 'lucide-react'
 import {
@@ -170,7 +171,7 @@ export function EligibilityPanel({
                     {c.condition !== c.fact.quote && (
                       <span lang={n.language}>{c.fact.quote} · </span>
                     )}
-                    {t('Page', 'ገጽ')} {c.fact.page}
+                    {sourceReference(n, c.fact.page, t)}
                   </span>
                 </button>
                 <StudentField

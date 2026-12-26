@@ -7,11 +7,23 @@ import { BackgroundAlerts } from './background-alerts'
 import { useLanguage } from './common'
 import { Button } from './ui/button'
 import { notificationPermission, notifyDevice } from '@/lib/device-alerts'
-import { reminderCalendar } from '@/lib/reminder-calendar'
+import { downloadCalendar, reminderCalendar } from '@/lib/reminder-calendar'
+import type { AlertRule } from '@/lib/reminders'
 
-function ScheduleForm() {
+export function ScheduleForm({
+  value,
+  onSave,
+  onCancel,
+  disabled = false,
+}: {
+  value?: AlertRule
+  onSave?: (r: AlertRule) => void
+  onCancel?: () => void
+  disabled?: boolean
+} = {}) {
   const { t } = useLanguage()
-  const { prefs, save } = useReminders()
+  const { prefs: global, save } = useReminders()
+  const prefs = value || global
   const [custom, setCustom] = useState('')
   const [days, setDays] = useState(prefs.days)
   const [time, setTime] = useState(prefs.time)
@@ -45,7 +57,9 @@ function ScheduleForm() {
           return
         }
         if (!days.length || !time) return
-        save({ ...prefs, days, time })
+        if (disabled) return
+        if (onSave) onSave({ days, time, enabled: true })
+        else save({ ...global, days, time })
       }}
     >
       <fieldset>
@@ -113,15 +127,16 @@ function ScheduleForm() {
             )}
         </p>
       )}
-      {dirty && (
+      {(dirty || onSave) && (
         <div className="buttons">
-          <Button type="submit" disabled={!days.length || !time || !!custom}>
-            {t('Save schedule', 'መርሐ ግብሩን ያስቀምጡ')}
+          <Button type="submit" disabled={disabled || !days.length || !time || !!custom}>
+            {onSave ? t('Save reminder', 'ማስታወሻውን ያስቀምጡ') : t('Save schedule', 'መርሐ ግብሩን ያስቀምጡ')}
           </Button>
           <Button
             type="button"
             variant="ghost"
             onClick={() => {
+              if (onCancel) return onCancel()
               setDays(prefs.days)
               setTime(prefs.time)
               setCustom('')
@@ -240,20 +255,14 @@ export function ReminderSettings() {
   const { prefs, save, next, dates, error } = useReminders()
   const [calendarInfo, report] = useState('')
   const first = next[0]
+  const [titles, include] = useState(false)
   function download() {
-    const ics = reminderCalendar(dates, prefs, Date.now(), location.origin, t)
+    const ics = reminderCalendar(dates, prefs, Date.now(), location.origin, t, titles)
     if (!ics) {
       report(t('No future reminders to export.', 'መጪ ማስታወሻ የለም።'))
       return
     }
-    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'NoticeLens-reminders.ics'
-    document.body.append(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+    downloadCalendar(ics, 'NoticeLens-reminders.ics')
     report(
       t(
         'Open the .ics file in your calendar and check that alerts are enabled.',
@@ -313,11 +322,31 @@ export function ReminderSettings() {
             <h3>{t('Calendar alerts · offline', 'የቀን መቁጠሪያ ማሳወቂያዎች · ያለ በይነመረብ')}</h3>
             <p>
               {t(
-                'Import notice deadlines into your calendar for offline alerts. Export personal tasks from Planner. The file contains dates and links, with no document titles or text. Check your calendar’s alarm settings and replace imported events after changes.',
-                'መጪ ማስታወሻዎችን ወደ ቀን መቁጠሪያዎ በማስገባት ያለ በይነመረብ ማሳወቂያ ያግኙ። ፋይሉ ቀኖችና አገናኞችን ብቻ ይይዛል። ማንቂያውን ያረጋግጡ። ለውጥ ሲያደርጉ እንደገና ያስገቡ።',
+                'One event per notice deadline. Alerts follow your device schedule. Removed reminders export without alerts. Export personal tasks in Planner. Replace earlier imports after changes.',
+                'ለእያንዳንዱ ቀነ ገደብ አንድ ክስተት ይዘጋጃል። ማሳወቂያዎች የመሣሪያዎን መርሐ ግብር ይከተላሉ። የተወገዱ ማስታወሻዎች ያለ ማንቂያ ይላካሉ። የግል ዕቅዶችን ከዕቅድ ያውርዱ። ለውጥ ሲኖር የቀድሞውን ይተኩ።',
               )}
             </p>
-            <Button variant="outline" disabled={!first} onClick={download}>
+            {dates.length ? (
+              <label className="title-consent">
+                <input
+                  type="checkbox"
+                  checked={titles}
+                  onChange={(e) => include(e.target.checked)}
+                />
+                {t(
+                  'Include notice titles in the calendar file',
+                  'የማስታወቂያ ርዕሶችን በቀን መቁጠሪያው ፋይል ያካትቱ',
+                )}
+              </label>
+            ) : (
+              <p>
+                {t(
+                  'No confirmed upcoming notice deadlines. Check the original dates in your saved notices.',
+                  'የተረጋገጠ መጪ ቀነ ገደብ የለም። የተቀመጡ ማስታወቂያዎችን ቀኖች ያረጋግጡ።',
+                )}
+              </p>
+            )}
+            <Button variant="outline" disabled={!dates.length} onClick={download}>
               <CalendarPlus />
               {t('Download calendar reminders', 'የቀን መቁጠሪያ ማስታወሻዎች ያውርዱ')}
             </Button>

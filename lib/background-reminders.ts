@@ -1,5 +1,5 @@
 import { db } from './database'
-import { reminderTime, type Deadline, type ReminderPreferences } from './reminders'
+import { alertRule, reminderTime, type Deadline, type ReminderPreferences } from './reminders'
 import type { Language } from './types'
 
 export type Alarm = { at: number; noticeId: string; receipt: string }
@@ -15,8 +15,10 @@ export type SyncState = 'off' | 'syncing' | 'ready' | 'waiting' | 'error' | 'exp
 export function alarmPlan(dates: Deadline[], prefs: ReminderPreferences, now: number) {
   const alarms: Alarm[] = []
   for (const date of dates) {
-    for (const offset of prefs.days) {
-      const at = reminderTime(date.iso, offset, prefs.time)
+    const rule = alertRule(date, prefs)
+    if (!rule.enabled) continue
+    for (const offset of rule.days) {
+      const at = reminderTime(date.iso, offset, rule.time)
       if (at >= now - 3600000)
         alarms.push({ at, noticeId: date.notice.id, receipt: date.key + '/' + offset })
     }

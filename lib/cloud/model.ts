@@ -64,6 +64,7 @@ const content = z
     id: recordId,
     title: label,
     category: label,
+    sourceKind: z.literal('text').optional(),
     created: moment,
     updated: moment.optional(),
     language,

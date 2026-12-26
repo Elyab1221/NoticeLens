@@ -1,5 +1,5 @@
 'use client'
-import { ReminderSettingsLink } from './reminders'
+import { NoticeAlerts } from './notice-alerts'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -207,7 +207,13 @@ export function Reader({
         </button>
         <button aria-pressed={mobileSource} onClick={() => switchSource(true)}>
           <FileText />
-          {t('Source', 'ምንጭ')} · {page}
+          {n.sourceKind === 'text' ? (
+            t('Pasted text', 'የተለጠፈ ጽሑፍ')
+          ) : (
+            <>
+              {t('Source', 'ምንጭ')} · {page}
+            </>
+          )}
         </button>
       </div>
       <div className={'reader-body ' + (mobileSource ? 'show-source' : 'show-analysis')}>
@@ -271,8 +277,8 @@ export function Reader({
                     'ቀኖች እንደተጻፉ ቀርበዋል። ዓመቱንና ሰዓቱን ከቢሮው ያረጋግጡ።',
                   )}
                 </p>
-                {saved && <ReminderSettingsLink />}
                 <NoticeTimeline {...basic} go={go} />
+                {!sample && <NoticeAlerts notice={n} {...{ saved, update, saving }} />}
               </section>
             )}
             {tab === 'prepare' && (

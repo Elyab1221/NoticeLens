@@ -3,7 +3,14 @@ import type { Task } from './planner'
 import type { Link, Preferences } from './cloud/model'
 import type { Notice } from './types'
 import type { Delivery } from './background-reminders'
-import type { Reminder, Receipt } from './reminders'
+import {
+  ruleId,
+  reminderPreferences,
+  type Reminder,
+  type Receipt,
+  type AlertRule,
+  type Deadline,
+} from './reminders'
 class NoticeDB extends Dexie {
   notices!: Table<Notice, string>
   links!: Table<Link, [string, string]>
@@ -62,6 +69,36 @@ export function deleteNotice(id: string, owner?: string, version?: number) {
   })
 }
 
+// One device-only preference per notice and civil date. Reuse the indexed
+// receipt store so deletion, sign-out and cross-tab updates stay atomic.
+export function changeDeadlineAlert(date: Deadline, rule?: AlertRule) {
+  const { notice, key, iso } = date
+  return db.transaction('rw', db.notices, db.reminders, db.delivery, async () => {
+    const current = await db.notices.get(notice.id)
+    if (
+      !current ||
+      key !== notice.id + '/' + iso ||
+      current.owner !== notice.owner ||
+      current.localVersion !== notice.localVersion
+    )
+      throw Error('stale')
+    const id = ruleId(key)
+    if (rule) {
+      const { enabled, days, time } = reminderPreferences(JSON.stringify(rule))
+      await db.reminders.put({ id, noticeId: notice.id, rule: { enabled, days, time } })
+    } else await db.reminders.delete(id)
+    await db.reminders
+      .where('id')
+      .startsWith(key + '/')
+      .delete()
+    await db.delivery
+      .where('id')
+      .equals('device')
+      .modify((plan) => {
+        plan.alarms = plan.alarms.filter((a) => !a.receipt.startsWith(key + '/'))
+      })
+  })
+}
 export async function reminderReceipts() {
   try {
     return new Map((await db.reminders.toArray()).map((r) => [r.id, r]))

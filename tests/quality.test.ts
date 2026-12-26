@@ -169,3 +169,40 @@ test('legacy matches preserve quotes and page navigation while deduplicating evi
   assert.equal(support(facts[0], restored), 'direct')
   assert.equal(uniquePassages([{ ...facts[0], page: 2 }, ...facts], restored).length, 2)
 })
+import { defaultReminders, ruleId, schedule } from '../lib/reminders'
+import { alarmPlan } from '../lib/background-reminders'
+import { reminderCalendar } from '../lib/reminder-calendar'
+test('deadline overrides apply once across foreground, background and private calendar exports', () => {
+  const n = doc('Learning grant\nDeadline: ' + pair + '.\nApply by 15 March 2027.')
+  const rule = { days: [7, 1], time: '12:15', enabled: true }
+  const id = ruleId(n.id + '/2027-03-15')
+  const rules = new Map([[id, { id, noticeId: n.id, rule }]])
+  const get = () => deadlinesFor([n, n], '2027-03-01', rules)
+  const now = new Date(2027, 2, 1, 8).getTime()
+  const prefs = defaultReminders
+  const due = new Date(2027, 2, 8, 12, 15)
+  assert.equal(get().length, 1)
+  assert.equal(schedule(get(), prefs, now).next[0].at, due.getTime())
+  assert.equal(alarmPlan(get(), prefs, now).length, 2)
+  assert.equal(alarmPlan(get(), prefs, now)[0].at, due.getTime())
+  const calendar = (titles = false) =>
+    reminderCalendar(
+      [...get(), ...get()],
+      prefs,
+      now,
+      'https://example.org',
+      (e) => e,
+      titles,
+    ).replaceAll('\r\n ', '')
+  assert.equal(calendar().match(/BEGIN:VEVENT/g)?.length, 1)
+  assert.equal(calendar().match(/BEGIN:VALARM/g)?.length, 2)
+  assert.ok(!calendar().includes('Learning grant'))
+  assert.ok(calendar(true).includes('Learning grant'))
+  rule.enabled = false
+  assert.equal(schedule(get(), prefs, now).next.length, 0)
+  assert.equal(alarmPlan(get(), prefs, now).length, 0)
+  assert.doesNotMatch(calendar(), /BEGIN:VALARM/)
+  rules.clear()
+  assert.equal(alarmPlan(get(), prefs, now).length, 3)
+  assert.equal(alarmPlan(get(), { ...prefs, enabled: false }, now).length, 0)
+})

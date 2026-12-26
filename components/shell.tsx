@@ -1,4 +1,5 @@
 'use client'
+import { sourceReference } from '@/lib/types'
 import {
   GraduationCap,
   CalendarClock,
@@ -151,7 +152,14 @@ export function NoticeListItem({
               month: 'short',
               year: 'numeric',
             })}{' '}
-            · {n.pages.length} {t(n.pages.length === 1 ? 'page' : 'pages', 'ገጽ')}
+            ·{' '}
+            {n.sourceKind === 'text' ? (
+              sourceReference(n, 1, t)
+            ) : (
+              <>
+                {n.pages.length} {t(n.pages.length === 1 ? 'page' : 'pages', 'ገጽ')}
+              </>
+            )}
           </p>
           <Saved />
         </div>

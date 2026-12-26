@@ -1,4 +1,5 @@
 'use client'
+import { sourceReference } from '@/lib/types'
 import { CalendarDays, ChevronRight, CheckCircle2, CircleAlert, FileSearch } from 'lucide-react'
 import { useState } from 'react'
 import { SectionTranslation } from './section-translation'
@@ -44,7 +45,7 @@ export function FactLine({ fact: f, notice: n, select }: Props & { fact: Fact })
         )}
         <span className={'meta ' + (flag ? 'flag' : '')}>
           {flag ? <CircleAlert /> : <CheckCircle2 />}
-          {sourceStatus(f, n, t)} · {t('Page', 'ገጽ')} {f.page}
+          {sourceStatus(f, n, t)} · {sourceReference(n, f.page, t)}
           {f.optional ? ' · ' + t('Optional', 'አማራጭ') : ''}
         </span>
       </span>
@@ -137,7 +138,7 @@ export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: strin
                     <button onClick={() => select(fact)}>
                       <span>{text}</span>
                       <small>
-                        {t('Page', 'ገጽ')} {fact.page}
+                        {sourceReference(n, fact.page, t)}
                         <ChevronRight />
                       </small>
                     </button>
@@ -155,7 +156,7 @@ export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: strin
               >
                 {opening}
                 <span className="meta mt-2">
-                  {t('Page', 'ገጽ')} {first + 1} <ChevronRight />
+                  {sourceReference(n, first + 1, t)} <ChevronRight />
                 </span>
               </button>
             )}
@@ -165,10 +166,7 @@ export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: strin
                     'Selected points in plain language. Open each one to check the original wording.',
                     'ከሰነዱ የተመረጡ ነጥቦች በቀላሉ ተገልጸዋል። ዋናውን ጽሑፍ ለማየት እያንዳንዱን ይክፈቱ።',
                   )
-                : t(
-                    'Select a finding to check its wording and page in the notice.',
-                    'ዋናውን ጽሑፍና ገጽ ለማየት ውጤቱን ይምረጡ።',
-                  )}
+                : t('Select a finding to check the original wording.', 'ዋናውን ጽሑፍ ለማየት ውጤቱን ይምረጡ።')}
             </p>
           </>
         )}
@@ -307,7 +305,12 @@ export function TranslationPanel({
       page: undefined,
       label: t('Important dates', 'አስፈላጊ ቀናት'),
     },
-    { id: 'page', text: pageText, page, label: t('Original page', 'ዋናው ገጽ') },
+    {
+      id: 'page',
+      text: pageText,
+      page,
+      label: n.sourceKind === 'text' ? sourceReference(n, 1, t) : t('Original page', 'ዋናው ገጽ'),
+    },
   ].filter((x): x is typeof x & { text: string } => !!x.text || x.id === 'page')
   const part =
     texts.find((x) => x.id === selected) ||
@@ -349,18 +352,20 @@ export function TranslationPanel({
           </select>
         </label>
       )}
-      {part.id === 'page' && n.translations.some((v) => v.page !== undefined) && (
-        <div className="buttons">
-          {n.translations
-            .filter((v) => v.page)
-            .map((v) => (
-              <Button key={v.page} variant="link" onClick={() => setPage(v.page!)}>
-                {t('Translated page ', 'የተተረጎመ ገጽ ')}
-                {v.page}
-              </Button>
-            ))}
-        </div>
-      )}
+      {n.sourceKind !== 'text' &&
+        part.id === 'page' &&
+        n.translations.some((v) => v.page !== undefined) && (
+          <div className="buttons">
+            {n.translations
+              .filter((v) => v.page)
+              .map((v) => (
+                <Button key={v.page} variant="link" onClick={() => setPage(v.page!)}>
+                  {t('Translated page ', 'የተተረጎመ ገጽ ')}
+                  {v.page}
+                </Button>
+              ))}
+          </div>
+        )}
       <div className="translation">
         <h3>
           {part.label} · {am ? 'አማርኛ' : 'English'}

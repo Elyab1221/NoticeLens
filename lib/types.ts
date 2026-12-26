@@ -37,6 +37,7 @@ export type Translation = {
   page?: number
 }
 export type Notice = {
+  sourceKind?: 'text'
   id: string
   owner?: string
   localVersion?: number
@@ -70,3 +71,12 @@ export function tasksOf(n: Notice) {
   })
 }
 export { sourceStatus } from './evidence'
+
+export function sourceReference(n: Notice, page: number, t: T) {
+  return n.sourceKind === 'text'
+    ? t('User-provided text', 'ተጠቃሚው ያስገባው ጽሑፍ')
+    : t('Page', 'ገጽ') + ' ' + page
+}
+export function languageName(code: Language, t: T) {
+  return code === 'am' ? t('Amharic', 'አማርኛ') : t('English', 'እንግሊዝኛ')
+}

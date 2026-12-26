@@ -1,4 +1,5 @@
 'use client'
+import { sourceReference } from '@/lib/types'
 import { useState } from 'react'
 import { CalendarDays, NotebookPen, Plus, Quote } from 'lucide-react'
 import { deadlineConflict } from '@/lib/timeline'
@@ -276,7 +277,7 @@ export function ActionChecklist(
               {s.fact && (
                 <button onClick={() => select(s.fact!)}>
                   <Quote />
-                  {t('Page', 'ገጽ')} {s.fact.page}
+                  {sourceReference(n, s.fact.page, t)}
                 </button>
               )}
               {s.kind === 'suggestion' && (

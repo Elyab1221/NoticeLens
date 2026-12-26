@@ -1,4 +1,5 @@
 'use client'
+import { sourceReference } from '@/lib/types'
 import { calendarLabel } from '@/lib/calendar-dates'
 import { useState } from 'react'
 import { CalendarDays, ChevronRight, ExternalLink } from 'lucide-react'
@@ -141,7 +142,10 @@ function Timeline({
                     {source}
                     {fact &&
                       notice &&
-                      ' · ' + t('Page ', 'ገጽ ') + fact.page + ' · ' + sourceStatus(fact, notice, t)}
+                      ' · ' +
+                        sourceReference(notice, fact.page, t) +
+                        ' · ' +
+                        sourceStatus(fact, notice, t)}
                     {citation && ' · ' + citation.title}
                   </span>
                 </span>

@@ -1,4 +1,5 @@
 'use client'
+import { sourceReference } from '@/lib/types'
 import { useEffect, useRef, useState } from 'react'
 import {
   ChevronLeft,
@@ -31,7 +32,7 @@ export function EvidencePanel({
       <div>
         <b>
           <ScanText />
-          {t('Source', 'ምንጭ')} · {t('Page', 'ገጽ')} {f.page}
+          {t('Source', 'ምንጭ')} · {sourceReference(n, f.page, t)}
         </b>
         <Button
           variant="ghost"
@@ -144,16 +145,20 @@ export function DocumentPreview({
   return (
     <section className="preview" aria-label={t('Original document', 'ዋናው ሰነድ')}>
       <div className="viewer-bar">
-        <div className="switch" aria-label={t('Viewer mode', 'የንባብ ዓይነት')} role="group">
-          <button aria-pressed={!textMode} onClick={() => setTextMode(false)}>
-            <FileText />
-            {t('Original', 'ዋና ሰነድ')}
-          </button>
-          <button aria-pressed={textMode} onClick={() => setTextMode(true)}>
-            <BookOpen />
-            {t('Text', 'ጽሑፍ')}
-          </button>
-        </div>
+        {n.sourceKind === 'text' ? (
+          <span className="text-source-label">{t('Pasted text', 'የተለጠፈ ጽሑፍ')}</span>
+        ) : (
+          <div className="switch" aria-label={t('Viewer mode', 'የንባብ ዓይነት')} role="group">
+            <button aria-pressed={!textMode} onClick={() => setTextMode(false)}>
+              <FileText />
+              {t('Original', 'ዋና ሰነድ')}
+            </button>
+            <button aria-pressed={textMode} onClick={() => setTextMode(true)}>
+              <BookOpen />
+              {t('Text', 'ጽሑፍ')}
+            </button>
+          </div>
+        )}
         <div className="tools">
           <Button
             variant="ghost"
@@ -194,7 +199,9 @@ export function DocumentPreview({
         ref={view}
         tabIndex={0}
         role="region"
-        aria-label={t('Page content', 'የገጹ ይዘት')}
+        aria-label={
+          n.sourceKind === 'text' ? sourceReference(n, page, t) : t('Page content', 'የገጹ ይዘት')
+        }
       >
         {textMode ? (
           <article lang={n.language} className="source-text" style={{ fontSize: zoom + 'rem' }}>
@@ -240,30 +247,34 @@ export function DocumentPreview({
           </div>
         )}
       </div>
-      <div className="page-control">
-        <Button
-          size="icon"
-          variant="ghost"
-          disabled={page <= 1}
-          onClick={() => go(-1)}
-          aria-label={t('Previous page', 'ያለፈው ገጽ')}
-        >
-          <ChevronLeft />
-        </Button>
-        <span aria-live="polite">
-          {t('Page', 'ገጽ')} {page} / {n.pages.length}
-          {p.ocr ? ' · OCR' : ''}
-        </span>
-        <Button
-          size="icon"
-          variant="ghost"
-          disabled={page >= n.pages.length}
-          onClick={() => go(1)}
-          aria-label={t('Next page', 'ቀጣይ ገጽ')}
-        >
-          <ChevronRight />
-        </Button>
-      </div>
+      {n.sourceKind === 'text' ? (
+        <div className="page-control">{sourceReference(n, page, t)}</div>
+      ) : (
+        <div className="page-control">
+          <Button
+            size="icon"
+            variant="ghost"
+            disabled={page <= 1}
+            onClick={() => go(-1)}
+            aria-label={t('Previous page', 'ያለፈው ገጽ')}
+          >
+            <ChevronLeft />
+          </Button>
+          <span aria-live="polite">
+            {t('Page', 'ገጽ')} {page} / {n.pages.length}
+            {p.ocr ? ' · OCR' : ''}
+          </span>
+          <Button
+            size="icon"
+            variant="ghost"
+            disabled={page >= n.pages.length}
+            onClick={() => go(1)}
+            aria-label={t('Next page', 'ቀጣይ ገጽ')}
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+      )}
     </section>
   )
 }

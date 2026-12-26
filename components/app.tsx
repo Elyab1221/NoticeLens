@@ -41,7 +41,14 @@ export function NoticeApp() {
   const planner = usePlannerDraft(route, t)
   const upload = useDocumentUpload(t, replaceDraft)
   const onUploader = path === 'overview' || path === 'new'
-  const unsaved = !!(planner.dirty || draft || pending || upload.file || upload.status)
+  const unsaved = !!(
+    planner.dirty ||
+    draft ||
+    pending ||
+    upload.file ||
+    upload.pasted.trim() ||
+    upload.status
+  )
   const saved = useLiveQuery(() => savedNotices(account.uid || undefined), [account.uid])
   // Dexie may still be returning the last snapshot as an account changes.
   const items = useMemo(
@@ -181,16 +188,19 @@ export function NoticeApp() {
   }
   const uploader = <DocumentUploader upload={upload} />
   const uploadNotice =
-    !onUploader && (pending || upload.status || upload.file || upload.error) ? (
+    !onUploader &&
+    (pending || upload.status || upload.file || upload.pasted.trim() || upload.error) ? (
       <div className="draft-line scan-line">
         <a href="#new">
           <span role="status">
             {pending
               ? t('Reading complete · Open results', 'ተነቧል · ውጤቱን ይክፈቱ')
-              : upload.status ||
-                (upload.error
-                  ? t('Could not read the file · Review', 'ፋይሉ አልተነበበም · ይመልከቱ')
-                  : t('Continue with selected file', 'በተመረጠው ፋይል ይቀጥሉ'))}
+              : upload.pasted.trim() && !upload.status
+                ? t('Continue pasted notice', 'የተለጠፈውን ማስታወቂያ ይቀጥሉ')
+                : upload.status ||
+                  (upload.error
+                    ? t('Could not read the file · Review', 'ፋይሉ አልተነበበም · ይመልከቱ')
+                    : t('Continue with selected file', 'በተመረጠው ፋይል ይቀጥሉ'))}
           </span>
           {upload.status && t(' · View progress', ' · ሂደቱን ይመልከቱ')}
         </a>

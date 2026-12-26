@@ -1,5 +1,6 @@
 'use client'
 
+import { sourceReference } from '@/lib/types'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Bell, BellOff, CalendarClock, ChevronRight, Settings2, X } from 'lucide-react'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -67,13 +68,16 @@ function useSchedule(items: Notice[], loaded: boolean, online: boolean) {
     return () => window.clearTimeout(timer)
   }, [clock])
   const today = localDay(new Date(clock))
-  const dates = useMemo(() => (clock ? deadlinesFor(items, today) : []), [items, today, !!clock])
-  const hydrated = clock > 0 && loaded && Array.isArray(savedPlans)
+  const dates = useMemo(
+    () => (clock && receipts !== undefined ? deadlinesFor(items, today, receipts) : []),
+    [items, today, !!clock, receipts],
+  )
+  const hydrated = clock > 0 && loaded && Array.isArray(savedPlans) && receipts !== undefined
   const zoneOffset = new Date(clock).getTimezoneOffset()
   useEffect(() => {
     if (!hydrated) return
     let current = true
-    const enabled = prefs.background && permission === 'granted'
+    const enabled = prefs.enabled && prefs.background && permission === 'granted' && !!receipts
     if (enabled) status('syncing')
     const now = Date.now()
     const alarms = enabled
@@ -313,8 +317,8 @@ function ReminderCenter() {
               r.iso + ' · ' + r.task.time
             ) : (
               <>
-                {t('Deadline', 'ቀነ ገደብ')} · {r.fact.value} · {t('Page ', 'ገጽ ')}
-                {r.fact.page}
+                {t('Deadline', 'ቀነ ገደብ')} · {r.fact.value} ·{' '}
+                {sourceReference(r.notice, r.fact.page, t)}
               </>
             )}
           </small>

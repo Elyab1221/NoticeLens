@@ -117,8 +117,8 @@ test('calendar events are future only, device-local and private, with folded UTF
   )
   const lines = contents.split('\r\n')
   assert.ok(lines.every((l) => Buffer.byteLength(l) <= 75))
-  assert.equal(lines.filter((l) => l === 'BEGIN:VEVENT').length, 2)
-  assert.equal(lines.filter((l) => l === 'TRIGGER:PT0S').length, 2)
+  assert.equal(lines.filter((l) => l === 'BEGIN:VEVENT').length, 1)
+  assert.equal(lines.filter((l) => l.startsWith('TRIGGER;VALUE=DATE-TIME:')).length, 2)
   assert.ok(
     !contents.includes('Scholarship') &&
       !contents.includes('Private') &&
@@ -131,7 +131,8 @@ test('calendar events are future only, device-local and private, with folded UTF
   )
   assert.ok(
     contents.includes(
-      'DTSTART:' + new Date(2027, 2, 14, 9).toISOString().replace(/[-:]/g, '').replace('.000', ''),
+      'TRIGGER;VALUE=DATE-TIME:' +
+        new Date(2027, 2, 14, 9).toISOString().replace(/[-:]/g, '').replace('.000', ''),
     ),
   )
   assert.ok(contents.includes('CLASS:PRIVATE'))
@@ -143,7 +144,7 @@ test('calendar events are future only, device-local and private, with folded UTF
     reminderCalendar(
       dates,
       defaultReminders,
-      new Date(2027, 2, 15, 16).getTime(),
+      new Date(2027, 2, 16, 0).getTime(),
       'https://example.org',
       (en) => en,
     ),

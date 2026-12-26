@@ -38,12 +38,24 @@ export function reminderPreferences(raw: string): ReminderPreferences {
   }
 }
 
-export type Deadline = { notice: Notice; fact: Fact; iso: string; key: string }
+export type AlertRule = Pick<ReminderPreferences, 'enabled' | 'days' | 'time'>
+export type Deadline = { notice: Notice; fact: Fact; iso: string; key: string; rule?: AlertRule }
+export const ruleId = (key: string) => 'schedule/' + key
+export function alertRule(date: Deadline, prefs: ReminderPreferences): AlertRule {
+  const rule = date.rule ?? prefs
+  return { ...rule, enabled: prefs.enabled && rule.enabled }
+}
 export type Reminder = (
   | (Deadline & { task?: never })
   | { task: import('./planner').Task; notice: import('./planner').Task; iso: string }
 ) & { offset: number; at: number; receipt: string }
-export type Receipt = { id: string; noticeId: string; sent?: boolean; dismissed?: boolean }
+export type Receipt = {
+  id: string
+  noticeId: string
+  sent?: boolean
+  dismissed?: boolean
+  rule?: AlertRule
+}
 
 // Use the clock on the device for the day boundary, including when UTC is still yesterday.
 export function localDay(now: Date) {
@@ -79,7 +91,11 @@ export function isClosingDate(f: Fact) {
   )
 }
 
-export function deadlinesFor(items: Notice[], today: string) {
+export function deadlinesFor(
+  items: Notice[],
+  today: string,
+  receipts?: Map<string, Receipt> | null,
+) {
   const dates = new Map<string, Deadline>()
   for (const notice of items) {
     if (notice.id === 'example') continue
@@ -94,7 +110,8 @@ export function deadlinesFor(items: Notice[], today: string) {
       )
         continue
       const key = notice.id + '/' + iso
-      if (!dates.has(key)) dates.set(key, { notice, fact, iso, key })
+      if (!dates.has(key))
+        dates.set(key, { notice, fact, iso, key, rule: receipts?.get(ruleId(key))?.rule })
     }
   }
   return [...dates.values()].sort((a, b) => a.iso.localeCompare(b.iso))
@@ -114,8 +131,10 @@ export function schedule(dates: Deadline[], prefs: ReminderPreferences, now: num
   if (prefs.enabled) {
     for (const date of dates) {
       let latest: Reminder | undefined
-      for (const offset of prefs.days) {
-        const at = reminderTime(date.iso, offset, prefs.time)
+      const rule = alertRule(date, prefs)
+      if (!rule.enabled) continue
+      for (const offset of rule.days) {
+        const at = reminderTime(date.iso, offset, rule.time)
         const reminder = { ...date, offset, at, receipt: date.key + '/' + offset }
         if (at > now) {
           next.push(reminder)

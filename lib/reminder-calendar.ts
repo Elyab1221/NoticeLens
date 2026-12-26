@@ -1,5 +1,5 @@
 import {
-  dueLabel,
+  alertRule,
   localDay,
   reminderTime,
   type Deadline,
@@ -36,14 +36,15 @@ function escapeText(value: string) {
   return value.replace(/[\\;,]/g, '\\$&').replace(/\r\n|\n|\r/g, '\\n')
 }
 
-// Each event is a private reminder at the preferred time, never an inferred deadline time.
-// Calendar services might sync this file, so exclude document names, quotes and contents.
+// One all-day event per civil date and notice. Absolute UTC alarms preserve
+// the chosen local time across offset changes, without implying a cutoff.
 export function reminderCalendar(
   dates: Deadline[],
   prefs: ReminderPreferences,
   now: number,
   origin: string,
   t: T,
+  includeTitle = false,
 ) {
   const lines = [
     'BEGIN:VCALENDAR',
@@ -51,44 +52,70 @@ export function reminderCalendar(
     'PRODID:-//NoticeLens//Deadline reminders//EN',
     'CALSCALE:GREGORIAN',
   ]
-  for (const { notice, iso } of dates) {
-    if (!prefs.enabled || !/^[\w-]+$/.test(notice.id)) continue
-    for (const offset of prefs.days) {
-      const at = reminderTime(iso, offset, prefs.time)
-      if (at <= now) continue
-      const label = 'NoticeLens · ' + dueLabel(iso, localDay(new Date(at)), t) + ' · ' + iso
-      const link = new URL('/#notice/' + notice.id + '/dates', origin).href
-      lines.push(
-        'BEGIN:VEVENT',
-        'UID:' + notice.id + '-' + iso + '-' + offset + '@noticelens',
-        'DTSTAMP:' + stamp(now),
-        'DTSTART:' + stamp(at),
-        'DURATION:PT5M',
-        'CLASS:PRIVATE',
-        'TRANSP:TRANSPARENT',
-        'SUMMARY:' + escapeText(label),
-        'URL:' + link,
-        'DESCRIPTION:' +
-          escapeText(
-            t(
-              'Check the original notice for the exact cutoff.',
-              'ትክክለኛውን ሰዓት በዋናው ማስታወቂያ ላይ ያረጋግጡ።',
-            ) +
-              '\n' +
-              link,
-          ),
-        'BEGIN:VALARM',
-        'TRIGGER:PT0S',
-        'ACTION:DISPLAY',
-        'DESCRIPTION:' + escapeText(label),
-        'END:VALARM',
-        'END:VEVENT',
-      )
-    }
+  const seen = new Set<string>()
+  for (const date of dates) {
+    const { notice, iso } = date
+    const uid = notice.id + '-' + iso + '@noticelens'
+    if (
+      seen.has(uid) ||
+      !prefs.enabled ||
+      iso < localDay(new Date(now)) ||
+      !/^[\w-]+$/.test(notice.id)
+    )
+      continue
+    seen.add(uid)
+    const rule = alertRule(date, prefs)
+    const link = new URL('/#notice/' + notice.id + '/dates', origin).href
+    const name = includeTitle ? notice.title : 'NoticeLens'
+    const label = name + ' · ' + t('Application deadline', 'የማመልከቻ ቀነ ገደብ') + ' · ' + iso
+    lines.push(
+      'BEGIN:VEVENT',
+      'UID:' + uid,
+      'DTSTAMP:' + stamp(now),
+      'DTSTART;VALUE=DATE:' + iso.replaceAll('-', ''),
+      'CLASS:PRIVATE',
+      'TRANSP:TRANSPARENT',
+      'SUMMARY:' + escapeText(label),
+      'URL:' + link,
+      'DESCRIPTION:' +
+        escapeText(
+          t(
+            'Check the original notice for the exact cutoff.',
+            'ትክክለኛውን ሰዓት በዋናው ማስታወቂያ ላይ ያረጋግጡ።',
+          ) +
+            '\n' +
+            link,
+        ),
+    )
+    if (rule.enabled)
+      for (const offset of new Set(rule.days)) {
+        const at = reminderTime(iso, offset, rule.time)
+        if (at <= now) continue
+        lines.push(
+          'BEGIN:VALARM',
+          'TRIGGER;VALUE=DATE-TIME:' + stamp(at),
+          'ACTION:DISPLAY',
+          'DESCRIPTION:' + escapeText(label),
+          'END:VALARM',
+        )
+      }
+    lines.push('END:VEVENT')
   }
   if (!lines.includes('BEGIN:VEVENT')) return ''
   lines.push('END:VCALENDAR')
   return lines.map(fold).join('\r\n') + '\r\n'
+}
+
+export function downloadCalendar(data: string, filename: string) {
+  if (!data) return
+  const url = URL.createObjectURL(new Blob([data], { type: 'text/calendar;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
 
 export function taskCalendar(task: import('./planner').Task, first: string, now: number) {

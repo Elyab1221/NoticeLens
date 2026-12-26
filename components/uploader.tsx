@@ -5,6 +5,7 @@ import { ErrorState, ProcessingState, useLanguage } from './common'
 import { Button } from './ui/button'
 import { analyzeLocal } from '@/lib/analysis'
 import {
+  MAX_TEXT,
   extract,
   imagePreview,
   renderPDF,
@@ -38,7 +39,9 @@ export function useDocumentUpload(t: T, onComplete: (n: Notice) => void) {
       (progress.total && progress.total > 1 ? ' · ' + progress.page + ' / ' + progress.total : '') +
       (progress.percent === undefined ? '' : ' · ' + progress.percent + '%')
     : ''
-  const [error, setError] = useState('')
+  const [errorKey, setError] = useState('')
+  const [pasted, setPasted] = useState('')
+  const [textMode, showText] = useState(false)
   const [preview, setPreview] = useState('')
   const [pdfCount, setPdfCount] = useState(0)
   const seq = useRef(0)
@@ -50,6 +53,16 @@ export function useDocumentUpload(t: T, onComplete: (n: Notice) => void) {
     [],
   )
   const errors: Record<string, string> = {
+    multiple: t('Choose one file at a time.', 'አንድ ፋይል ብቻ ይምረጡ።'),
+    emptyPaste: t('Paste the notice before analyzing it.', 'ከመተንተንዎ በፊት የማስታወቂያውን ጽሑፍ ይለጥፉ።'),
+    shortPaste: t(
+      'Paste a readable notice with at least five letters.',
+      'ቢያንስ አምስት ፊደላት ያሉትን ጽሑፍ ይለጥፉ።',
+    ),
+    pasteFailed: t(
+      'Could not analyze this text. Try a shorter passage.',
+      'ይህን ጽሑፍ መተንተን አልተቻለም። አጭር ጽሑፍ ይሞክሩ።',
+    ),
     empty: t('This file is empty. Choose another copy.', 'ፋይሉ ባዶ ነው። ሌላ ቅጂ ይምረጡ።'),
     size: t(
       'Choose a file under 12 MB. Try saving only the pages you need.',
@@ -79,14 +92,42 @@ export function useDocumentUpload(t: T, onComplete: (n: Notice) => void) {
       'ጊዜው አልቋል። ያነሱ ገጾች ይሞክሩ።',
     ),
   }
+  const error = errorKey
+    ? errors[errorKey] ||
+      t(
+        'This file could not be opened. Try an unlocked, undamaged copy or a clear photo.',
+        'ፋይሉ አልተከፈተም። ሌላ ቅጂ ወይም ግልጽ ፎቶ ይሞክሩ።',
+      )
+    : ''
   function fail(e: unknown) {
-    setError(
-      errors[e instanceof Error ? e.message : ''] ||
-        t(
-          'This file could not be opened. Try an unlocked, undamaged copy or a clear photo.',
-          'ፋይሉ አልተከፈተም። ሌላ ቅጂ ወይም ግልጽ ፎቶ ይሞክሩ።',
-        ),
-    )
+    const code = e instanceof Error ? e.message : ''
+    setError(Object.hasOwn(errors, code) ? code : 'fileError')
+  }
+  function enterText(value: string) {
+    setPasted(value)
+    setError('')
+  }
+  async function readText() {
+    if (progress) return
+    if (!pasted.trim()) return setError('emptyPaste')
+    if (pasted.length > MAX_TEXT) return setError('length')
+    if (!/(?:\p{L}[^\p{L}]*){5}/u.test(pasted)) return setError('shortPaste')
+    const token = ++seq.current
+    report({ stage: 'starting' })
+    setError('')
+    // Yield a frame for feedback and let the existing cancellation token win.
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    if (seq.current !== token) return
+    try {
+      const result = analyzeLocal([{ text: pasted, ocr: false }])
+      reset()
+      enterText('')
+      showText(false)
+      onComplete(result)
+    } catch {
+      report(undefined)
+      setError('pasteFailed')
+    }
   }
   function reset() {
     seq.current++
@@ -103,7 +144,7 @@ export function useDocumentUpload(t: T, onComplete: (n: Notice) => void) {
     if (!files?.length) return
     reset()
     if (files.length !== 1) {
-      setError(t('Choose one file at a time.', 'አንድ ፋይል ብቻ ይምረጡ።'))
+      setError('multiple')
       return
     }
     const f = files[0],
@@ -171,6 +212,14 @@ export function useDocumentUpload(t: T, onComplete: (n: Notice) => void) {
     }
   }
   return {
+    pasted,
+    enterText,
+    readText,
+    textMode,
+    showText: (enabled: boolean) => {
+      setError('')
+      showText(enabled)
+    },
     file,
     preview,
     status,
@@ -203,7 +252,7 @@ export function DocumentUploader({ upload }: { upload: Upload }) {
     reset,
   } = upload
   useEffect(() => {
-    if (file || status) return
+    if (file || status || upload.textMode) return
     function paste(event: ClipboardEvent) {
       if (
         event.defaultPrevented ||
@@ -219,9 +268,34 @@ export function DocumentUploader({ upload }: { upload: Upload }) {
     }
     window.addEventListener('paste', paste)
     return () => window.removeEventListener('paste', paste)
-  }, [file, status, choose])
+  }, [file, status, choose, upload.textMode])
   return (
     <div>
+      {!status && !file && (
+        <div
+          className="switch input-mode"
+          role="group"
+          aria-label={t('Notice input', 'የማስታወቂያ ግብዓት')}
+        >
+          <button
+            type="button"
+            aria-pressed={!upload.textMode}
+            onClick={() => upload.showText(false)}
+          >
+            <Upload />
+            {t('Upload document', 'ሰነድ ይጫኑ')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={upload.textMode}
+            onClick={() => upload.showText(true)}
+          >
+            <FileText />
+            {t('Paste notice text', 'ጽሑፍ ይለጥፉ')}
+            {!upload.textMode && upload.pasted.trim() ? ' •' : ''}
+          </button>
+        </div>
+      )}
       <input
         ref={input}
         hidden
@@ -289,6 +363,49 @@ export function DocumentUploader({ upload }: { upload: Upload }) {
             </div>
           </div>
         </div>
+      ) : upload.textMode ? (
+        <form
+          className="paste-notice"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void upload.readText()
+          }}
+        >
+          <label className="field">
+            {t('Notice text', 'የማስታወቂያው ጽሑፍ')}
+            <textarea
+              rows={8}
+              placeholder={t(
+                'Paste the full notice, including requirements and dates…',
+                'ሙሉውን ማስታወቂያ ከመስፈርቶችና ቀኖች ጋር ይለጥፉ…',
+              )}
+              value={upload.pasted}
+              spellCheck={false}
+              autoComplete="off"
+              aria-invalid={!!error}
+              aria-describedby="text-count"
+              onChange={(e) => upload.enterText(e.target.value)}
+            />
+          </label>
+          <p id="text-count" className="subtle">
+            {upload.pasted.length.toLocaleString('en')} / {MAX_TEXT.toLocaleString('en')}{' '}
+            {t('characters', 'ቁምፊዎች')}
+          </p>
+          <div className="buttons">
+            <Button type="submit">
+              {t('Analyze text', 'ጽሑፉን ይተንትኑ')}
+              <ArrowRight />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={!upload.pasted}
+              onClick={() => upload.enterText('')}
+            >
+              {t('Clear text', 'ጽሑፉን ያጽዱ')}
+            </Button>
+          </div>
+        </form>
       ) : (
         <div
           className={'drop ' + (drag ? 'over' : '')}
@@ -323,8 +440,8 @@ export function DocumentUploader({ upload }: { upload: Upload }) {
         <p className="note">
           <ShieldCheck />
           {t(
-            'Your device reads the file. You choose what to save and sync.',
-            'ፋይሉ በመሣሪያዎ ይነበባል። የሚያስቀምጡትንና የሚያመሳስሉትን እርስዎ ይመርጣሉ።',
+            'Your device reads the notice. You choose what to save and sync.',
+            'ማስታወቂያው በመሣሪያዎ ይነበባል። የሚያስቀምጡትንና የሚያመሳስሉትን እርስዎ ይመርጣሉ።',
           )}
         </p>
       </div>

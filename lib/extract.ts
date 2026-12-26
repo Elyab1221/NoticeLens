@@ -4,8 +4,8 @@ import type { PDFDocumentLoadingTask, PDFPageProxy } from 'pdfjs-dist'
 
 export const MAX_BYTES = 12 * 1024 * 1024
 const MAX_PAGES = 20,
-  MAX_SCAN_PAGES = 8,
-  MAX_TEXT = 120_000
+  MAX_SCAN_PAGES = 8
+export const MAX_TEXT = 120_000
 export async function validateFile(f: File) {
   if (!f.size) throw Error('empty')
   if (f.size > MAX_BYTES) throw Error('size')
