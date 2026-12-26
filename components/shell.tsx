@@ -249,6 +249,10 @@ export function Overview({
                 <CalendarDays />
                 {t('Upcoming deadlines', 'መጪ ቀነ ገደቦች')}
               </h2>
+              <a href="#planner">
+                {t('Timeline', 'የጊዜ ሰሌዳ')}
+                <ArrowRight />
+              </a>
             </div>
             {dates.length ? (
               dates

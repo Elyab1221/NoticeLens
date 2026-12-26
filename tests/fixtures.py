@@ -19,6 +19,7 @@ lines=['University Scholarship Notice','Students must have a minimum GPA of 3.5.
 pdf('scholarship.pdf',[lines[:2],lines[2:]])
 pdf('school.pdf',[['School Announcement','All grade 10 students must attend orientation.','The new term timetable will be shared in class.']])
 pdf('unclear.pdf',[['University Admission Notice','Submit your application by 03/04/2027.','The interview date is to be confirmed.']])
+pdf('admission.pdf',[['Bale University','Undergraduate Admission Notice','Applications open on 12 January 2028.','Applicants must be Ethiopian citizens.','Applicants must have a minimum GPA of 3.5.','Attach your school transcript.'],['The application deadline is 23 February 2028.','Application deadline: 25 February 2028.','Interview date to be confirmed.','Examination on 10 March 2028.','Applicants must not submit two forms.']])
 pdf('long.pdf',[['School Application Form','Please bring your ID.']]*21)
 pdfmetrics.registerFont(TTFont('Ethiopic','C:/Windows/Fonts/nyala.ttf'))
 am=['የትምህርት ቤት ማስታወቂያ','ተማሪዎች መታወቂያ ይዘው ይምጡ።','እስከ መጋቢት 15 ቀን 2019 ዓ.ም ድረስ ይመዝገቡ።']

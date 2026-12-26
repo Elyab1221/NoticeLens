@@ -1,4 +1,6 @@
 'use client'
+import { PlannerTimeline } from './timeline'
+import type { Notice } from '@/lib/types'
 import { useEffect, useState, useRef } from 'react'
 import {
   AlarmClock,
@@ -224,7 +226,13 @@ function download(task: Task, date: string) {
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 30000)
 }
-export function Planner({ draft: d }: { draft: ReturnType<typeof usePlannerDraft> }) {
+export function Planner({
+  draft: d,
+  items,
+}: {
+  draft: ReturnType<typeof usePlannerDraft>
+  items: Notice[]
+}) {
   const { t, language } = useLanguage()
   const { prefs, tasks, today, taskStorage } = useReminders()
   const [removing, remove] = useState<Task>()
@@ -314,8 +322,8 @@ export function Planner({ draft: d }: { draft: ReturnType<typeof usePlannerDraft
         <h1>{t('Your planner', 'የእርስዎ ዕቅድ')}</h1>
         <p>
           {t(
-            'Keep track of bills, renewals, bookings and everyday tasks.',
-            'ክፍያዎችን፣ እድሳቶችን፣ ቀጠሮዎችንና የዕለት ተግባራትን ይከታተሉ።',
+            'Compare opportunity dates, plan applications and manage personal reminders.',
+            'የዕድሎችን ቀናት ያወዳድሩ፣ ማመልከቻዎን ያቅዱ እና የግል ማስታወሻዎችን ያስተዳድሩ።',
           )}
         </p>
         {list.length > 0 && (
@@ -329,6 +337,7 @@ export function Planner({ draft: d }: { draft: ReturnType<typeof usePlannerDraft
           </Button>
         )}
       </header>
+      <PlannerTimeline notices={items} />
       {!prefs.enabled && (
         <p className="plan-note">
           {t(

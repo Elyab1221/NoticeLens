@@ -44,6 +44,11 @@ export function EvidencePanel({
       </div>
       <blockquote lang={n.language}>{f.quote}</blockquote>
       <small>{sourceStatus(f, n, t)}</small>
+      {f.note && (
+        <p className="subtle">
+          {n.provider ? t('AI explanation', 'የAI ማብራሪያ') : t('Explanation', 'ማብራሪያ')} · {f.note}
+        </p>
+      )}
     </aside>
   )
 }
@@ -200,7 +205,14 @@ export function DocumentPreview({
           </article>
         ) : (
           <div className="media" style={{ width: zoom * 100 + '%' }}>
-            {!file ? (
+            {!file && n.id !== 'example' ? (
+              <p className="p-5">
+                {t(
+                  'The original file is on another device. Switch to Text to read this copy.',
+                  'ዋናው ፋይል በሌላ መሣሪያ ላይ ነው። ለማንበብ ጽሑፍ ይምረጡ።',
+                )}
+              </p>
+            ) : !file ? (
               <SamplePaper highlight={selected?.quote} />
             ) : isPDF ? (
               <>

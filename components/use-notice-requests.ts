@@ -125,6 +125,7 @@ export function useNoticeRequests(
             category: result.category,
             facts,
             warnings,
+            omitted: result.dropped,
           })
       } else if (action.action === 'translate') {
         const target = detect(action.text) === 'am' ? 'en' : 'am'

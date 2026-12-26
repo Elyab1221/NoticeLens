@@ -1,0 +1,125 @@
+.timeline-panel {
+  margin-bottom: 32px;
+  border-block: 1px solid var(--line);
+  padding: 21px 0;
+}
+.timeline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.timeline-head .field {
+  margin: 0;
+  width: auto;
+}
+.timeline {
+  padding: 0;
+  margin: 12px 0 0;
+  list-style: none;
+}
+.timeline li {
+  position: relative;
+  padding-left: 24px;
+  overflow-wrap: anywhere;
+}
+.timeline li:before {
+  position: absolute;
+  content: '';
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  width: 1px;
+  background: var(--line);
+}
+.timeline li:last-child:before {
+  bottom: auto;
+  height: 28px;
+}
+.timeline li:first-child:before {
+  top: 28px;
+}
+.timeline li:after {
+  position: absolute;
+  content: '';
+  width: 11px;
+  height: 11px;
+  left: 0;
+  top: 23px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--pine);
+}
+.timeline .fact {
+  padding: 14px 0 19px;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+}
+.timeline li:last-child .fact {
+  border-bottom: none;
+}
+.timeline .fact b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+}
+.timeline .fact-main {
+  gap: 5px;
+}
+.timeline .timeline-label {
+  color: var(--muted);
+  font-weight: 550;
+  font-size: 0.84rem;
+}
+.timeline-label strong {
+  color: var(--amber);
+}
+.timeline .fact .meta {
+  display: block;
+  line-height: 1.6;
+}
+@media (min-width: 850px) {
+  .timeline-panel .fact-main {
+    display: grid;
+    grid-template-columns: minmax(210px, 32%) 1fr;
+    column-gap: 18px;
+  }
+  .timeline-panel .fact-main > :nth-child(n + 3) {
+    grid-column: 2;
+  }
+  .timeline-panel .fact-main > :nth-child(3) {
+    grid-row: 1;
+  }
+  .timeline-panel .timeline-label {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+.section-guide summary {
+  color: var(--pine);
+  font-weight: 600;
+  padding: 10px 0;
+}
+.section-guide dl div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding: 0.45rem 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.section-guide dd {
+  line-height: 1.75;
+}
+@media (max-width: 420px) {
+  html:lang(am) .app-bar .status {
+    max-width: 7rem;
+    line-height: 1.4;
+    overflow-wrap: normal;
+  }
+}

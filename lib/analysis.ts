@@ -94,7 +94,7 @@ export function analyzeLocal(pages: PageData[], file: File): Notice {
       }
       if (
         !matches.length &&
-        /\b(deadline|due date|closing date|next (?:week|month|friday)|within \d+ days)\b|ቀነ ገደብ/i.test(
+        /\b(deadline|due date|closing date|interview date|exam date|next (?:week|month|friday)|within \d+ days)\b|ቀነ ገደብ/i.test(
           quote,
         )
       )
@@ -105,6 +105,12 @@ export function analyzeLocal(pages: PageData[], file: File): Notice {
         )
       )
         add('eligibility')
+      if (
+        /\b(?:must not|shall not|not (?:eligible|accepted|permitted|allowed)|ineligible|prohibited|only one application|excluded)\b|አይፈቀድም|አይችሉም/i.test(
+          quote,
+        )
+      )
+        add('restriction', quote, { uncertain: p.ocr, optional: false })
       if (
         /\b(transcripts?|certificates?|cover letter|curriculum vitae|concept note|recommendation letters?|letters? of recommendations?|copies? of|proof of|identity card|passport|personal statement|school ID|student ID|birth record|résumé|CV|motivation letter)\b|የውጤት መግለጫ|መታወቂያ|የምስክር ወረቀት/i.test(
           quote,

@@ -7,6 +7,11 @@ import {
   FileSearch,
   Languages,
 } from 'lucide-react'
+import { useState } from 'react'
+import { SectionTranslation } from './section-translation'
+import type { SaveNotice } from '@/lib/opportunity'
+import { detect } from '@/lib/analysis'
+import { support } from '@/lib/evidence'
 import { Button } from './ui/button'
 import { useLanguage } from './common'
 import { keyOf, sourceStatus, type Fact, type Notice } from '@/lib/types'
@@ -14,7 +19,14 @@ type Props = { notice: Notice; select: (f: Fact) => void }
 export function FactLine({ fact: f, notice: n, select }: Props & { fact: Fact }) {
   const { t } = useLanguage()
   const date = f.kind === 'date'
-  const flag = f.uncertain || n.pages[f.page - 1].ocr
+  const level = support(f, n)
+  const flag = level !== 'direct'
+  if (level === 'missing')
+    return (
+      <p className="caution">
+        {t('Not found · No matching passage. Check the original.', 'አልተገኘም። ዋናውን ሰነድ ያረጋግጡ።')}
+      </p>
+    )
   return (
     <button
       type="button"
@@ -222,36 +234,89 @@ export function OverviewPanel({
 export function TranslationPanel({
   notice: n,
   ask,
+  save,
+  saved,
+  busy,
   allowed,
   page,
   setPage,
 }: {
   notice: Notice
   ask: (text: string, page?: number) => void
+  save: SaveNotice
+  saved: boolean
+  busy: boolean
   allowed: boolean
   page: number
   setPage: (p: number) => void
 }) {
   const { t } = useLanguage()
   const pageText = n.pages[page - 1].text
+  const [selected, choose] = useState('')
+  const group = (kinds: Fact['kind'][]) =>
+    [
+      ...new Set(
+        n.facts
+          .filter((f) => kinds.includes(f.kind) && support(f, n) !== 'missing')
+          .map((f) => f.quote),
+      ),
+    ].join('\n')
   const texts = [
-    ...(n.summary ? [{ text: n.summary, page: undefined, label: t('Summary', 'ማጠቃለያ') }] : []),
-    { text: pageText, page, label: t('Original passage', 'ዋናው ጽሑፍ') },
-  ]
+    { id: 'summary', text: n.summary, page: undefined, label: t('Summary', 'ማጠቃለያ') },
+    { id: 'explanation', text: n.explanation, page: undefined, label: t('Explanation', 'ማብራሪያ') },
+    {
+      id: 'eligibility',
+      text: group(['eligibility', 'restriction']),
+      page: undefined,
+      label: t('Eligibility and restrictions', 'ብቁነትና ክልከላዎች'),
+    },
+    {
+      id: 'prepare',
+      text: group(['requirement', 'document', 'instruction']),
+      page: undefined,
+      label: t('Requirements and instructions', 'መስፈርቶችና መመሪያዎች'),
+    },
+    {
+      id: 'dates',
+      text: group(['date']),
+      page: undefined,
+      label: t('Important dates', 'አስፈላጊ ቀናት'),
+    },
+    { id: 'page', text: pageText, page, label: t('Original page', 'ዋናው ገጽ') },
+  ].filter((x): x is typeof x & { text: string } => !!x.text || x.id === 'page')
+  const part =
+    texts.find((x) => x.id === selected) ||
+    texts.find((x) => x.id === 'summary') ||
+    texts.find((x) => x.id === 'page')!
+  const tr = n.translations.find((x) => x.original === part.text && part.page === x.page)
+  const am = detect(part.text) === 'am'
   return (
     <section>
       <h2>{t('Translation', 'ትርጉም')}</h2>
       <p className="subtle">
         {t(
-          'Compare each translation with the original. Verify names and numbers before acting.',
-          'ትርጉሙን ከዋናው ጋር ያወዳድሩ። ስሞችንና ቁጥሮችን ያረጋግጡ።',
+          'Compare a section or a page with its translation. Check names and numbers against the notice.',
+          'የተወሰነ ክፍልን ወይም ገጽን ከትርጉሙ ጋር ያወዳድሩ። ስሞችንና ቁጥሮችን ከዋናው ሰነድ ጋር ያረጋግጡ።',
         )}
       </p>
-      {n.pages.length > 1 && (
+      <label className="field">
+        {t('Section to translate', 'የሚተረጎም ክፍል')}
+        <select value={part.id} onChange={(e) => choose(e.target.value)}>
+          {texts.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.label}
+              {n.translations.some((v) => v.original === x.text && v.page === x.page)
+                ? ' · ' + t('Translated', 'የተተረጎመ')
+                : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      {part.id === 'page' && n.pages.length > 1 && (
         <label className="field">
           {t('Page', 'ገጽ')}
           <select value={page} onChange={(e) => setPage(+e.target.value)}>
-            {n.pages.map((p, i) => (
+            {n.pages.map((_, i) => (
               <option key={i} value={i + 1}>
                 {i + 1}
               </option>
@@ -259,45 +324,68 @@ export function TranslationPanel({
           </select>
         </label>
       )}
-      {texts.map((part) => {
-        const tr = n.translations.find((x) => x.original === part.text && part.page === x.page)
-        const am =
-          (part.text.match(/[\u1200-\u137f]/g)?.length || 0) >
-          (part.text.match(/[a-z]/gi)?.length || 0)
-        return (
-          <div key={part.label} className="translation">
-            <h3>{part.label}</h3>
-            <p className="translated" lang={am ? 'am' : 'en'}>
-              {part.text || t('No text on this page.', 'በዚህ ገጽ ላይ ጽሑፍ የለም።')}
+      {part.id === 'page' && n.translations.some((v) => v.page !== undefined) && (
+        <div className="buttons">
+          {n.translations
+            .filter((v) => v.page)
+            .map((v) => (
+              <Button key={v.page} variant="link" onClick={() => setPage(v.page!)}>
+                {t('Translated page ', 'የተተረጎመ ገጽ ')}
+                {v.page}
+              </Button>
+            ))}
+        </div>
+      )}
+      <div className="translation">
+        <h3>
+          {part.label} · {am ? 'አማርኛ' : 'English'}
+        </h3>
+        <p className="translated" lang={am ? 'am' : 'en'}>
+          {part.text || t('No text on this page.', 'በዚህ ገጽ ላይ ጽሑፍ የለም።')}
+        </p>
+        {tr ? (
+          <>
+            <h3>
+              {n.id === 'example'
+                ? t('Example', 'ምሳሌ')
+                : tr.by === 'student'
+                  ? t('My translation', 'የእኔ ትርጉም')
+                  : 'Gemini'}{' '}
+              · {tr.target === 'am' ? 'አማርኛ' : 'English'}
+            </h3>
+            <p className="translated" lang={tr.target}>
+              {tr.translated}
             </p>
-            {tr ? (
-              <>
-                <h3>
-                  {n.id === 'example' ? t('Example', 'ምሳሌ') : 'Gemini'} ·{' '}
-                  {tr.target === 'am' ? 'አማርኛ' : 'English'}
-                </h3>
-                <p className="translated" lang={tr.target}>
-                  {tr.translated}
-                </p>
-              </>
-            ) : (
-              n.id !== 'example' &&
-              !!part.text && (
-                <Button
-                  variant="outline"
-                  disabled={!allowed}
-                  onClick={() => ask(part.text, part.page)}
-                >
-                  <Languages />
-                  {am
-                    ? t('Translate to English', 'ወደ እንግሊዝኛ ተርጉም')
-                    : t('Translate to Amharic', 'ወደ አማርኛ ተርጉም')}
-                </Button>
-              )
+          </>
+        ) : n.id === 'example' ? (
+          <p className="subtle">
+            {t(
+              'Choose Summary or Original page for an example translation.',
+              'ለትርጉም ምሳሌ ማጠቃለያን ወይም ዋናውን ገጽ ይምረጡ።',
             )}
-          </div>
-        )
-      })}
+          </p>
+        ) : (
+          !!part.text &&
+          (part.id === 'summary' || part.id === 'page') && (
+            <Button variant="outline" disabled={!allowed} onClick={() => ask(part.text, part.page)}>
+              <Languages />
+              {am
+                ? t('Translate to English', 'ወደ እንግሊዝኛ ተርጉም')
+                : t('Translate to Amharic', 'ወደ አማርኛ ተርጉም')}
+            </Button>
+          )
+        )}
+        {n.id !== 'example' && !!part.text && (!tr || tr.by === 'student') && (
+          <SectionTranslation
+            key={part.id + '-' + page}
+            {...{ save, saved, busy }}
+            notice={n}
+            text={part.text}
+            page={part.page}
+            previous={tr}
+          />
+        )}
+      </div>
     </section>
   )
 }

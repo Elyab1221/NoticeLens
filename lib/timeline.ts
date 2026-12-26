@@ -1,0 +1,120 @@
+import { dateMatches, normalizeDate } from './analysis'
+import { support } from './evidence'
+import { nextDue, type Task } from './planner'
+import { isClosingDate } from './reminders'
+import type { Fact, Notice, T } from './types'
+
+export type EventKind = 'opens' | 'deadline' | 'exam' | 'interview' | 'other' | 'personal'
+export type TimelineEvent = {
+  kind: EventKind
+  original: string
+  title: string
+  iso?: string
+  notice?: Notice
+  done?: boolean
+  conflict?: boolean
+  review?: boolean
+  source: 'document' | 'personal' | 'web'
+  citation?: { title: string; url: string }
+  fact?: Fact
+}
+export function eventKind(text: string): EventKind {
+  if (
+    /deadline|closes?\b|due\b|last (day|date)|closing date|apply by|submit.*\bby\b|ቀነ\s*ገደብ|የመጨረሻ|እስከ|ይዘጋል/i.test(
+      text,
+    )
+  )
+    return 'deadline'
+  if (/interview|ቃለ መጠይቅ|ቃለመጠይቅ/i.test(text)) return 'interview'
+  if (/\bexam(?:ination)?s?\b|entrance test|ፈተና/i.test(text)) return 'exam'
+  if (/\b(open(?:s|ing)?|begin(?:s|ning)?|starts?)\b|ይጀምራል|ይከፈታል/i.test(text)) return 'opens'
+  return 'other'
+}
+export function eventLabels(t: T): Record<EventKind, string> {
+  return {
+    opens: t('Opening date', 'መክፈቻ ቀን'),
+    deadline: t('Deadline', 'ቀነ ገደብ'),
+    exam: t('Examination', 'ፈተና'),
+    interview: t('Interview', 'ቃለ መጠይቅ'),
+    other: t('Important date', 'አስፈላጊ ቀን'),
+    personal: t('Personal deadline', 'የግል ቀነ ገደብ'),
+  }
+}
+export function timelineFor(notice: Notice) {
+  const entries: TimelineEvent[] = []
+  const seen = new Set<string>()
+  for (const fact of notice.facts) {
+    const { quote, value } = fact
+    if (
+      fact.kind !== 'date' &&
+      !(
+        fact.kind === 'unclear' &&
+        /deadline|due date|opening date|exam|interview|within \d+ days|ቀነ ገደብ|ፈተና|ቃለ መጠይቅ/i.test(
+          quote,
+        ) &&
+        !dateMatches(quote).length
+      )
+    )
+      continue
+    if (support(fact, notice) === 'missing') continue
+    const original = fact.kind === 'date' && dateMatches(quote).includes(value) ? value : ''
+    const key = [fact.page, quote, original].join('|')
+    if (seen.has(key)) continue
+    seen.add(key)
+    const iso =
+      original && !fact.uncertain && dateMatches(quote).length === 1
+        ? normalizeDate(original, quote)
+        : undefined
+    entries.push({
+      source: 'document',
+      kind: isClosingDate(fact) ? 'deadline' : eventKind(quote),
+      notice,
+      original,
+      iso,
+      review: !iso || support(fact, notice) !== 'direct',
+      title: quote,
+      fact,
+    })
+  }
+  for (const personal of notice.opportunity?.personal || []) {
+    if (personal.due)
+      entries.push({
+        kind: 'personal',
+        original: personal.due,
+        title: personal.title,
+        done: notice.checked.includes(personal.id),
+        iso: personal.due,
+        notice,
+        source: 'personal',
+      })
+  }
+  return flagDifferences(entries)
+}
+// A difference is a prompt to compare the sources, never a replacement deadline.
+export function flagDifferences(entries: TimelineEvent[]) {
+  const closing = entries.filter((e) => e.kind === 'deadline' && e.iso)
+  if (new Set(closing.map((e) => e.iso)).size > 1) for (const e of closing) e.conflict = true
+  return entries.sort(byDay)
+}
+const byDay = (a: TimelineEvent, b: TimelineEvent) => (a.iso || 'z').localeCompare(b.iso || 'z')
+export function plannerTimeline(items: Notice[], tasks: Task[], today: string) {
+  const events = items.flatMap(timelineFor)
+  for (const task of tasks) {
+    const iso = nextDue(task, today) || task.date
+    events.push({
+      kind: 'personal',
+      source: 'personal',
+      title: task.title,
+      iso,
+      original: iso + ' · ' + task.time,
+      done: !!task.doneThrough && task.doneThrough >= iso,
+    })
+  }
+  return events.sort(byDay)
+}
+export function dateStatus(e: TimelineEvent, today: string, t: T) {
+  if (e.done) return t('Completed', 'ተጠናቅቋል')
+  if (!e.iso || e.review) return t('Check source', 'ምንጩን ያረጋግጡ')
+  if (e.iso === today) return t('Today', 'ዛሬ')
+  return e.iso < today ? t('Past', 'ያለፈ') : t('Upcoming', 'መጪ')
+}

@@ -32,7 +32,7 @@ export function NoticeApp() {
   const [warning, warn] = useState('')
   const [apiKey, setKey] = useState('')
   const [saving, busy] = useState(false)
-  const [path, id, category] = route.split('/')
+  const [path, id, category, evidenceIndex] = route.split('/')
   const t: T = (e, a) => (language === 'am' ? a : e)
   const planner = usePlannerDraft(route, t)
   const upload = useDocumentUpload(t, replaceDraft)
@@ -298,7 +298,7 @@ export function NoticeApp() {
                 uploader={uploader}
               />
             ) : path === 'planner' ? (
-              <Planner draft={planner} />
+              <Planner draft={planner} items={items} />
             ) : path === 'new' ? (
               <NewAnalysis>{uploader}</NewAnalysis>
             ) : path === 'settings' ? (
@@ -307,6 +307,7 @@ export function NoticeApp() {
               <Reader
                 key={id}
                 {...{ notice, category, online, apiKey, setKey, update, saving, remove, requests }}
+                evidenceIndex={evidenceIndex}
                 saved={!!current}
               />
             ) : saved === undefined ? (

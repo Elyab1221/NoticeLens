@@ -4,6 +4,7 @@ export type PageData = { text: string; ocr: boolean; confidence?: number; headin
 export type Kind =
   | 'date'
   | 'institution'
+  | 'restriction'
   | 'eligibility'
   | 'requirement'
   | 'document'
@@ -22,7 +23,13 @@ export type Fact = {
   optional?: boolean
   uncertain?: boolean
 }
-export type Translation = { original: string; translated: string; target: Language; page?: number }
+export type Translation = {
+  by?: 'student'
+  original: string
+  translated: string
+  target: Language
+  page?: number
+}
 export type Notice = {
   id: string
   title: string
@@ -40,6 +47,7 @@ export type Notice = {
   translations: Translation[]
   provider?: string
   warnings?: string[]
+  omitted?: number
 }
 export const keyOf = (fact: Fact) => [fact.page, fact.quote].join('|')
 export function tasksOf(n: Notice) {
@@ -52,10 +60,4 @@ export function tasksOf(n: Notice) {
     return true
   })
 }
-export function sourceStatus(f: Fact, n: Notice, t: T) {
-  return f.uncertain
-    ? t('Needs review', 'ያረጋግጡ')
-    : n.pages[f.page - 1]?.ocr
-      ? t('OCR · check original', 'ከምስል የተነበበ · ያረጋግጡ')
-      : t('Source matched', 'ከምንጩ ጋር ተዛምዷል')
-}
+export { sourceStatus } from './evidence'

@@ -17,6 +17,8 @@ import { GeminiKeyButton } from './gemini-key'
 import { Button } from './ui/button'
 import { DocumentPreview, EvidencePanel } from './preview'
 import { ActionChecklist } from './roadmap'
+import { NoticeTimeline } from './timeline'
+import { support } from '@/lib/evidence'
 import { StatusPicker } from './opportunities'
 import { EligibilityPanel } from './eligibility'
 import { OverviewPanel, TranslationPanel, Findings } from './insights'
@@ -25,6 +27,7 @@ import type { NoticeRequests, Operation } from './use-notice-requests'
 type Props = {
   notice: Notice
   category?: string
+  evidenceIndex?: string
   online: boolean
   apiKey: string
   setKey: (value: string) => void
@@ -38,6 +41,7 @@ type Props = {
 export function Reader({
   notice: n,
   category,
+  evidenceIndex,
   online,
   apiKey,
   setKey,
@@ -50,7 +54,7 @@ export function Reader({
   const { t, language } = useLanguage()
   const [selected, setSelected] = useState<Fact>()
   const [page, setPage] = useState(1)
-  const [textMode, setTextMode] = useState(false)
+  const [textMode, setTextMode] = useState(!n.original && n.id !== 'example')
   const [mobileSource, viewSource] = useState(false)
   const [taskDialog, confirmTask] = useState<string>()
   const [optimistic, checkNow] = useState<string[]>()
@@ -97,8 +101,13 @@ export function Reader({
     ['evidence', t('Evidence', 'ምንጭ')],
   ]
   useEffect(() => {
-    open(category || 'overview')
-  }, [category])
+    open(tabs.some(([key]) => key === category) ? category! : 'overview')
+    setSelected(undefined)
+    if (category === 'dates' && evidenceIndex && /^\d+$/.test(evidenceIndex)) {
+      const fact = n.facts[Number(evidenceIndex)]
+      if (fact && (fact.kind === 'date' || fact.kind === 'unclear')) select(fact)
+    }
+  }, [category, evidenceIndex])
   useEffect(() => {
     if (optimistic && optimistic.join() === n.checked.join()) checkNow(undefined)
   }, [optimistic, n.checked])
@@ -111,6 +120,7 @@ export function Reader({
     if (window.innerWidth <= 960) top.current?.scrollIntoView({ block: 'start' })
   }
   function select(f: Fact) {
+    if (support(f, n) === 'missing') return
     setSelected(f)
     setPage(f.page)
     setTextMode(true)
@@ -312,7 +322,7 @@ export function Reader({
                   )}
                 </p>
                 {saved && <ReminderSettingsLink />}
-                <Findings {...basic} items={clauses('date')} />
+                <NoticeTimeline {...basic} go={go} />
               </section>
             )}
             {tab === 'prepare' && (
@@ -320,6 +330,12 @@ export function Reader({
                 <section>
                   <h2>{t('Eligibility and requirements', 'ብቁነትና መስፈርቶች')}</h2>
                   <Findings {...basic} items={prep} />
+                  {clauses('restriction').length > 0 && (
+                    <>
+                      <h3 className="mt-5">{t('Restrictions', 'ክልከላዎች')}</h3>
+                      <Findings {...basic} items={clauses('restriction')} />
+                    </>
+                  )}
                 </section>
                 <section>
                   <h3>{t('Documents to prepare', 'የሚዘጋጁ ሰነዶች')}</h3>
@@ -359,6 +375,9 @@ export function Reader({
             )}
             {tab === 'translate' && (
               <TranslationPanel
+                save={update}
+                saved={saved}
+                busy={working || saving}
                 notice={n}
                 page={page}
                 allowed={allowed}
@@ -378,6 +397,15 @@ export function Reader({
                     'ለማድመቅ ጽሑፉን ይምረጡ። መዛመድ ማለት ቃላቱ በተነበበው ጽሑፍ ውስጥ አሉ ማለት ነው። ዋናውን ያረጋግጡ።',
                   )}
                 </p>
+                {!!n.omitted && (
+                  <p className="caution">
+                    {t('Not found', 'አልተገኘም')} · {n.omitted}{' '}
+                    {t(
+                      'findings omitted because a matching source could not be verified.',
+                      'የተዛመደ ምንጭ ያልተገኘላቸው ውጤቶች ተወግደዋል።',
+                    )}
+                  </p>
+                )}
                 <Findings {...basic} items={n.facts} />
               </section>
             )}
