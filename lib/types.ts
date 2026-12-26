@@ -35,6 +35,7 @@ export type Notice = {
   title: string
   created: number
   updated?: number
+  research?: import('./research').WebSource[]
   opportunity?: import('./opportunity').Opportunity
   category: string
   language: Language

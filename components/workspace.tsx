@@ -17,6 +17,7 @@ import { GeminiKeyButton } from './gemini-key'
 import { Button } from './ui/button'
 import { DocumentPreview, EvidencePanel } from './preview'
 import { ActionChecklist } from './roadmap'
+import { Research } from './research'
 import { NoticeTimeline } from './timeline'
 import { support } from '@/lib/evidence'
 import { StatusPicker } from './opportunities'
@@ -97,6 +98,7 @@ export function Reader({
     ['dates', t('Dates', 'ቀናት')],
     ['prepare', t('Requirements', 'መስፈርቶች')],
     ['tasks', t('Checklist', 'የሥራ ዝርዝር')],
+    ...(!sample ? [['research', t('Research', 'ምርምር')]] : []),
     ['translate', t('Translation', 'ትርጉም')],
     ['evidence', t('Evidence', 'ምንጭ')],
   ]
@@ -372,6 +374,16 @@ export function Reader({
                   </p>
                 )}
               </>
+            )}
+            {tab === 'research' && !sample && (
+              <Research
+                {...basic}
+                save={update}
+                saved={saved}
+                disabled={working || saving}
+                online={online}
+                go={go}
+              />
             )}
             {tab === 'translate' && (
               <TranslationPanel

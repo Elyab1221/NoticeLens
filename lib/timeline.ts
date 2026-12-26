@@ -1,4 +1,5 @@
 import { dateMatches, normalizeDate } from './analysis'
+import { researchDates } from './research'
 import { support } from './evidence'
 import { nextDue, type Task } from './planner'
 import { isClosingDate } from './reminders'
@@ -87,6 +88,18 @@ export function timelineFor(notice: Notice) {
         notice,
         source: 'personal',
       })
+  }
+  for (const { source, quote, original, iso } of researchDates(notice)) {
+    entries.push({
+      kind: eventKind(quote),
+      original,
+      title: quote,
+      iso,
+      notice,
+      review: true,
+      source: 'web',
+      citation: { title: source.title, url: source.url },
+    })
   }
   return flagDifferences(entries)
 }

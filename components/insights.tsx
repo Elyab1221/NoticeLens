@@ -165,6 +165,12 @@ export function OverviewPanel({
             </Button>
           </>
         )}
+        {!sample && (
+          <Button className="mt-3" variant="link" onClick={() => go('research')}>
+            {t('Research this opportunity', 'ዕድሉን ይመርምሩ')}
+            <ChevronRight />
+          </Button>
+        )}
         {!!main.length && <Findings notice={n} select={select} items={main} />}
       </section>
       {!!unreadable.length && (

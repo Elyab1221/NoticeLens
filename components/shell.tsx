@@ -333,6 +333,7 @@ export function Library({
         n.original?.name,
         ...n.pages.map((p) => p.text),
         ...n.translations.map((v) => v.translated),
+        ...(n.research || []).flatMap((s) => [s.title, s.text, s.url]),
       ].some((v) => v?.toLowerCase().includes(query)),
   )
   return (
