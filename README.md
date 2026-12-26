@@ -42,7 +42,7 @@ A student can open a notice, find the line that sets a deadline, compare their d
 Open **Planner** (or **Plan** on phones) to track bills, renewals, bookings and other tasks.
 
 1. Enter the details yourself or paste a message from WhatsApp, Telegram or another app and choose **Create draft**. Photos, screenshots and PDFs use the on-device reader. The first OCR scan needs a connection to load language files.
-2. Check the title, Gregorian date and local time. The draft suggests the next matching date for a missing year, interprets relative dates from today and suggests 09:00 when the time is unclear. Check forwarded messages carefully.
+2. Check the title, Gregorian date and local time. The draft suggests the next matching date for a missing year, interprets relative dates from today and suggests 09:00 when the time is unclear. Check forwarded messages carefully. A paired date stays visible in both calendars. If the dates disagree or several independent dates appear, choose the correct day yourself after checking the source.
 3. Choose once, daily, weekly, monthly or yearly. Set an optional early alert in addition to the due time. For short months, monthly tasks use the last available day and return to the original day when possible.
 4. **Save reminder** stores the fields locally. Check off a repeating task to move it forward. **Export calendar event** downloads a private 30-minute event with the title and alarms. Open the file in a calendar app and check its notification settings. Calendar copies are independent and may sync through your calendar provider.
 
@@ -59,8 +59,8 @@ Save a notice, then open the bell in the workspace or go to **Settings → Deadl
 - The bell and banner work offline. Only clear, dated closing instructions in saved notices qualify. Verify OCR results, calendars and actual cutoff times against the source. NoticeLens never converts an ambiguous date into an alarm.
 - Device alerts require permission. They hide document text and titles. A browser can suspend a tab, so the latest outstanding reminder for a still-current deadline also appears when you reopen NoticeLens.
 - On supported browsers, first **Enable device alerts**, then optionally **Enable background alerts** for delivery while the app is closed and online. This sends the push subscription endpoint and upcoming alarm times to a Vercel Workflow. The workflow sends an empty Web Push signal. The service worker checks the current local schedule and looks up the saved notice on this device. Changes made offline update locally first. Open NoticeLens online to finish synchronizing them. A missed push does not prevent in-app catch-up.
-- In a saved notice, open **Dates** to add, edit or remove alerts for a particular deadline. A custom schedule replaces the device defaults for that date. Removing it silences that deadline. Other dates keep their own settings.
-- **Export deadline (.ics)** downloads a single deadline. **Download calendar reminders** in Settings includes upcoming deadlines from saved notices. Each notice and date gets one all-day event with a link back to this device and an alarm for each future alert. Alert times use the device’s time zone at export and are encoded in UTC. Muted dates have no alarms. Titles are opt-in and document text is excluded. Imported events are separate copies. Check your calendar’s alarm support and update or remove imported entries there.
+- In a saved notice, open **Dates** to add, edit or remove alerts for a particular deadline. A custom schedule replaces the device defaults for that date. Removing it silences that deadline. Other dates keep their own settings. For a conflicting calendar pair, select **Confirm deadline** only after checking the Gregorian date with the issuer. **Undo date choice** removes the local confirmation.
+- **Export deadline (.ics)** downloads a single deadline. **Download calendar reminders** in Settings includes upcoming deadlines from saved notices. Each notice and date gets one all-day event with a link back to this device and an alarm for each future alert. Alert times use the device’s time zone at export and are encoded in UTC. Muted dates have no alarms. Titles are opt-in. A paired date includes the Ethiopian date expression as a reference. The rest of the source passage is excluded. Imported events are separate copies. Check your calendar’s alarm support and update or remove imported entries there.
 
 ## Quick Demo
 
@@ -136,7 +136,7 @@ Open [http://127.0.0.1:3210](http://127.0.0.1:3210).
 - **Student edition.** Reading and passage search run on the device. [Google’s Gemini API terms](https://ai.google.dev/gemini-api/terms#age-requirements) exclude services likely to be accessed by minors. This release disables cloud AI, personal keys and Gemini Search. The legacy endpoint returns HTTP 410 without reading a key or document. Saved explanations and translations remain readable. The original tour shows an earlier version.
 - The legacy provider code is excluded from the Vercel upload. Never put secrets in client code, URLs, service worker caches, IndexedDB or version control.
 - Public research and Google Search are separate, explicit actions. The provider lookup takes a fixed page ID. A Google search sends the chosen query to Google when opened. Review the terms for private details first.
-- Optional Google sign-in uses Firebase Authentication. Linking a notice sends its extracted text and selected work, including answers and research, to that account. Original file backup is a separate choice. Review [setup, isolation, conflict handling and deletion](docs/accounts.md).
+- Optional Google sign-in uses Firebase Authentication. Choose **Sign in** in the header, open the menu on a phone, or go to **Settings → Account and sync**. If you close the sign-in window, **Retry in this tab** opens Google on the configured site. Save any unsaved work first. Linking a notice sends its extracted text and selected work, including answers and research, to that account. Original file backup is a separate choice. Review [setup, isolation, conflict handling and deletion](docs/accounts.md).
 - Guest records are local to one browser profile and origin. A shared profile can expose saved data. Site-data clearing, private browsing or eviction can remove it. Keep a separate copy of important originals.
 
 ## Evidence Rules & Known Limitations
@@ -157,7 +157,7 @@ Open [http://127.0.0.1:3210](http://127.0.0.1:3210).
 
 Use Node 24. TypeScript and local tests cover evidence, eligibility, dates, translations, sync, source parsing and validation. The optional network test below is separate.
 
-See the [QA report](docs/qa-report.md) for the fixes, test coverage and device limitations.
+See the [follow-up verification report](docs/follow-up-qa.md) for scholarship, calendar, authentication and language checks. The [earlier QA report](docs/qa-report.md) covers the preceding release.
 
 ```powershell
 npm.cmd run typecheck
