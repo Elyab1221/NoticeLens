@@ -1,8 +1,12 @@
 # NoticeLens
 
-**Don't just read a document. Understand it.**
+**Don't just read a document. Understand your opportunities.**
 
-NoticeLens is a bilingual **English and Amharic** reading workspace that turns dense educational announcements—scholarships, admissions, school circulars, and application notices—into structured, source-linked explanations and offline checklists.
+NoticeLens helps Ethiopian students read scholarship and admission announcements in English or Amharic, check conditions against the original, prepare applications and track deadlines. You can work as a guest. Optional accounts let you sync selected opportunities across devices.
+
+**Upload → Understand → Research → Evaluate → Plan → Track**
+
+[Upgrade report](docs/upgrade-report.md) · [Research guide](docs/research.md) · [Account setup](docs/accounts.md) · [Run locally](#try-it-locally)
 
 > Built individually for **AIGEN Hackathon 2026** (*"Build with AI. Solve Real Problems."*, December 17–21, 2026; extended deadline December 25, 2026), organized by **AIGEN Club** for Ethiopian high school students.  
 > Platform: [aigenr.vercel.app](https://aigenr.vercel.app/) · Updates: [t.me/aigenrh](https://t.me/aigenrh)
@@ -19,21 +23,19 @@ For students in Ethiopia, opportunities like scholarships, university admissions
 - Eligibility rules, exceptions, and required vs. optional documents
 - Dense institutional phrasing that is slow to scan on a phone or under poor connectivity
 
-**NoticeLens** turns those documents into structured, source-linked findings, optional consent-gated Gemini explanations and translations, and offline checklists—so important deadlines and steps are harder to miss.
+A student can open a notice, find the line that sets a deadline, compare their details with the stated conditions and keep a plan for the next steps. The saved copy works during a connection outage.
 
----
+## The opportunity workspace
 
-## Key Features
-
-- **Bilingual English & Amharic Workspace** — Full UI switcher (`EN` / `አማ`), automatic script detection, and bundled **Fraunces**, **Inter**, and **Noto Sans Ethiopic** typography.
-- **On-Device PDF & Photo Reading** — Extracts selectable text with **PDF.js** and falls back to **Tesseract.js** LSTM OCR (`eng` + `amh`) for scanned PDFs and JPEG/PNG photos. No document leaves the device just to be read.
-- **Evidence-Linked Findings & Reader** — Organizes dates, purpose, audience, eligibility, requirements, documents, instructions, terms, and unclear items. Select any finding to highlight its exact supporting sentence, or switch to **Original** to compare against the rendered PDF/image.
-- **Optional, Grounded Gemini AI** — Request plain-language summaries/explanations, English ↔ Amharic translation, or document-only Q&A through **Google Gemini** (`@google/genai`, default `gemini-3.5-flash-lite`). Every AI operation requires explicit user consent and is validated with **Zod** schemas, normalized exact-quote matching, and number/date/name anchoring.
-- **Actionable Checklist & Upcoming Deadlines** — Tracks clearly identified requirements, documents, and instructions as a checklist, and surfaces clearly dated future Gregorian deadlines on **Overview**.
-- **Offline-First PWA & Local Storage** — Save copies explicitly to **IndexedDB** via **Dexie** (original file, extracted text, analysis, translations, and checklist), search them under **Saved Offline**, and install the app via its web manifest and versioned service worker.
-- **Privacy-First API Key Handling** — Works locally without any API key. Visitors can supply a personal Gemini session key kept in tab memory only (cleared on reload, close, or **Clear key**), or a host can configure `GEMINI_API_KEY` on the server.
-
----
+- **New Analysis** reads PDFs, photos and screenshots locally using PDF.js and English and Amharic OCR. Start with **Read document** and check the preview.
+- **Overview and Evidence** connect findings to the source page and highlight text in the extracted view. Evidence can be directly supported, partially supported, unclear or missing. The reading guide simplifies common supported statements in either language.
+- **Research** can check selected [public provider pages](docs/research.md), open a search you review, or compare excerpts from a saved webpage, public PDF, image or pasted text. The report cites the URL and shows differences alongside the notice.
+- **Eligibility** compares voluntary answers to the published criteria, including minimum GPA, study level and grade. Continue without answers, change them or remove them. Exceptions, unclear wording and OCR remain for review. Only the provider can decide eligibility or award an opportunity.
+- **Requirements and Checklist** form a roadmap. Open a source, add a note, create a personal step with a due date, complete it or reopen it. The roadmap distinguishes required steps, optional items, suggestions and personal tasks.
+- **My Opportunities** shows each saved notice with its provider when known, deadline, eligibility summary and progress. Search, filter and change stages from Saved through Submitted or Archived. Overview totals use saved data only.
+- **Planner** combines announced dates, referenced web dates and personal deadlines with your reminders. Conflicts stay visible. Follow a citation to check each source.
+- **Translation** keeps the original beside the translation. Common phrases have offline drafts. You can enter and save your own section translations. Always verify terminology, dates, names and numbers.
+- **Saved Offline** stores explicit saves in IndexedDB. Guest records stay on this device unless you select and confirm them for sync. Read [Optional accounts and sync](docs/accounts.md) before enabling Firebase.
 
 ## Personal planner
 
@@ -63,13 +65,11 @@ Save a notice, then open the bell in the workspace or go to **Settings → Deadl
 
 1. Select **See how it works** on the landing page. In the fictional scholarship example, choose a highlight to find its source sentence or select a sentence to see the matching detail. Turn to **Translation** to compare English and Amharic, or mark a step in **Checklist** and select **Open in reader**. The sample uses no Gemini requests. Its checklist stays in this tab until you reload or close it, and the example stays out of your saved notices.
 2. Open **New Analysis** or **Overview**. Choose a PDF, JPEG or PNG, or paste a screenshot with **Ctrl+V** or **Cmd+V**. Check the preview, then choose **Read document**. For an image with one language, choosing **English only** or **Amharic only** loads just that recognition model. Always verify the extracted text against the original.
-3. Optionally select **Analyze with Gemini** for a plain-language explanation, or open **Translation** for a summary or single page. Each AI operation requires explicit consent—you can use all local findings without Gemini.
-4. Select **Save offline**, open **Checklist**, and check off a task. Wait for the offline-ready indicator (desktop sidebar footer; **Settings** on mobile) before disconnecting.
-5. Go offline, reopen NoticeLens, and search **Saved Offline**. Open a finding, verify its source, and update your checklist. Reconnect when you want to run new AI requests manually.
+3. Open **Research this opportunity**. Use a current provider source if you have one. Compare differences, check the original and use **Eligibility** to enter only the answers you want to save.
+4. Select **Save offline** if it is still available. In **Checklist**, add a personal deadline, complete a step and open **My Opportunities** to change the application status. Check **Planner** for the timeline.
+5. Wait for the offline-ready indicator in the desktop sidebar or mobile Settings. Disconnect, reopen NoticeLens, search **Saved Offline**, check evidence and update a step. Reconnect to start new research. Guest documents are never queued automatically.
 
-You can switch sections during reading or a Gemini request. Use the progress link to return or open the results when ready. Keep the tab open until processing finishes. Refreshing or closing the tab ends in-progress work and clears unsaved notices. **Save offline** keeps completed work on this device.
-
----
+You can change sections while the reader is working. Use the progress link to return. Closing or refreshing the tab ends in-progress work and clears unsaved notices.
 
 ## Tech Stack & Architecture
 
@@ -79,16 +79,21 @@ You can switch sections during reading or a Gemini request. Use the progress lin
 | Typography | Fraunces, Inter, Noto Sans Ethiopic (`@fontsource*`) | `app/layout.tsx`, `app/*.css` |
 | PDF & OCR (Client) | `pdfjs-dist` + `tesseract.js` (`@tesseract.js-data/eng`, `@tesseract.js-data/amh`) | `lib/extract.ts`, `lib/layout.ts`, `scripts/assets.mjs` |
 | Local Extraction | Deterministic sentence splitting, script detection, date & rule pattern matching | `lib/analysis.ts`, `lib/types.ts` |
-| AI Provider (Server) | `@google/genai` + `zod` structured outputs, quote grounding & numeric/date checks | `app/api/gemini/route.ts`, `lib/ai/provider.ts`, `lib/ai/schemas.ts`, `lib/ai/client.ts` |
+| Opportunity planning | Source comparisons, roadmap, deadlines and conflict checks | `lib/eligibility.ts`, `lib/opportunity.ts`, `lib/timeline.ts` |
+| Evidence and languages | Quotation matching, reading guides, phrase drafts | `lib/evidence.ts`, `lib/reading-guide.ts`, `lib/bilingual.ts` |
+| Public sources | Fixed provider pages, htmlparser2, Zod and local reporting | `app/api/research/route.ts`, `lib/public-pages.ts`, `lib/research.ts` |
+| Optional accounts | Firebase Auth, Firestore, optional Storage, local revision queue | `app/api/account/route.ts`, `lib/cloud/`, `firestore.rules`, `storage.rules` |
+| Existing provider | Restricted release dependency, see [release requirements](#privacy-and-release-requirements) | `lib/ai/` |
 | Offline Storage & PWA | Dexie (IndexedDB), web manifest, build-versioned service worker | `lib/database.ts`, `public/manifest.webmanifest`, `scripts/sw.mjs`, `scripts/verify-worker.mjs` |
 | Verification | `tsx` + `node:test`, Playwright Core, axe-core, Python fixtures (Pillow / ReportLab) | `tests/` |
 
 ### Project Structure
 
 ```text
-app/                App Router layout, styles, landing entry, and /api/gemini route
-components/         Workspace shell, uploader, preview, reader, insights, settings, UI primitives
-lib/                Local extraction, analysis, layout, IndexedDB storage, example notice, and AI client/provider
+app/                App Router layout, styles, landing entry and server routes
+components/         Upload, reader, evidence, opportunities, planner, settings and sync controls
+lib/                Extraction, local analysis, research, storage, reconciliation and integrations
+docs/               Account setup, privacy boundaries, verification and public sources
 public/             Committed brand mark, manifest, hero image (engine/, icons, and sw.js generated on build)
 scripts/            Asset copy + icon generation, service worker versioning, and build verification
 tests/              Unit tests and isolated Chromium UI, extraction, provider, responsive, and install checks
@@ -123,30 +128,21 @@ Open [http://127.0.0.1:3210](http://127.0.0.1:3210).
 
 ---
 
-## Gemini Provider Setup
+## Privacy and release requirements
 
-A server API key is **optional**.
-
-- **Public demo** — Leave `GEMINI_API_KEY` unset. Choose **Use my Gemini API key** beside the uploader or in the Gemini consent dialog. The same control is available in **Settings**. **Test connection** checks model access through the server without sending the document. Only a successful test activates the key. Use HTTPS or localhost. The key stays in tab memory until reload, tab close or **Clear key**.
-- **Speed and quota** — Image recognition runs on the device. An API key has no effect on that step. Google applies [Gemini rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) per project. A key for a separate project uses that project's quota. Response times still vary, and the server's request limit still applies.
-- **Private server / local `.env.local`:** Set `GEMINI_API_KEY` via your hosting provider's secret settings or an ignored `.env.local` file. Optionally set `GEMINI_MODEL` to another structured-output Gemini model (default: `gemini-3.5-flash-lite`).
-
-### Security & Privacy Notes
-
-- Never prefix API keys with `NEXT_PUBLIC_`, and never place keys in URLs, screenshots, issues, test fixtures, or Git.
-- A server key on a public deployment lets visitors spend your quota. Add provider spending limits and proper rate/access controls before exposing one; the built-in in-memory throttle (`12` requests per minute per instance) only limits individual server instances.
-- `/api/gemini` accepts explicit same-origin `POST` requests with `x-noticelens: consent` and caps request payloads at `650,000` bytes.
-- Analysis and Q&A send all extracted pages; translation sends the selected text (chunked up to `12,000` characters per request). Text—and the session key, if supplied—is forwarded through the server to Google and processed under Google's terms. Keep sensitive or confidential documents local.
-- There is no AI provider fallback, document synchronization or upload queue. Only the optional alarm schedule updates in the background. To add another backend, implement the `Provider` interface in [lib/ai/provider.ts](lib/ai/provider.ts). This release does not connect to Ollama.
-
----
+- The guest workflow, evidence, comparisons, roadmap, reading guide and public-source research need no cloud AI credential. There is no automatic provider fallback.
+- **Student release blocker.** The inherited Gemini integration has been retained. [Google’s Gemini API terms](https://ai.google.dev/gemini-api/terms#age-requirements) require users to be at least 18 and prohibit API clients directed toward or likely to be accessed by minors. Do not make that integration available in a student deployment, including through personal keys. This upgrade adds no Gemini Search grounding. Resolve the inherited provider exposure before a public student launch.
+- Existing cloud AI features involve sending extracted content to an external service with consent. Existing saved explanations and translations remain readable locally. Never put secrets in client code, URLs, service worker caches, IndexedDB or version control.
+- Public research and Google Search are separate, explicit actions. The provider lookup takes a fixed page ID. A Google search sends the chosen query to Google when opened. Review the terms for private details first.
+- Optional Google sign-in uses Firebase Authentication. Linking a notice sends its extracted text and selected work, including answers and research, to that account. Original file backup is a separate choice. Review [setup, isolation, conflict handling and deletion](docs/accounts.md).
+- Guest records are local to one browser profile and origin. A shared profile can expose saved data. Site-data clearing, private browsing or eviction can remove it. Keep a separate copy of important originals.
 
 ## Evidence Rules & Known Limitations
 
-- **Local extraction is pattern-based:** Dates, requirements, instructions, and terms are matched heuristically. An absent finding does not mean a document lacks a requirement—always compare with the displayed source.
-- **Grounded AI still needs review:** Gemini responses pass Zod validation, exact page-and-quote checks (whitespace-normalized), and numeric/date/entity anchoring. Unsupported values are stripped and inconsistent prose is rejected, but explanations, eligibility notes, and translations still require human verification.
-- **Reflowed vs. original view:** Highlighting works on reflowed extracted text; switch to **Original** to inspect PDF columns, unusual fonts, tables, line wrapping, or OCR results.
-- **No automatic calendar conversion:** Dates remain as written. Ethiopian calendar dates (`ዓ.ም` / `E.C.` / Ge'ez months), missing years, ambiguous numeric dates, and tentative phrasing are flagged for review. **Overview** displays only clearly dated future Gregorian deadline candidates.
+- Extraction and plain-language guides use conservative patterns. They can miss conditions or misread a scan. A missing finding never establishes eligibility. The guide only simplifies recognized sentences. Section drafts are limited to common phrases and are editable. Check the original before relying on any translation, excerpt or prior AI explanation.
+- Highlighting uses reflowed text. Switch to **Original** to inspect PDF columns, unusual fonts, tables, line wrapping or OCR errors. On another device, the original file is available only if you selected file backup and the download finished.
+- Ethiopian calendar dates, missing years, ambiguous numeric dates and tentative dates stay unconverted. Check the date, calendar and cutoff time with the provider. Differing deadlines can refer to separate application rounds.
+- The first download of OCR language files, new online lookups, sign-in and synchronization need a connection. Previously saved data and locally available OCR resources work offline. Signed-in changes to linked records wait for a connection. A conflict requires an explicit choice.
 - **Input limits:**
   - Formats: PDF, JPEG/JPG, PNG (verified by magic bytes, extension, and MIME type)
   - File size: **12 MiB** max
@@ -154,44 +150,45 @@ A server API key is **optional**.
   - Images: **24 megapixels** max and **12,000 px** max edge
   - Extracted text: **120,000 characters** max
   - OCR pages with confidence below `30` are treated as unreadable/empty text.
-- **Browser storage & offline caveats:** Only explicitly saved copies are stored in IndexedDB for the current browser profile and origin. Deleting a copy removes it and its derivatives from that profile without touching your original file. Clearing site data, private browsing, or storage eviction can remove saved copies. First-time OCR on a new device requires downloading the bundled language files, and AI calls always require internet access.
-
----
 
 ## Verification
 
-Run type checking and unit tests (evidence grounding, dates, Zod validation, provider errors, and SDK transport):
+Use Node 24. TypeScript and local tests cover evidence, eligibility, dates, translations, sync, source parsing and validation. The optional network test below is separate.
 
 ```powershell
 npm.cmd run typecheck
-npm.cmd test
+npm.cmd run test:local
+npm.cmd audit
 ```
 
-Run the isolated Chromium browser checks against a running production server (`http://127.0.0.1:3210` by default). To generate the Windows fixtures, install Python with Pillow and ReportLab (using Windows Arial and Nyala fonts):
+With a production server at `http://127.0.0.1:3210`, generate the fictional Windows fixtures using Python, Pillow, ReportLab, Arial and Nyala. Tests use isolated Chrome profiles.
 
 ```powershell
 python tests/fixtures.py
-npm.cmd run test:landing
-npm.cmd run test:reminders
-npm.cmd run test:background
-npm.cmd run test:extraction
-npm.cmd run test:screenshots
+npm.cmd run test:opportunities
 npm.cmd run test:ui
-npm.cmd run test:provider
+npm.cmd run test:extraction
+npm.cmd run test:landing
 npm.cmd run test:responsive
 npm.cmd run test:large-text
+npm.cmd run test:reminders
+npm.cmd run test:background
 npm.cmd run test:install
+node tests/planner.mjs
+node tests/theme.mjs
+node tests/video.mjs
 ```
 
-- Browser tests assume no server key is set. `test:provider` and `test:screenshots` intercept Gemini calls only inside the isolated test browser. The screenshot test uses real local OCR on generated light and dark images, with no personal files or API key required.
-- `test:install` uses a separate Chrome profile and uninstalls its test app afterward.
-- Override `CHROME_PATH` to use a different Chromium binary or `BASE_URL` to target another origin. Generated fixtures and test profiles are excluded from Git and deployment.
-
----
+- `test:opportunities` includes guest edits, a two-page Amharic document, conflicting dates, citations, large text and a Dexie v4 upgrade. `test:install` installs, closes, relaunches offline and uninstalls a test PWA.
+- `npm run test:live-research` is an optional internet check. It reads real provider pages through the local route and verifies manual selection, replacement, failure handling and offline retrieval. Provider pages can change or be unavailable.
+- `npm run test:cloud` needs the [Firebase emulators and a separate local build](docs/accounts.md#local-verification). It uses synthetic users. A production Firebase deployment needs a separate authorization and consent review.
+- Use `CHROME_PATH` to select a Chromium binary or `BASE_URL` to select a local test origin. Keep generated fixtures, browser profiles and secrets out of source control.
 
 ## Deployment
 
-Deploy with the **Next.js** framework preset and `npm run build`. The build script runs:
+Before any student deployment, resolve the [provider release blocker](#privacy-and-release-requirements), check the privacy notice, verify the Firebase project and review its deployed rules if sync is enabled. Never deploy emulator mode. An app build does not publish Firebase rules.
+
+For an approved release, use the existing Vercel project with the **Next.js** framework preset, Node 24, `npm ci` and `npm run build`. Review a private HTTPS preview first. Check installability, an offline restart, the online source lookup and optional sign-in on its actual domain before promoting it.
 
 1. `scripts/assets.mjs` — copies PDF.js/Tesseract assets, language data, and license files into `public/engine/` and generates app icons.
 2. `next build --webpack` — builds the Next.js application.
