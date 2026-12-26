@@ -100,6 +100,30 @@ function blocks(lines: Line[], size: number): Line[][] {
   return [lines]
 }
 
+// Abbreviations inside a date are not sentence boundaries. Keep a
+// parenthesized second calendar next to the date it verifies.
+export function dateContinuation(left: string, right: string) {
+  return (
+    (/\b(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.$/i.test(left) &&
+      /^\d{1,2}\b/.test(right)) ||
+    (/(?:\b\d{4}|\b[EG]\.?\s*C\.?|ዓ\.?ም\.?|እ\.?ኤ\.?አ\.?)$/i.test(left) &&
+      /^[([]\s*(?:\d|[\p{L}]+\s+\d)/u.test(right))
+  )
+}
+
+// Without coordinates (pastes and OCR), allow only strong linguistic
+// continuations within a paragraph. Preserve all original source whitespace.
+export function textContinuation(left: string, right: string) {
+  if (marker.test(right) || section.test(right) || section.test(left)) return false
+  if (orphan.test(left)) return true
+  if (/[.!?።;]$/.test(left)) return false
+  return (
+    softEnd.test(left) ||
+    /^(?:of|and|or|in|to|with|for|from|by|across|including)\b/.test(right) ||
+    (/\b(?:grade|gpa|average|score|minimum|maximum|at least)$/i.test(left) && /^\d/.test(right))
+  )
+}
+
 function continues(prev: Line, line: Line, start: Line) {
   const size = Math.max(prev.size, line.size),
     gap = (prev.y - line.y) / size
@@ -117,7 +141,7 @@ function continues(prev: Line, line: Line, start: Line) {
     section.test(line.text)
   )
     return false
-  if (orphan.test(prev.text)) return true
+  if (orphan.test(prev.text) || dateContinuation(prev.text, line.text)) return true
   if (/[.!?።;]$/.test(prev.text) && !/\b(?:Mr|Dr|min|e\.g|No)\.$/i.test(prev.text)) return false
   if (/[:፡]$/.test(prev.text))
     return (

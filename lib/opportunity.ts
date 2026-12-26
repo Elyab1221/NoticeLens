@@ -42,13 +42,7 @@ export function institutionOf(n: Notice) {
 }
 export function applicationDates(n: Notice) {
   const values = new Map<string, Fact>()
-  for (const f of n.facts)
-    if (
-      f.iso &&
-      isClosingDate(f) &&
-      compact(n.pages[f.page - 1]?.text || '').includes(compact(f.quote))
-    )
-      values.set(f.iso, f)
+  for (const f of n.facts) if (f.iso && isClosingDate(f, n)) values.set(f.iso, f)
   return [...values.values()].sort((a, b) => a.iso!.localeCompare(b.iso!))
 }
 export type Step = {
@@ -92,7 +86,7 @@ export function roadmap(n: Notice): Step[] {
       /\b(required|must|mandatory|shall|submit|bring|complete|apply|attach|upload|register|provide)\b|ይገባል|አለባቸው|ያቅርቡ|ያስገቡ|ይዘው ይምጡ|ይመዝገቡ/i.test(
         f.quote,
       )
-    const date = n.facts.find((d) => keyOf(d) === keyOf(f) && isClosingDate(d))
+    const date = n.facts.find((d) => keyOf(d) === keyOf(f) && isClosingDate(d, n))
     add({
       id: keyOf(f),
       fact: f,

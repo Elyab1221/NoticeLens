@@ -12,7 +12,7 @@ export function readingGuide(n: Notice, language: Language, disputed: boolean) {
   for (const kind of ['eligibility', 'document', 'instruction', 'date']) {
     for (const fact of n.facts) {
       if (fact.kind !== kind || support(fact, n) !== 'direct' || seen.has(keyOf(fact))) continue
-      if (kind === 'date' && !isClosingDate(fact)) continue
+      if (kind === 'date' && !isClosingDate(fact, n)) continue
       if (disputed && dateMatches(fact.quote).length) continue
       const original = compact(fact.quote)
       const other = localDraft(original)

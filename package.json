@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "test:local": "tsx --test tests/account-config.test.ts tests/analysis.test.ts tests/background.test.ts tests/cloud.test.ts tests/opportunity.test.ts tests/planner.test.ts tests/public-pages.test.ts tests/quality.test.ts tests/reminders.test.ts tests/research.test.ts tests/student.test.ts tests/timeline.test.ts",
+    "test:qa": "node tests/navigation.mjs && node tests/deadline-flow.mjs && node tests/paste.mjs && node tests/polish.mjs",
     "test:opportunities": "node tests/opportunities.mjs && node tests/timeline.mjs && node tests/research.mjs && node tests/student.mjs && node tests/upgrade.mjs",
     "test:live-research": "node tests/live-research.mjs",
     "test:cloud": "node tests/cloud-rules.mjs && node tests/cloud.mjs",

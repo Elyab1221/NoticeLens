@@ -70,7 +70,7 @@ function useSchedule(items: Notice[], loaded: boolean, online: boolean) {
   const today = localDay(new Date(clock))
   const clockReady = clock > 0
   const dates = useMemo(
-    () => (clockReady && receipts !== undefined ? deadlinesFor(items, today, receipts) : []),
+    () => (clockReady && receipts ? deadlinesFor(items, today, receipts) : []),
     [items, today, clockReady, receipts],
   )
   const hydrated = clock > 0 && loaded && Array.isArray(savedPlans) && receipts !== undefined
@@ -161,7 +161,7 @@ function useSchedule(items: Notice[], loaded: boolean, online: boolean) {
     sync,
     retry: () => retry((v) => v + 1),
     save,
-    error,
+    error: receipts === null ? 'storage' : error,
     permission,
     setPermission,
     active,

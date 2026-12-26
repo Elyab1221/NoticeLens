@@ -1,4 +1,5 @@
 import { detect, dateMatches, compact, isInstitutionHeading } from './analysis'
+import { readDates } from './calendar-dates'
 
 const terms = [
   ['eligibility', 'ብቁነት'],
@@ -44,9 +45,7 @@ function translateLine(text: string) {
   const line = compact(text).replace(/[.።]$/, '')
   // Copy a standalone institution heading verbatim in a translated section.
   if (isInstitutionHeading(compact(text))) return compact(text)
-  const found = dateMatches(line)[0]
-  const era = found && line.slice(line.indexOf(found) + found.length).match(/^\s*ዓ\.?ም\.?/)?.[0]
-  const date = found && found + (era || '')
+  const date = readDates(line)[0]?.original
   if (date) {
     const token = line.replace(date, '@')
     if (/^(?:the )?(?:application )?deadline(?: is|:)? @$/i.test(token))

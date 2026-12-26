@@ -1,4 +1,4 @@
-import { suspiciousLayout } from './layout'
+import { dateContinuation, suspiciousLayout, textContinuation } from './layout'
 import type { Fact, Language, Notice, PageData } from './types'
 
 import { readDates, validatedDate } from './calendar-dates'
@@ -6,12 +6,26 @@ export { normalizeDate, dateMatches } from './calendar-dates'
 export const compact = (s: string) => s.replace(/\s+/g, ' ').trim()
 export const detect = (text: string): Language =>
   (text.match(/[\u1200-\u137f]/g)?.length || 0) > (text.match(/[a-z]/gi)?.length || 0) ? 'am' : 'en'
-export function splitSentences(text: string) {
-  return text
-    .replace(/\r/g, '')
-    .split(/(?:\n+|(?<=[.!?።])\s+)/u)
-    .map(compact)
-    .filter((x) => x.length > 2)
+export function splitSentences(text: string, wrapped = false) {
+  const parts = text.replace(/\r\n?/g, '\n').split(/(\n+|(?<=[.!?።])\s+)/u)
+  const lines: string[] = []
+  for (let i = 0; i < parts.length; i += 2) {
+    const line = compact(parts[i])
+    if (!line) continue
+    const last = lines.at(-1)
+    const gap = parts[i - 1] || ''
+    if (
+      last &&
+      last.length < 1200 &&
+      !/\n\s*\n/.test(gap) &&
+      (dateContinuation(last, line) ||
+        /^(?:\(?\d{1,3}|[a-z])\.$/i.test(last) ||
+        (wrapped && gap.includes('\n') && textContinuation(last, line)))
+    )
+      lines[lines.length - 1] = last + ' ' + line
+    else lines.push(line)
+  }
+  return lines.filter((x) => x.length > 2)
 }
 
 // Only recognize an organization on its own line. Preserve its spelling in
@@ -63,7 +77,8 @@ export function eligibilityContext(text: string) {
 export function analyzeLocal(pages: PageData[], file?: File): Notice {
   const text = pages.map((p) => p.text).join('\n')
   const lang = detect(text)
-  const lines = splitSentences(text)
+  const pageLines = pages.map((p) => splitSentences(p.text, !file || p.ocr))
+  const lines = pageLines.flat()
   const title =
     pages[0]?.heading ||
     lines.find(
@@ -83,7 +98,7 @@ export function analyzeLocal(pages: PageData[], file?: File): Notice {
   if (pages.some((page) => suspiciousLayout(page.text))) warnings.push('layout')
   pages.forEach((p, index) => {
     const seen = new Set<string>()
-    for (const quote of splitSentences(p.text)) {
+    for (const quote of pageLines[index]) {
       if (seen.has(quote)) continue
       seen.add(quote)
       if (facts.length >= 150) {
@@ -94,7 +109,9 @@ export function analyzeLocal(pages: PageData[], file?: File): Notice {
         /\b(optional|recommended|encouraged|may include|not (?:mandatory|required))\b|በፍላጎት|አማራጭ/i.test(
           quote,
         )
+      const matches = readDates(quote)
       const uncertain =
+        matches.some((date) => !validatedDate(date)) ||
         /\b(might|may be|unclear|possibly|not confirmed|if available|to be (announced|confirmed)|TBA|TBD|provisional|estimated|subject to change|do not|must not|not required|not eligible|except|unless|cancelled|extended from)\b|ሊሆን|አያስፈልግ|አይፈቀድም|አይችሉም|የለባቸውም|አይቀበልም/i.test(
           quote,
         ) ||
@@ -102,7 +119,6 @@ export function analyzeLocal(pages: PageData[], file?: File): Notice {
         (p.ocr && (p.confidence ?? 0) < 65)
       const add = (kind: Fact['kind'], value = quote, extra: Partial<Fact> = {}) =>
         facts.push({ kind, page: index + 1, quote, value, uncertain, optional, ...extra })
-      const matches = readDates(quote)
       for (const date of matches.slice(0, 6)) {
         const iso = validatedDate(date)
         add('date', date.original, { iso, uncertain: uncertain || !iso })

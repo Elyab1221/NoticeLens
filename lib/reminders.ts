@@ -66,8 +66,15 @@ export function localDay(now: Date) {
   ].join('-')
 }
 
-export function isClosingDate(f: Fact) {
+export function isClosingDate(f: Fact, notice: Notice) {
   if (f.kind !== 'date' || !f.iso || !f.quote.includes(f.value)) return false
+  const source = notice.pages[f.page - 1]
+  if (
+    !source ||
+    (source.ocr && (source.confidence ?? 0) < 65) ||
+    !compact(source.text).includes(compact(f.quote))
+  )
+    return false
   const reading = readingFor(f)
   if (!reading || validatedDate(reading) !== f.iso || (f.uncertain && reading.status !== 'paired'))
     return false
@@ -101,14 +108,7 @@ export function deadlinesFor(
     if (notice.id === 'example') continue
     for (const fact of notice.facts) {
       const iso = fact.iso
-      if (!iso || iso < today || !isClosingDate(fact)) continue
-      const source = notice.pages[fact.page - 1]
-      if (
-        !source ||
-        (source.ocr && (source.confidence ?? 0) < 65) ||
-        !compact(source.text).includes(compact(fact.quote))
-      )
-        continue
+      if (!iso || iso < today || !isClosingDate(fact, notice)) continue
       const key = notice.id + '/' + iso
       if (!dates.has(key))
         dates.set(key, { notice, fact, iso, key, rule: receipts?.get(ruleId(key))?.rule })

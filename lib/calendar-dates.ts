@@ -27,7 +27,7 @@ const gc =
     .replaceAll('DAY', day)
     .replaceAll('MONTH', month)
 const ec =
-  String.raw`(?<![a-z])(?:ET\s*[0-9፩-፼]{1,3}|[0-9፩-፼]{1,3}\s+ET)(?:\s*ቀን)?(?:,?\s*[0-9፩-፼]{4})?(?![\d፩-፼])|\b\d{4}(?=\s*(?:E\.?\s*C\.?(?![a-z])|ዓ\.?ም))`.replaceAll(
+  String.raw`(?<![a-z])(?:ET\s*[0-9፩-፼]{1,3}|[0-9፩-፼]{1,3}\s+ET)(?:\s*ቀን)?(?:[,፣]?\s*[0-9፩-፼]{4})?(?![\d፩-፼])|\b\d{4}(?=\s*(?:E\.?\s*C\.?(?![a-z])|ዓ\.?ም))`.replaceAll(
     'ET',
     et,
   )
@@ -35,7 +35,7 @@ const matcher = new RegExp('(?:' + gc + '|' + ec + ')', 'giu')
 const marker = new RegExp('^\\s*' + era, 'iu')
 const etParts = new RegExp('(' + et + ')', 'iu')
 const review =
-  /\b(?:tentative(?:ly)?|approximately|approximate|subject to change|estimated|to be confirmed|not confirmed|may change|provisional|unconfirmed|postponed|cancel(?:l)?ed|tbc|tbd|extended from)\b|በግምት|ተሰርዟል|ተራዝሟል/i
+  /\b(?:tentative(?:ly)?|approximately|approximate|subject to change|estimated|to be confirmed|not confirmed|may change|provisional|unconfirmed|postponed|cancel(?:l)?ed|tbc|tbd|extended from|might|may be|unclear|possibly|if available|to be announced|tba|do not|must not|unless|no longer|superseded|withdrawn|not due|deadline (?:is |was )?not)\b|ሊሆን|በግምት|ተሰርዟል|ተራዝሟል/i
 export type DateStatus =
   | 'gregorian'
   | 'ethiopian'
@@ -129,10 +129,9 @@ function corresponding(iso: string, etRaw: string): boolean | undefined {
   }
 }
 function isPair(gap: string) {
-  return (
-    /^(?:\s*(?:G\.?\s*C\.?|Gregorian(?: calendar)?|እ\.?ኤ\.?አ\.?)?\s*[,=/[(፣]?\s*(?:equivalent to|corresponding to|Ethiopian calendar|E\.?C\.?)?\s*)$/i.test(
-      gap,
-    ) && gap.length < 60
+  if (gap.length >= 60) return false
+  return /^(?:\s*(?:G\.?\s*C\.?|Gregorian(?: calendar)?|እ\.?ኤ\.?አ\.?)?\s*[,=/[(፣]?\s*(?:equivalent to|corresponding to|Ethiopian calendar|E\.?C\.?)?\s*)$/i.test(
+    gap,
   )
 }
 
@@ -179,16 +178,20 @@ export function readDates(text: string): DateReading[] {
     for (const d of entries) if (d.status !== 'conflict') d.status = range ? 'range' : 'multiple'
   } else if (entries[0]) {
     // Incomplete endpoints such as "March 12–15, 2027" are not single dates.
-    const before = text.slice(0, found[0].start)
-    if (
-      /\b\d{1,2}\s*(?:[-–—]|to)\s*$/i.test(before) ||
-      /^\s*(?:[-–—]|to)\s*\d{1,2}\b/i.test(text.slice(found[0].end)) ||
-      /\b(?:Jan\w*|Feb\w*|Mar\w*|Apr\w*|May|Jun\w*|Jul\w*|Aug\w*|Sep\w*|Oct\w*|Nov\w*|Dec\w*)\s+\d{1,2}\s*[-–—]\s*\d/i.test(
-        text,
-      )
-    )
-      entries[0].status = 'range'
-    else if (review.test(text)) entries[0].status = 'tentative'
+    const entry = entries[0]
+    const start = found[0].start
+    const prefix = text
+      .slice(0, start)
+      .match(/\b\d{1,2}(?:st|nd|rd|th)?\s*(?:[-–—]|to|through)\s*$/i)?.[0]
+    const suffix = text
+      .slice(start + entry.original.length)
+      .match(
+        /^\s*(?:[-–—]|to|through)\s*\d{1,2}(?:st|nd|rd|th)?\b(?!:\d|\s*[ap]\.?m\b)(?:,?\s+\d{4})?/i,
+      )?.[0]
+    if ((prefix || suffix) && entry.status !== 'conflict') {
+      entry.status = 'range'
+      entry.original = (prefix || '') + entry.original + (suffix || '')
+    } else if (review.test(text) && entry.status !== 'conflict') entry.status = 'tentative'
   }
   return entries
 }
@@ -245,7 +248,7 @@ export function reconcileDates(notice: import('./types').Notice) {
     const d = readingFor(f)
     if (!d?.ethiopian || !d.gregorian) return [f]
     const page = notice.pages[f.page - 1]
-    if (!page || !page.text.includes(f.quote)) return [f]
+    if (!page || !page.text.replace(/\s+/g, ' ').includes(f.quote.replace(/\s+/g, ' '))) return [f]
     const key = JSON.stringify([f.page, f.quote, d.original])
     if (seen.has(key)) {
       changed = true

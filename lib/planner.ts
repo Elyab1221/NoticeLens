@@ -246,7 +246,13 @@ export function parseDraft(source: string, now = new Date()) {
   const dateSource = dates.some(
     (d) => d.ethiopian || ['range', 'multiple', 'tentative'].includes(d.status),
   )
-    ? matches.join(' · ').slice(0, 500)
+    ? (dates[0].status === 'range'
+        ? text.slice(
+            text.indexOf(matches[0]),
+            text.lastIndexOf(matches[matches.length - 1]) + matches[matches.length - 1].length,
+          )
+        : matches.join(' · ')
+      ).slice(0, 500)
     : undefined
   return {
     title: (title || compact(first)).slice(0, 120),

@@ -1,13 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readRuns } from '../lib/layout'
 import { analyzeLocal } from '../lib/analysis'
-import { criteriaFor } from '../lib/eligibility'
-import { parseDraft } from '../lib/planner'
-import { timelineFor } from '../lib/timeline'
-import { deadlinesFor } from '../lib/reminders'
+import { alarmPlan } from '../lib/background-reminders'
+import { localDraft, validateTranslation } from '../lib/bilingual'
+import { readDates, reconcileDates, validatedDate } from '../lib/calendar-dates'
+import { readableBytes } from '../lib/database'
+import { compare, criteriaFor } from '../lib/eligibility'
+import { support, uniquePassages } from '../lib/evidence'
+import { readRuns } from '../lib/layout'
 import { applicationDates } from '../lib/opportunity'
-import { support } from '../lib/evidence'
+import { parseDraft } from '../lib/planner'
+import { reminderCalendar } from '../lib/reminder-calendar'
+import { deadlinesFor, defaultReminders, ruleId, schedule } from '../lib/reminders'
+import { timelineFor } from '../lib/timeline'
 
 const run = (str: string, x: number, y: number, width = str.length * 5) => ({
   str,
@@ -104,9 +109,6 @@ test('paired dates reach the planner, evidence and tracker as a single event', (
   assert.equal(draft.title, 'Ethiopian Stem Scholarship 2027')
   assert.equal(draft.date, '2027-03-15')
 })
-import { readDates, validatedDate, reconcileDates } from '../lib/calendar-dates'
-import { uniquePassages } from '../lib/evidence'
-import { compare } from '../lib/eligibility'
 test('date formats are unambiguous and dual dates agree across the short month and new year', () => {
   for (const [raw, iso] of [
     ['15/03/2027', '2027-03-15'],
@@ -169,9 +171,6 @@ test('legacy matches preserve quotes and page navigation while deduplicating evi
   assert.equal(support(facts[0], restored), 'direct')
   assert.equal(uniquePassages([{ ...facts[0], page: 2 }, ...facts], restored).length, 2)
 })
-import { defaultReminders, ruleId, schedule } from '../lib/reminders'
-import { alarmPlan } from '../lib/background-reminders'
-import { reminderCalendar } from '../lib/reminder-calendar'
 test('deadline overrides apply once across foreground, background and private calendar exports', () => {
   const n = doc('Learning grant\nDeadline: ' + pair + '.\nApply by 15 March 2027.')
   const rule = { days: [7, 1], time: '12:15', enabled: true }
@@ -205,4 +204,101 @@ test('deadline overrides apply once across foreground, background and private ca
   rules.clear()
   assert.equal(alarmPlan(get(), prefs, now).length, 3)
   assert.equal(alarmPlan(get(), { ...prefs, enabled: false }, now).length, 0)
+})
+
+test('do not split a paired date at an era, abbreviated month or wrapped parenthesis', () => {
+  for (const label of [
+    'Megabit 6, 2019 E.C. (15 March 2027)',
+    '15 March 2027 G.C. (Megabit 6, 2019 E.C.)',
+    'Mar. 15, 2027\n(Megabit 6, 2019 E.C.)',
+    '15 March 2027 (መጋቢት 6፣ 2019 ዓ.ም.)',
+  ]) {
+    const n = doc('Deadline: ' + label + '. Apply online.')
+    const d = n.facts.filter((f) => f.kind === 'date')
+    assert.equal(d.length, 1, label)
+    assert.equal(d[0].iso, '2027-03-15', label)
+    assert.equal(d[0].value, label.replace('\n', ' '), label)
+    assert.equal(deadlinesFor([n], '2026-01-01').length, 1, label)
+    assert.equal(n.facts.find((f) => f.kind === 'instruction')?.quote, 'Apply online.')
+  }
+  const line = 'Deadline: ' + pair + '.'
+  const am = localDraft(line)
+  assert.ok(am.includes(pair))
+  assert.ok(validateTranslation(line, am))
+})
+test('do not schedule tentative, negated or conflicting deadlines even in dual-calendar form', () => {
+  for (const text of [
+    'The deadline might be ' + pair,
+    'Deadline may be ' + pair,
+    'Do not apply by ' + pair,
+    'Deadline: 15 March 2027\n(Megabit 7, 2019 E.C.)',
+    'Deadline: 15 March 2027 G.C. (Megabit 7, 2019 E.C.)',
+    'Deadline: 15 March 2027 (መጋቢት 7፣ 2019 ዓ.ም.)',
+  ]) {
+    assert.equal(parseDraft(text).date, '', text)
+    assert.equal(deadlinesFor([doc(text)], '2026-01-01').length, 0, text)
+    assert.equal(applicationDates(doc(text)).length, 0, text)
+  }
+  const n = doc('Apply online before 03/04/2027.')
+  assert.deepEqual([...new Set(n.facts.map((f) => support(f, n)))], ['unclear'])
+})
+test('compressed ranges have no misleading title remnants or implied deadline', () => {
+  for (const range of ['March 2–15, 2027', '4–15 March 2027', 'March 2 through March 15, 2027']) {
+    const d = parseDraft('Booking. Deadline: ' + range)
+    assert.equal(d.title, 'Booking')
+    assert.equal(d.date, '')
+    assert.equal(d.dateSource, range)
+    assert.equal(readDates(d.dateSource)[0].status, 'range')
+  }
+})
+test('pasted wraps retain source, percentage and bullet boundaries', () => {
+  const text =
+    'Grade 12 scholarship announcement\nWe offer a scholarship\nof 5,000 ETB to outstanding Grade 11 and\nGrade 12 students across Ethiopia.\n• Minimum cumulative average of\n85% in Mathematics, Physics, and\nChemistry\n• Applicants must be Ethiopian citizens.\n\nSubmit an ID.'
+  const n = analyzeLocal([{ text, ocr: false }])
+  assert.equal(n.pages[0].text, text)
+  for (const line of [
+    offer,
+    '• ' + requirement,
+    '• Applicants must be Ethiopian citizens.',
+    'Submit an ID.',
+  ]) {
+    const f = n.facts.find((f) => f.quote === line)
+    assert.ok(f, line)
+    assert.equal(support(f, n), 'direct')
+  }
+})
+test('device storage units follow the UI language and retain fractional sizes', () => {
+  for (const [value, en, am] of [
+    [0, '0 B', '0 ባይት'],
+    [1024, '1 KB', '1 ኪሎባይት'],
+    [1536, '1.5 KB', '1.5 ኪሎባይት'],
+    [1048576, '1.0 MB', '1.0 ሜጋባይት'],
+  ] as const) {
+    assert.equal(readableBytes(value), en)
+    assert.equal(
+      readableBytes(value, (_, a) => a),
+      am,
+    )
+  }
+})
+
+test('low OCR and missing source passages cannot become tracked dates from a saved ISO', () => {
+  const n = doc('Apply online by ' + pair + '.')
+  for (const page of [
+    { ...n.pages[0], ocr: true, confidence: 46 },
+    { text: 'Unrelated page', ocr: false },
+  ]) {
+    const changed = { ...n, pages: [page] }
+    assert.equal(deadlinesFor([changed], '2027-01-01').length, 0)
+    assert.equal(applicationDates(changed).length, 0)
+  }
+  const preserved = { ...n, facts: n.facts.map((f) => ({ ...f, uncertain: true })) }
+  assert.equal(deadlinesFor([preserved], '2027-01-01').length, 1)
+})
+test('an explicit cutoff time is not a second date in a range', () => {
+  for (const suffix of [' — 17:30', ' - 5 pm']) {
+    const text = 'Deadline: March 15, 2027' + suffix
+    assert.equal(parseDraft(text).date, '2027-03-15')
+    assert.equal(deadlinesFor([doc(text)], '2027-01-01').length, 1)
+  }
 })

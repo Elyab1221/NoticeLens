@@ -71,7 +71,7 @@ export function timelineFor(notice: Notice) {
     if (seen.has(key)) continue
     seen.add(key)
     const iso = reading?.iso
-    const closing = isClosingDate(fact)
+    const closing = isClosingDate(fact, notice)
     const kind = closing ? 'deadline' : eventKind(quote)
     entries.push({
       source: 'document',

@@ -92,7 +92,7 @@ try {
   await page.getByRole('tab', { name: 'Translation' }).click()
   await page.locator('.passage-pair [lang=am] p').waitFor()
   await page.locator('.maker-story img').evaluate((img) => img.decode())
-  assert.match(await page.locator('.passage-pair [lang=am] p').innerText(), /15 March 2027/)
+  assert.match(await page.locator('.passage-pair [lang=am] p').innerText(), /15 ማርች 2027 እ\.ኤ\.አ\./)
   await page.getByRole('tab', { name: 'Checklist' }).click()
   await page.locator('.demo-task input').first().check()
   await page.getByRole('link', { name: 'Open in reader' }).click()
