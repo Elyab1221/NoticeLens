@@ -41,6 +41,8 @@ function transport() {
   const rows = new Map<string, Remote>()
   const files = new Map<string, File>()
   const api: Cloud = {
+    sameOrigin: false,
+    finishLogin: async () => ({}),
     hasStorage: true,
     subscribe: () => () => {},
     login: async () => {},

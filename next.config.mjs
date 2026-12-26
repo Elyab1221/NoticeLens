@@ -3,10 +3,13 @@ import { withWorkflow } from 'workflow/next'
 const emulating = process.env.NOTICELENS_EMULATORS === '1' && !process.env.VERCEL
 const firebaseProject = process.env.FIREBASE_PROJECT_ID || ''
 const cloud = emulating || /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(firebaseProject)
+// Serve Firebase's OAuth helper on the app origin for browsers that isolate
+// third-party storage. The destination is always the project's own host.
+const proxyAuth = cloud && !emulating && !!process.env.FIREBASE_AUTH_DOMAIN
 const frames = emulating
   ? 'http://127.0.0.1:9099'
   : cloud
-    ? `https://${firebaseProject}.firebaseapp.com https://accounts.google.com`
+    ? `'self' https://${firebaseProject}.firebaseapp.com https://accounts.google.com`
     : "'self'"
 const services = emulating
   ? ' http://127.0.0.1:9099 http://127.0.0.1:8080 http://127.0.0.1:9199 https://apis.google.com'
@@ -45,8 +48,22 @@ const config = {
     },
   },
   async headers() {
+    // The helper embeds its own same-origin iframe. Keep the app's DENY
+    // frame policy and CSP on all other routes.
     return [
-      { source: '/:path*', headers },
+      { source: proxyAuth ? '/:path((?!__/auth/).*)' : '/:path*', headers },
+      ...(proxyAuth
+        ? [
+            {
+              source: '/__/auth/:path*',
+              headers: [
+                { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
+                { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+                { key: 'Referrer-Policy', value: 'no-referrer' },
+              ],
+            },
+          ]
+        : []),
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, must-revalidate' }] },
     ]
   },

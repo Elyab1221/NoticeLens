@@ -3,10 +3,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, queueSelection, setting, setSetting } from '@/lib/database'
 import type { Cloud, Session } from '@/lib/cloud/firebase'
+import {
+  clearSignIn,
+  mayRestore,
+  pendingSignIn,
+  signInIssue,
+  type SignInIssue,
+} from '@/lib/cloud/sign-in'
 import type { Preferences, SyncIssue } from '@/lib/cloud/model'
 import { reconcile, eraseRemote, issueOf, type Decision } from '@/lib/cloud/sync'
 
-type AccountIssue = SyncIssue | 'signin' | 'configuration' | 'storage' | 'domain'
+type AccountIssue = SyncIssue | SignInIssue | 'storage' | 'logout'
 export function useAccount(online: boolean, settings: boolean) {
   const [viewer, setViewer] = useState('')
   const [session, setSession] = useState<Session | null>(null)
@@ -20,10 +27,23 @@ export function useAccount(online: boolean, settings: boolean) {
   const [erased, setErased] = useState(false)
   const [retry, refresh] = useState(0)
   const active = useRef(false)
+  const leaving = useRef(false)
   const rerun = useRef(false)
   const uid = session?.uid || viewer
   useEffect(() => {
     setViewer(setting('viewer'))
+    if (pendingSignIn() && !location.hash) location.replace('#settings')
+    // Back can restore the sign-in page from the browser's page cache,
+    // including the busy state from when the navigation began.
+    const restored = (event: PageTransitionEvent) => {
+      if (!event.persisted || !leaving.current) return
+      leaving.current = false
+      clearSignIn()
+      setBusy(false)
+      fail('cancelled')
+    }
+    window.addEventListener('pageshow', restored)
+    return () => window.removeEventListener('pageshow', restored)
   }, [])
   // An offline sign-out can happen before the SDK loads. Hide the copy
   // immediately in every tab and discard any old session on reconnect.
@@ -33,7 +53,7 @@ export function useAccount(online: boolean, settings: boolean) {
       if (!uid || event.newValue === uid) return
       setSession(null)
       setViewer('')
-      if (cloud) void cloud.logout().catch(() => fail('signin'))
+      if (cloud) void cloud.logout().catch(() => fail('logout'))
     }
     window.addEventListener('storage', syncTabs)
     return () => window.removeEventListener('storage', syncTabs)
@@ -66,23 +86,37 @@ export function useAccount(online: boolean, settings: boolean) {
   }, [initialize, online, cloud, retry])
   useEffect(() => {
     if (!cloud) return
-    let restoring = true
-    return cloud.subscribe((user) => {
-      if (restoring && user && user.uid !== setting('viewer')) {
-        restoring = false
-        void cloud.logout().catch(() => setState('failed'))
-        return
-      }
-      restoring = false
-      setState('available')
-      if (user) {
-        setViewer(user.uid)
-        setSetting('viewer', user.uid)
-      }
-      setSession(user)
-      completed(undefined)
-      fail(undefined)
-    })
+    let disposed = false
+    let unsubscribe: (() => void) | undefined
+    void cloud
+      .finishLogin()
+      .then((result) => {
+        if (disposed) return
+        let restoring = true
+        unsubscribe = cloud.subscribe((user) => {
+          const first = restoring
+          restoring = false
+          if (first && user && !mayRestore(user.uid, setting('viewer'), result)) {
+            void cloud.logout().catch(() => setState('failed'))
+            return
+          }
+          setState('available')
+          if (user) {
+            setViewer(user.uid)
+            setSetting('viewer', user.uid)
+          }
+          setSession(user)
+          completed(undefined)
+          fail(first && !user ? result.issue : undefined)
+        })
+      })
+      .catch(() => {
+        if (!disposed) setState('failed')
+      })
+    return () => {
+      disposed = true
+      unsubscribe?.()
+    }
   }, [cloud])
   const data = useLiveQuery(async () => {
     if (!uid) return []
@@ -136,15 +170,17 @@ export function useAccount(online: boolean, settings: boolean) {
       window.removeEventListener('focus', pull)
     }
   }, [session, online, queue, run, retry, settings])
-  async function login() {
-    if (!cloud || active.current || !online) return
+  async function login(inTab: boolean) {
+    if (!cloud || active.current || busy || !online || leaving.current) return
+    leaving.current = inTab && cloud.sameOrigin
     setBusy(true)
     fail(undefined)
     setErased(false)
     try {
-      await cloud.login()
+      await cloud.login(inTab)
     } catch (e) {
-      fail((e as { code?: string })?.code === 'auth/unauthorized-domain' ? 'domain' : 'signin')
+      leaving.current = false
+      fail(signInIssue(e))
     } finally {
       setBusy(false)
     }
@@ -161,7 +197,7 @@ export function useAccount(online: boolean, settings: boolean) {
       completed(undefined)
       return true
     } catch {
-      fail('signin')
+      fail('logout')
       return false
     }
   }
@@ -204,6 +240,7 @@ export function useAccount(online: boolean, settings: boolean) {
     last,
     erased,
     login,
+    sameOrigin: !!cloud?.sameOrigin,
     logout,
     erase,
     run,

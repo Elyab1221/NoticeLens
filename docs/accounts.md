@@ -21,7 +21,7 @@ The Firebase SDK manages browser session credentials. A local viewer marker keep
 
 ## Hosted NoticeLens
 
-On [NoticeLens](https://noticelens-psi.vercel.app/#settings), choose **Continue with Google** to connect an account or **Continue without an account** to stay on this device. Allow the Google sign-in popup for the NoticeLens domain if your browser blocks it.
+On [NoticeLens](https://noticelens-psi.vercel.app/#settings), choose **Continue with Google** to connect an account or **Continue without an account** to stay on this device. Google normally opens in the same tab and returns to Settings. To protect unsaved changes, NoticeLens uses a separate window when you have a draft. If your browser blocks that window, save the draft before trying again. You can also allow popups for the NoticeLens domain.
 
 The hosted app uses a Standard Firestore database in Frankfurt, Germany (`europe-west3`). Cloud records include extracted text and any application work you choose to sync. Original PDF and image backups are disabled on this deployment. Guest notices stay on the device until you explicitly select and confirm them for sync.
 
@@ -38,6 +38,7 @@ The hosted app uses a Standard Firestore database in Frankfurt, Germany (`europe
 | `FIREBASE_PROJECT_ID` | Firebase project ID |
 | `FIREBASE_APP_ID` | Web application ID |
 | `FIREBASE_WEB_API_KEY` | Dedicated [Firebase web client identifier](https://firebase.google.com/docs/projects/api-keys). Restrict it to the required Firebase APIs and approved app origins. Never reuse a server credential. |
+| `FIREBASE_AUTH_DOMAIN` | Optional exact production hostname without a scheme or port. Register it with Firebase Auth and authorize `https://<hostname>/__/auth/handler` with the Google OAuth client before enabling same-tab sign-in. Next.js routes `/__/auth/` to the project's own Firebase helper, following [Firebase's redirect guidance](https://firebase.google.com/docs/auth/web/redirect-best-practices). Hosts that do not match continue using the Firebase popup. Rebuild after changes. |
 | `FIREBASE_STORAGE_BUCKET` | Optional bucket name without protocol or path |
 
 `GET /api/account` returns only public web configuration with private, no-store headers. No service account or administrative credentials are required. Security rules enforce ownership on the service. The service worker excludes documents, credentials and API calls.

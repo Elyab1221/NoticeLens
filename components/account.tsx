@@ -13,10 +13,50 @@ import { readableBytes } from '@/lib/database'
 
 function issueLabel(issue: Account['issue'], t: T) {
   switch (issue) {
+    case 'popup-blocked':
+      return t(
+        'The browser blocked the sign-in window. Allow popups for NoticeLens or save your work and sign in here.',
+        'አሳሹ የመግቢያ መስኮቱን ከልክሏል። ለNoticeLens ብቅ ባይ መስኮቶችን ይፍቀዱ ወይም ሥራዎን አስቀምጠው እዚህ ይግቡ።',
+      )
+    case 'cancelled':
+      return t(
+        'Google sign-in was not completed. You can try again or continue as a guest.',
+        'በGoogle የመግባት ሂደቱ አልተጠናቀቀም። እንደገና ይሞክሩ ወይም እንደ እንግዳ ይቀጥሉ።',
+      )
+    case 'session-storage':
+      return t(
+        'Allow site data for NoticeLens in your browser so Google can complete sign-in.',
+        'በGoogle መግባት እንዲጠናቀቅ አሳሹ የNoticeLens ውሂብ እንዲያስቀምጥ ይፍቀዱ።',
+      )
+    case 'auth-network':
+      return t(
+        'Could not reach Google sign-in. Check your connection, save any drafts and reload NoticeLens.',
+        'ከGoogle የመግቢያ አገልግሎት ጋር መገናኘት አልተቻለም። ግንኙነትዎን ያረጋግጡ፣ ረቂቆችዎን አስቀምጠው NoticeLensን እንደገና ይክፈቱ።',
+      )
+    case 'configuration':
+      return t(
+        'Google sign-in is unavailable on this site. Please contact the site administrator.',
+        'በዚህ ጣቢያ በGoogle መግባት አይቻልም። የጣቢያውን አስተዳዳሪ ያነጋግሩ።',
+      )
+    case 'account-disabled':
+      return t(
+        'Sign-in is disabled for this account. Contact the site administrator.',
+        'ይህ መለያ እንዳይገባ ታግዷል። የጣቢያውን አስተዳዳሪ ያነጋግሩ።',
+      )
+    case 'rate-limited':
+      return t(
+        'Too many sign-in attempts. Wait a few minutes and try again.',
+        'ብዙ ጊዜ ለመግባት ሞክረዋል። ጥቂት ደቂቃዎች ቆይተው እንደገና ይሞክሩ።',
+      )
+    case 'logout':
+      return t(
+        'Sign-out did not finish. Try signing out again.',
+        'ከመለያዎ መውጣት አልተጠናቀቀም። እንደገና ይሞክሩ።',
+      )
     case 'signin':
       return t(
-        'Sign-in was cancelled or blocked. Allow the Google popup and try again.',
-        'መግባት አልተቻለም። የGoogle መስኮት እንዲከፈት ፍቀዱና እንደገና ይሞክሩ።',
+        'Google sign-in could not finish. Try again or continue as a guest.',
+        'በGoogle መግባት አልተጠናቀቀም። እንደገና ይሞክሩ ወይም እንደ እንግዳ ይቀጥሉ።',
       )
     case 'domain':
       return t(
@@ -117,18 +157,21 @@ export function AccountStatus({ account: a }: { account: Account }) {
 }
 export function AccountPanel({
   account: a,
+  unsaved,
   items,
   online,
   name,
   onExit,
 }: {
   account: Account
+  unsaved: boolean
   items: Notice[]
   online: boolean
   name: string
   onExit: () => void
 }) {
   const { t, language } = useLanguage()
+  const sameTab = a.sameOrigin && !unsaved
   const [ids, setIds] = useState<string[]>([])
   const [backup, setBackup] = useState(false)
   const [prefs, setPrefs] = useState(false)
@@ -249,11 +292,26 @@ export function AccountPanel({
           ) : (
             !online && <p>{t('Sign-in needs a connection.', 'ለመግባት በይነመረብ ያስፈልጋል።')}</p>
           )}
+          {online && a.state === 'available' && a.sameOrigin && (
+            <p className="subtle" role="status">
+              {a.busy
+                ? t('Opening Google…', 'Google በመክፈት ላይ…')
+                : sameTab
+                  ? t(
+                      'Google opens in this tab and brings you back to Settings.',
+                      'Google በዚህ ትር ይከፈታል፣ ከዚያም ወደ ቅንብሮች ይመልስዎታል።',
+                    )
+                  : t(
+                      'You have unsaved work. Google will open in a separate window. Save your work first to sign in here.',
+                      'ያልተቀመጠ ሥራ አለዎት። Google በሌላ መስኮት ይከፈታል። እዚህ ለመግባት ሥራዎን ቀድመው ያስቀምጡ።',
+                    )}
+            </p>
+          )}
           <div className="buttons">
             <Button
               variant="outline"
               disabled={!online || a.busy || a.state !== 'available'}
-              onClick={() => void a.login()}
+              onClick={() => void a.login(sameTab)}
             >
               {t('Continue with Google', 'በGoogle ይቀጥሉ')}
             </Button>
@@ -377,6 +435,14 @@ export function AccountPanel({
       {a.issue && (
         <p role="alert" className="caution">
           {issueLabel(a.issue, t)}
+          {!a.session &&
+            sameTab &&
+            online &&
+            ['signin', 'cancelled', 'auth-network'].includes(a.issue) && (
+              <Button variant="link" disabled={a.busy} onClick={() => void a.login(false)}>
+                {t('Try a separate window', 'በሌላ መስኮት ይሞክሩ')}
+              </Button>
+            )}
         </p>
       )}
       {a.uid && (

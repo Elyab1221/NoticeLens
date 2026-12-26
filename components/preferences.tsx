@@ -11,6 +11,7 @@ import type { Account } from './use-account'
 import type { Notice } from '@/lib/types'
 type SettingsProps = {
   account: Account
+  unsaved: boolean
   onExit: () => void
   name: string
   setName: (s: string) => void
@@ -18,7 +19,16 @@ type SettingsProps = {
   items: Notice[]
   ready: boolean
 }
-export function Settings({ account, onExit, name, setName, online, items, ready }: SettingsProps) {
+export function Settings({
+  account,
+  onExit,
+  name,
+  setName,
+  online,
+  items,
+  ready,
+  unsaved,
+}: SettingsProps) {
   const { t, language } = useLanguage()
   const [edit, change] = useState(name)
   useEffect(() => {
@@ -39,7 +49,11 @@ export function Settings({ account, onExit, name, setName, online, items, ready 
             : t('Preferences apply to this browser only.', 'ቅንብሮች ለዚህ አሳሽ ብቻ ናቸው።')}
         </p>
       </header>
-      <AccountPanel key={account.uid} {...{ account, items, online, name, onExit }} />
+      <AccountPanel
+        key={account.uid}
+        {...{ account, items, online, name, onExit }}
+        unsaved={unsaved || edit !== name}
+      />
       <section>
         <h2>{t('Your workspace', 'የሥራ ቦታዎ')}</h2>
         <form

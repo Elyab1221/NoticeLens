@@ -293,7 +293,7 @@ export function NoticeApp() {
               <SettingsInfo section={id} />
             ) : path === 'settings' ? (
               <Settings
-                {...{ name, setName, online, items, ready, account }}
+                {...{ name, setName, online, items, ready, account, unsaved }}
                 onExit={() => {
                   remove(undefined)
                   warn('')

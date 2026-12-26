@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GET } from '../app/api/account/route'
+import { mayRestore, signInIssue } from '../lib/cloud/sign-in'
 
 // Isolate generated, nonfunctional web client IDs inside this test worker.
 test('account bootstrap is uncached, excludes server credentials and fails closed on partial configuration', async () => {
@@ -8,6 +9,7 @@ test('account bootstrap is uncached, excludes server credentials and fails close
     'NOTICELENS_EMULATORS',
     'VERCEL',
     'FIREBASE_WEB_API_KEY',
+    'FIREBASE_AUTH_DOMAIN',
     'FIREBASE_PROJECT_ID',
     'FIREBASE_APP_ID',
     'FIREBASE_STORAGE_BUCKET',
@@ -41,6 +43,13 @@ test('account bootstrap is uncached, excludes server credentials and fails close
       authDomain: 'demo-students.firebaseapp.com',
       emulator: false,
     })
+    env.FIREBASE_AUTH_DOMAIN = 'app.example'
+    assert.equal((await call().json()).redirectDomain, 'app.example')
+    assert.equal((await call('preview.example').json()).redirectDomain, undefined)
+    assert.equal(
+      (await GET(new Request('http://app.example/api/account')).json()).redirectDomain,
+      undefined,
+    )
     env.FIREBASE_STORAGE_BUCKET = 'http://invalid'
     assert.equal(await call().json(), null)
   } finally {
@@ -49,4 +58,26 @@ test('account bootstrap is uncached, excludes server credentials and fails close
       else env[k] = before[k]
     }
   }
+})
+
+test('sign-in reports actionable problems without forwarding provider payloads', () => {
+  for (const [code, issue] of Object.entries({
+    'popup-blocked': 'popup-blocked',
+    'popup-closed-by-user': 'cancelled',
+    'unauthorized-domain': 'domain',
+    'network-request-failed': 'auth-network',
+    'web-storage-unsupported': 'session-storage',
+    'operation-not-allowed': 'configuration',
+    'too-many-requests': 'rate-limited',
+    unrecognized: 'signin',
+  }))
+    assert.equal(signInIssue({ code: 'auth/' + code, message: 'must not be shown' }), issue)
+  assert.equal(signInIssue(null), 'signin')
+})
+test('restoring a previous account needs a matching viewer or fresh verified result', () => {
+  assert.ok(mayRestore('u1', 'u1', {}))
+  assert.ok(mayRestore('u2', 'u1', { uid: 'u2' }))
+  assert.equal(mayRestore('u1', '', {}), false)
+  assert.equal(mayRestore('u1', '', { issue: 'cancelled' }), false)
+  assert.equal(mayRestore('u1', 'u2', { uid: 'u3' }), false)
 })

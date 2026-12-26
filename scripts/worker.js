@@ -155,6 +155,21 @@ self.addEventListener('fetch', (event) => {
     (async () => {
       const cache = await caches.open(CACHE)
       const cached = await cache.match(path)
+      // A user-requested refresh must be able to pick up changed sign-in
+      // headers. Keep the previous complete shell intact for offline launches.
+      if (shell && !u.search && cached && (req.cache === 'reload' || req.cache === 'no-cache')) {
+        try {
+          const fresh = await fetch(req)
+          if (
+            fresh.ok &&
+            !fresh.redirected &&
+            fresh.headers.get('content-type')?.includes('text/html')
+          )
+            return fresh
+        } catch {
+          // An offline reload still has the full installed app.
+        }
+      }
       if (cached) return cached
       const res = await fetch(req)
       if (res.status === 200 && !res.redirected && !u.search && path.startsWith('/engine/')) {

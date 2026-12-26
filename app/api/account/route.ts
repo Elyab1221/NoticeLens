@@ -2,7 +2,12 @@
 // signing secrets, host AI credentials or user data are part of this route.
 export const dynamic = 'force-dynamic'
 export function GET(request: Request) {
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(request.url).hostname)
+  const url = new URL(request.url)
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  const redirectDomain =
+    url.protocol === 'https:' && url.host === process.env.FIREBASE_AUTH_DOMAIN
+      ? url.host
+      : undefined
   const emulator = process.env.NOTICELENS_EMULATORS === '1' && local && !process.env.VERCEL
   const projectId = emulator ? 'demo-noticelens' : process.env.FIREBASE_PROJECT_ID
   const apiKey = emulator ? 'demo-web-client' : process.env.FIREBASE_WEB_API_KEY
@@ -26,6 +31,8 @@ export function GET(request: Request) {
           apiKey,
           appId,
           authDomain: projectId + '.firebaseapp.com',
+          // Cached releases still expect the original Firebase popup domain.
+          ...(!emulator && redirectDomain ? { redirectDomain } : {}),
           storageBucket,
           emulator,
         }

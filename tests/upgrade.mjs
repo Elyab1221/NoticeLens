@@ -143,7 +143,21 @@ try {
     stage: 'preparing',
     owner: undefined,
   })
+  // Simulate a cached shell from a release with old sign-in headers.
+  await p.evaluate(async () => {
+    const name = (await caches.keys()).find((k) => k.startsWith('notice-lens-shell-'))
+    const cache = await caches.open(name)
+    const shell = await cache.match('/')
+    const headers = new Headers(shell.headers)
+    headers.set('x-test-old-policy', '1')
+    await cache.put('/', new Response(await shell.blob(), { headers }))
+  })
+  const offlineShell = await p.reload()
+  assert.equal(offlineShell.headers()['x-test-old-policy'], '1')
   await c.setOffline(false)
+  const onlineShell = await p.reload()
+  assert.ok(onlineShell.ok())
+  assert.equal(onlineShell.headers()['x-test-old-policy'], undefined)
   assert.deepEqual(problems, [])
   assert.deepEqual(network, [])
   console.log(

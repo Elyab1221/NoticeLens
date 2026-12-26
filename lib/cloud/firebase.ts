@@ -4,6 +4,8 @@ import {
   browserSessionPersistence,
   connectAuthEmulator,
   GoogleAuthProvider,
+  getRedirectResult,
+  signInWithRedirect,
   initializeAuth,
   onAuthStateChanged,
   signInWithPopup,
@@ -28,10 +30,11 @@ import {
   ref,
   uploadBytes,
 } from 'firebase/storage'
+import { clearSignIn, markSignIn, pendingSignIn, signInIssue, type SignInReturn } from './sign-in'
 import { validateFile } from '../extract'
 import { Envelope, SyncError, type Remote } from './model'
 
-export type Config = FirebaseOptions & { emulator: boolean }
+export type Config = FirebaseOptions & { emulator: boolean; redirectDomain?: string }
 export type Session = { uid: string; email: string }
 let singleton: ReturnType<typeof create> | undefined
 export function connect(config: Config) {
@@ -40,8 +43,14 @@ export function connect(config: Config) {
 function create(config: Config) {
   // Surface sanitized errors in Settings. Never print provider payloads.
   setLogLevel('silent')
+  const { redirectDomain, ...options } = config
+  const sameOrigin =
+    !!redirectDomain &&
+    location.host === redirectDomain &&
+    (location.protocol === 'https:' || config.emulator)
+  if (sameOrigin) options.authDomain = redirectDomain
   const app =
-    getApps().find((x) => x.name === 'notice-account') || initializeApp(config, 'notice-account')
+    getApps().find((x) => x.name === 'notice-account') || initializeApp(options, 'notice-account')
   const auth = initializeAuth(app, {
     persistence: browserSessionPersistence,
   })
@@ -77,16 +86,41 @@ function create(config: Config) {
       if ((e as { code?: string }).code !== 'storage/object-not-found') throw new SyncError('file')
     }
   }
+  let completion: Promise<SignInReturn> | undefined
   return {
+    sameOrigin,
+    // Run once before subscribing so a new Google login isn't mistaken for
+    // a stale session after a previous offline sign-out.
+    finishLogin(): Promise<SignInReturn> {
+      if (!completion && sameOrigin && pendingSignIn()) {
+        completion = getRedirectResult(auth, browserPopupRedirectResolver)
+          .then((result): SignInReturn =>
+            result?.user ? { uid: result.user.uid } : { issue: 'cancelled' },
+          )
+          .catch((error: unknown): SignInReturn => ({ issue: signInIssue(error) }))
+          .finally(clearSignIn)
+      }
+      return completion ?? Promise.resolve({})
+    },
     hasStorage: !!storage,
     subscribe(callback: (s: Session | null) => void) {
       return onAuthStateChanged(auth, (user) =>
         callback(user ? { uid: user.uid, email: user.email || '' } : null),
       )
     },
-    async login() {
+    async login(inTab: boolean) {
       const provider = new GoogleAuthProvider()
       provider.setCustomParameters({ prompt: 'select_account' })
+      if (sameOrigin && inTab) {
+        markSignIn()
+        try {
+          await signInWithRedirect(auth, provider, browserPopupRedirectResolver)
+        } catch (error) {
+          clearSignIn()
+          throw error
+        }
+        return
+      }
       await signInWithPopup(auth, provider, browserPopupRedirectResolver)
     },
     logout: () => signOut(auth),
