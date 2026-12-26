@@ -330,7 +330,7 @@ export function DocumentUploader({ upload }: { upload: Upload }) {
           <div className="file-label">
             <h3>{file.name}</h3>
             <p className="subtle">
-              {readableBytes(file.size)}{' '}
+              {readableBytes(file.size, t)}{' '}
               {pdfCount ? ' · ' + pdfCount + ' ' + t('page(s)', 'ገጽ') : ''}
             </p>
             {!pdfCount && (

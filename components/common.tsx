@@ -9,7 +9,14 @@ import {
   AlertCircle,
   Landmark,
 } from 'lucide-react'
-import { createContext, useState, useContext, useRef, useEffect, type ReactNode } from 'react'
+import {
+  createContext,
+  useSyncExternalStore,
+  useContext,
+  useRef,
+  useEffect,
+  type ReactNode,
+} from 'react'
 import type { Fact, Language, T } from '@/lib/types'
 import { example } from '@/lib/example'
 import { Button } from './ui/button'
@@ -28,21 +35,27 @@ export function Brand() {
     </a>
   )
 }
+function themeChanges(refresh: () => void) {
+  const observer = new MutationObserver(refresh)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  return () => observer.disconnect()
+}
+const readTheme = () => document.documentElement.dataset.theme === 'dark'
 export function ThemeToggle() {
   const { t } = useLanguage()
-  const [dark, setDark] = useState(false)
-  useEffect(() => {
-    setDark(document.documentElement.dataset.theme === 'dark')
-  }, [])
+  const dark = useSyncExternalStore<boolean | null>(themeChanges, readTheme, () => null)
   useEffect(() => {
     if (dark === (document.documentElement.dataset.theme === 'dark'))
       document
         .querySelector('meta[name="theme-color"]')
         ?.setAttribute('content', dark ? '#101916' : '#faf9f4')
   }, [dark])
-  const label = dark
-    ? t('Switch to light mode', 'ወደ ብሩህ ገጽታ ቀይር')
-    : t('Switch to dark mode', 'ወደ ጨለማ ገጽታ ቀይር')
+  const label =
+    dark === null
+      ? t('Change theme', 'ገጽታ ይቀይሩ')
+      : dark
+        ? t('Switch to light mode', 'ወደ ብሩህ ገጽታ ቀይር')
+        : t('Switch to dark mode', 'ወደ ጨለማ ገጽታ ቀይር')
   return (
     <Button
       className="theme-toggle"
@@ -51,9 +64,8 @@ export function ThemeToggle() {
       aria-label={label}
       title={label}
       onClick={() => {
-        const theme = dark ? 'light' : 'dark'
+        const theme = readTheme() ? 'light' : 'dark'
         document.documentElement.dataset.theme = theme
-        setDark(!dark)
         try {
           localStorage.setItem('noticelens-theme', theme)
         } catch {

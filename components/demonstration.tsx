@@ -37,7 +37,7 @@ function describe(f: Fact, t: T) {
     return {
       icon: CalendarDays,
       label: t('Application deadline', 'የማመልከቻ መጨረሻ ቀን'),
-      value: f.value,
+      value: t(f.value, '15 ማርች 2027 እ.ኤ.አ.'),
     }
   if (f.kind === 'eligibility')
     return {
@@ -66,7 +66,7 @@ function taskName(f: Fact, t: T) {
   if (f.kind === 'instruction')
     return t(
       'Deliver the application to student affairs by 15 March 2027',
-      'እስከ 15 March 2027 ድረስ ማመልከቻውን ለተማሪዎች ጉዳይ ቢሮ ያድርሱ',
+      'እስከ 15 ማርች 2027 እ.ኤ.አ. ድረስ ማመልከቻውን ለተማሪዎች ጉዳይ ቢሮ ያድርሱ',
     )
   return t(
     'Prepare an academic transcript and one recommendation letter',
@@ -273,7 +273,7 @@ export function Demonstration({ checked, onCheck }: SampleProgress) {
               </div>
               <div className="passage-pair" aria-live="polite" aria-atomic="true">
                 <div lang="en">
-                  <h3>English</h3>
+                  <h3>{t('English', 'እንግሊዝኛ')}</h3>
                   <p>{fact.quote}</p>
                 </div>
                 <div lang="am">

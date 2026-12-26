@@ -1,4 +1,5 @@
 'use client'
+import { dateLocale, categoryName } from '@/lib/types'
 import { sourceReference } from '@/lib/types'
 import {
   GraduationCap,
@@ -89,7 +90,7 @@ export function AppShell({
           <ConnectionStatus online={online} />
           <a href="#settings">
             <HardDrive />
-            {readableBytes(bytes)} {t('on device', 'በመሣሪያዎ ላይ')}
+            {readableBytes(bytes, t)} {t('on device', 'በመሣሪያዎ ላይ')}
           </a>
           <small>
             {ready
@@ -147,7 +148,7 @@ export function NoticeListItem({
         <div>
           <h3>{n.title}</h3>
           <p>
-            {new Date(n.created).toLocaleDateString('en-GB', {
+            {new Date(n.created).toLocaleDateString(dateLocale(t), {
               day: 'numeric',
               month: 'short',
               year: 'numeric',
@@ -349,6 +350,7 @@ export function Library({
       [
         n.title,
         n.category,
+        categoryName(n.category, t),
         n.summary,
         n.original?.name,
         ...n.pages.map((p) => p.text),

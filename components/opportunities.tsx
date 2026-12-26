@@ -1,4 +1,5 @@
 'use client'
+import { dateLocale, categoryName } from '@/lib/types'
 import { deadlineConflict } from '@/lib/timeline'
 import { useState } from 'react'
 import { ArrowUpRight, CalendarDays, GraduationCap, Search } from 'lucide-react'
@@ -100,7 +101,7 @@ function OpportunityRow({
     <article className="opportunity-row">
       <header>
         <div className="meta">
-          {n.category}
+          {categoryName(n.category, t)}
           {owner && ' · ' + owner}
         </div>
         <h2>
@@ -110,7 +111,7 @@ function OpportunityRow({
         </h2>
         <p className="subtle">
           {t('Updated', 'የተዘመነው')}{' '}
-          {new Date(n.updated || n.created).toLocaleDateString('en-GB', {
+          {new Date(n.updated || n.created).toLocaleDateString(dateLocale(t), {
             day: 'numeric',
             month: 'short',
             year: 'numeric',
@@ -164,7 +165,7 @@ export function Opportunities({
     .filter(
       (n) =>
         (!stage || stage === (n.opportunity?.stage || 'saved')) &&
-        [n.title, n.category, institutionOf(n)].some((v) =>
+        [n.title, n.category, categoryName(n.category, t), institutionOf(n)].some((v) =>
           v?.toLowerCase().includes(query.toLowerCase().trim()),
         ),
     )

@@ -68,9 +68,10 @@ function useSchedule(items: Notice[], loaded: boolean, online: boolean) {
     return () => window.clearTimeout(timer)
   }, [clock])
   const today = localDay(new Date(clock))
+  const clockReady = clock > 0
   const dates = useMemo(
-    () => (clock && receipts !== undefined ? deadlinesFor(items, today, receipts) : []),
-    [items, today, !!clock, receipts],
+    () => (clockReady && receipts !== undefined ? deadlinesFor(items, today, receipts) : []),
+    [items, today, clockReady, receipts],
   )
   const hydrated = clock > 0 && loaded && Array.isArray(savedPlans) && receipts !== undefined
   const zoneOffset = new Date(clock).getTimezoneOffset()
@@ -93,7 +94,7 @@ function useSchedule(items: Notice[], loaded: boolean, online: boolean) {
     return () => {
       current = false
     }
-  }, [hydrated, online, language, prefs, dates, tasks, permission, zoneOffset, attempt])
+  }, [hydrated, online, language, prefs, dates, tasks, permission, zoneOffset, attempt, receipts])
 
   const { due, next } = useMemo(() => {
     const notices = schedule(dates, prefs, clock)
@@ -108,7 +109,16 @@ function useSchedule(items: Notice[], loaded: boolean, online: boolean) {
     (r) =>
       receipts !== undefined && !receipts?.get(r.receipt)?.dismissed && !hidden.includes(r.receipt),
   )
-  const unsent = active.filter((r) => !receipts?.get(r.receipt)?.sent)
+  const unsent = useMemo(
+    () =>
+      due.filter(
+        (r) =>
+          !hidden.includes(r.receipt) &&
+          !receipts?.get(r.receipt)?.dismissed &&
+          !receipts?.get(r.receipt)?.sent,
+      ),
+    [due, hidden, receipts],
+  )
 
   useEffect(() => {
     if (
@@ -124,7 +134,7 @@ function useSchedule(items: Notice[], loaded: boolean, online: boolean) {
         if (claimed.length) await notifyDevice(t, claimed)
       })
       .catch(() => report('device'))
-  }, [due, permission, prefs, receipts, error])
+  }, [unsent, permission, prefs, receipts, error, t])
 
   function save(settings: ReminderPreferences) {
     const normalized = reminderPreferences(JSON.stringify(settings))

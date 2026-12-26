@@ -143,10 +143,10 @@ export async function savedNotices(uid?: string) {
 }
 export const bytesOf = (n: Notice) =>
   (n.original?.size || 0) + new Blob([JSON.stringify({ ...n, original: undefined })]).size
-export function readableBytes(bytes: number) {
-  if (bytes < 1024) return bytes + ' B'
-  if (bytes < 1048576) return Math.ceil(bytes / 1024) + ' KB'
-  return (bytes / 1048576).toFixed(1) + ' MB'
+export function readableBytes(bytes: number, t: import('./types').T = (en) => en) {
+  if (bytes < 1024) return bytes + t(' B', ' ባይት')
+  if (bytes < 1048576) return Math.ceil(bytes / 1024) + t(' KB', ' ኪሎባይት')
+  return (bytes / 1048576).toFixed(1) + t(' MB', ' ሜጋባይት')
 }
 export function setting(key: string) {
   try {

@@ -31,7 +31,7 @@ import {
 import { calendarLabel, readDates } from '@/lib/calendar-dates'
 import { writeTask } from '@/lib/database'
 import { extract } from '@/lib/extract'
-import { localDay, reminderTime } from '@/lib/reminders'
+import { reminderTime } from '@/lib/reminders'
 import { taskCalendar } from '@/lib/reminder-calendar'
 import type { T } from '@/lib/types'
 import { Button } from './ui/button'

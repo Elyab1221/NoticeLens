@@ -2,6 +2,7 @@
 @source "../components";
 @source "../app";
 :root {
+  color-scheme: light;
   --bg: #faf9f4;
   --paper: #fffefa;
   --ink: #1f2b25;
@@ -109,6 +110,8 @@ svg.lucide {
   border: 1px solid transparent;
 }
 .btn.solid {
+  font-weight: 650;
+  transition-property: background-color, border-color;
   background: var(--pine);
   color: var(--on-accent, white);
   box-shadow: 0 2px 3px #1637280c;
@@ -138,6 +141,17 @@ svg.lucide {
   text-decoration: underline;
   text-underline-offset: 4px;
   padding: 8px 2px;
+}
+.btn:disabled,
+.btn:disabled:hover {
+  color: var(--muted);
+  background: var(--stone);
+  border-color: var(--line);
+  opacity: 1;
+}
+.btn:focus-visible {
+  outline: 3px solid var(--pine);
+  outline-offset: 3px;
 }
 .btn.lg {
   min-height: 52px;

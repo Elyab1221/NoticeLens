@@ -4,6 +4,7 @@ import { HardDrive, Download } from 'lucide-react'
 import { useLanguage, LanguageSwitcher } from './common'
 import { Button } from './ui/button'
 import { setSetting, bytesOf, readableBytes } from '@/lib/database'
+import { SettingsFooter } from './settings-info'
 import { ReminderSettings } from './reminder-settings'
 import { AccountPanel } from './account'
 import type { Account } from './use-account'
@@ -86,13 +87,25 @@ export function Settings({ account, onExit, name, setName, online, items, ready 
           <p role="status">{local}</p>
         </form>
       </section>
+      <section>
+        <h2>{t('Document reading', 'ሰነድ ማንበብ')}</h2>
+        <p>
+          {t(
+            'Student edition · Reading, passage search and translation drafts run on this device. Cloud AI and personal API keys are unavailable.',
+            'የተማሪዎች ስሪት · ማንበብ፣ ጽሑፍ መፈለግና የትርጉም ረቂቆች በዚህ መሣሪያ ይሠራሉ። የደመና AI እና የግል API ቁልፎች አይገኙም።',
+          )}
+        </p>
+      </section>
       <ReminderSettings />
       <section>
         <h2>{t('Offline reading', 'ያለ በይነመረብ ማንበብ')}</h2>
         <p className="note">
           <HardDrive />
-          {readableBytes(items.reduce((a, n) => a + bytesOf(n), 0))} ·{' '}
-          {t('Approximate document storage', 'ግምታዊ የሰነድ ማከማቻ')}
+          {readableBytes(
+            items.reduce((a, n) => a + bytesOf(n), 0),
+            t,
+          )}{' '}
+          · {t('Approximate document storage', 'ግምታዊ የሰነድ ማከማቻ')}
         </p>
         <p>
           {t(
@@ -135,6 +148,7 @@ export function Settings({ account, onExit, name, setName, online, items, ready 
         )}
         <p role="status">{install}</p>
       </section>
+      <SettingsFooter />
     </div>
   )
 }

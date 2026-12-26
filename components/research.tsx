@@ -1,4 +1,5 @@
 'use client'
+import { dateLocale } from '@/lib/types'
 import { useState } from 'react'
 import { ExternalLink, BookPlus, Search, Globe } from 'lucide-react'
 import {
@@ -289,7 +290,7 @@ export function Research({
                 <p className="subtle">
                   {s.origin === 'provider-page'
                     ? t('Provider page checked ', 'የተቋሙ ገጽ የታየው ') +
-                      new Date(s.added).toLocaleDateString()
+                      new Date(s.added).toLocaleDateString(dateLocale(t))
                     : s.type === 'provider'
                       ? t('Marked official by you', 'በእርስዎ ይፋዊ ተብሎ የተመደበ')
                       : s.type === 'third-party'

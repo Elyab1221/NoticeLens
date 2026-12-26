@@ -52,7 +52,7 @@ export function timelineFor(notice: Notice) {
   const entries: TimelineEvent[] = []
   const seen = new Set<string>()
   for (const fact of notice.facts) {
-    const { quote, value } = fact
+    const { quote } = fact
     if (
       fact.kind !== 'date' &&
       !(

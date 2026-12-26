@@ -10,6 +10,7 @@ import {
   ArrowUpRight,
   ArrowDown,
   CirclePlay,
+  LoaderCircle,
   Menu,
   Plus,
   Upload,
@@ -106,6 +107,7 @@ function VideoDemo() {
   const { language, t } = useLanguage()
   const [open, setOpen] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [buffering, setBuffering] = useState(false)
   const title = t('NoticeLens in 90 seconds', 'NoticeLens በ90 ሰከንዶች')
   return (
     <>
@@ -115,6 +117,7 @@ function VideoDemo() {
         aria-haspopup="dialog"
         onClick={() => {
           setFailed(false)
+          setBuffering(true)
           setOpen(true)
         }}
       >
@@ -153,25 +156,37 @@ function VideoDemo() {
             </div>
           </div>
         ) : (
-          <video
-            className="demo-video"
-            controls
-            playsInline
-            autoPlay
-            preload="metadata"
-            aria-label={title}
-            src="/noticelens-demo.mp4"
-            onError={() => setFailed(true)}
-          >
-            <track kind="captions" label="English" srcLang="en" src="/demo-en.vtt" />
-            <track
-              kind="subtitles"
-              label="አማርኛ"
-              srcLang="am"
-              src="/demo-am.vtt"
-              default={language === 'am'}
-            />
-          </video>
+          <div className="demo-player">
+            <video
+              className="demo-video"
+              controls
+              playsInline
+              autoPlay
+              preload="metadata"
+              aria-label={title}
+              src="/noticelens-demo.mp4"
+              onWaiting={() => setBuffering(true)}
+              onLoadedData={() => setBuffering(false)}
+              onCanPlay={() => setBuffering(false)}
+              onPlaying={() => setBuffering(false)}
+              onError={() => setFailed(true)}
+            >
+              <track kind="captions" label="English" srcLang="en" src="/demo-en.vtt" />
+              <track
+                kind="subtitles"
+                label="አማርኛ"
+                srcLang="am"
+                src="/demo-am.vtt"
+                default={language === 'am'}
+              />
+            </video>
+            {buffering && (
+              <div className="demo-buffer" role="status">
+                <LoaderCircle aria-hidden="true" />
+                <span className="sr-only">{t('Loading demo…', 'ማሳያውን በመጫን ላይ…')}</span>
+              </div>
+            )}
+          </div>
         )}
         <p className="sr-only">
           {t(

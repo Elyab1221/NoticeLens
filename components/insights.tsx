@@ -1,5 +1,5 @@
 'use client'
-import { sourceReference } from '@/lib/types'
+import { sourceReference, languageName } from '@/lib/types'
 import { CalendarDays, ChevronRight, CheckCircle2, CircleAlert, FileSearch } from 'lucide-react'
 import { useState } from 'react'
 import { SectionTranslation } from './section-translation'
@@ -368,7 +368,7 @@ export function TranslationPanel({
         )}
       <div className="translation">
         <h3>
-          {part.label} · {am ? 'አማርኛ' : 'English'}
+          {part.label} · {languageName(am ? 'am' : 'en', t)}
         </h3>
         <p className="translated" lang={am ? 'am' : 'en'}>
           {part.text || t('No text on this page.', 'በዚህ ገጽ ላይ ጽሑፍ የለም።')}
@@ -381,7 +381,7 @@ export function TranslationPanel({
                 : tr.by === 'student'
                   ? t('My translation', 'የእኔ ትርጉም')
                   : 'Gemini'}{' '}
-              · {tr.target === 'am' ? 'አማርኛ' : 'English'}
+              · {languageName(tr.target, t)}
             </h3>
             <p className="translated" lang={tr.target}>
               {tr.translated}

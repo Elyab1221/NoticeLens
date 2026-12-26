@@ -17,6 +17,7 @@ import { saveNotice, deleteNotice, savedNotices, setting, setSetting } from '@/l
 import { Reader } from './workspace'
 import { useAccount } from './use-account'
 import { AccountStatus } from './account'
+import { SettingsInfo } from './settings-info'
 import { Settings } from './preferences'
 import { ReminderBanner, ReminderProvider } from './reminders'
 
@@ -37,7 +38,7 @@ export function NoticeApp() {
   const account = useAccount(online, path === 'settings')
   const language = account.prefs?.language ?? deviceLanguage
   const name = account.prefs?.name ?? deviceName
-  const t: T = (e, a) => (language === 'am' ? a : e)
+  const t = useMemo<T>(() => (en, am) => (language === 'am' ? am : en), [language])
   const planner = usePlannerDraft(route, t)
   const upload = useDocumentUpload(t, replaceDraft)
   const onUploader = path === 'overview' || path === 'new'
@@ -288,6 +289,8 @@ export function NoticeApp() {
               <Planner draft={planner} items={items} />
             ) : path === 'new' ? (
               <NewAnalysis>{uploader}</NewAnalysis>
+            ) : path === 'settings' && (id === 'help' || id === 'about' || id === 'privacy') ? (
+              <SettingsInfo section={id} />
             ) : path === 'settings' ? (
               <Settings
                 {...{ name, setName, online, items, ready, account }}

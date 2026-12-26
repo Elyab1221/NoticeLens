@@ -292,7 +292,7 @@ export function ReminderSettings() {
       <p>
         {t(
           'This switch controls all alerts. The schedule below applies to saved notices. Planner tasks have their own times. Reopen the app to catch up offline.',
-          'ይህ ማብሪያ ሁሉንም ማሳወቂያዎች ይቆጣጠራል። የታችኛው መርሐግብር ለማስታወቂያዎች ነው። የዕቅድ ተግባራት የራሳቸው ሰዓት አላቸው።',
+          'ይህ ማብሪያ ሁሉንም ማሳወቂያዎች ይቆጣጠራል። የታችኛው መርሐግብር ለማስታወቂያዎች ነው። የዕቅድ ተግባራት የራሳቸው ሰዓት አላቸው። ከመስመር ውጭ እያሉ ያመለጡዎትን ማስታወሻዎች ለማየት መተግበሪያውን እንደገና ይክፈቱ።',
         )}
       </p>
       {error === 'storage' && (

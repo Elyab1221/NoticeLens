@@ -80,3 +80,15 @@ export function sourceReference(n: Notice, page: number, t: T) {
 export function languageName(code: Language, t: T) {
   return code === 'am' ? t('Amharic', 'አማርኛ') : t('English', 'እንግሊዝኛ')
 }
+
+export function categoryName(category: string, t: T) {
+  const names: Record<string, string> = {
+    Scholarship: 'የትምህርት ዕድል',
+    Admission: 'ቅበላ',
+    Application: 'ማመልከቻ',
+    School: 'ትምህርት ቤት',
+    Notice: 'ማስታወቂያ',
+  }
+  return Object.hasOwn(names, category) ? t(category, names[category]) : category
+}
+export const dateLocale = (t: T) => t('en-GB', 'am-ET-u-ca-gregory')

@@ -159,7 +159,7 @@ export function AccountPanel({
         '. ' +
         (prefs ? t('Include first name and language. ', 'ስምና ቋንቋን ያካትታል። ') : '') +
         (backup && files
-          ? t('Original files included', 'ዋና ፋይሎች ተካትተዋል') + ' (' + readableBytes(files) + '). '
+          ? t('Original files included', 'ዋና ፋይሎች ተካትተዋል') + ' (' + readableBytes(files, t) + '). '
           : t('Original files stay on your device. ', 'ዋና ፋይሎች በመሣሪያዎ ይቆያሉ። ')) +
         t('Future edits to these records will sync automatically.', 'የእነዚህ ለውጦች በራስ ሰር ይመሳሰላሉ።')
       : confirm === 'delete'
@@ -331,7 +331,7 @@ export function AccountPanel({
                     onChange={(e) => setBackup(e.target.checked)}
                   />
                   {t('Back up selected original files to cloud storage', 'ዋና ፋይሎችን በክላውድ ያስቀምጡ')} (
-                  {readableBytes(files)})
+                  {readableBytes(files, t)})
                 </label>
               )
             ) : (
@@ -458,7 +458,7 @@ export function AccountPanel({
             {selected.map((n) => (
               <li key={n.id}>
                 {n.title}
-                {backup && n.original ? ' · ' + readableBytes(n.original.size) : ''}
+                {backup && n.original ? ' · ' + readableBytes(n.original.size, t) : ''}
               </li>
             ))}
           </ul>

@@ -66,7 +66,7 @@ try {
   )
   await deny(ref.collection('nested').doc(id).set(data))
   await deny(record(own, 'bad').set(data))
-  const { filename, ...missing } = data
+  const { filename: _filename, ...missing } = data
   await deny(record(own, randomUUID()).set(missing))
   for (const change of [
     { uid: 'wrong' },

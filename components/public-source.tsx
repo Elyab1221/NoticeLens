@@ -1,4 +1,5 @@
 'use client'
+import { dateLocale } from '@/lib/types'
 import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, Search } from 'lucide-react'
 import { publicPage, publicPages, PublicResult, suggestPage } from '@/lib/public-pages'
@@ -157,7 +158,7 @@ export function PublicSource({
             </h3>
             <p className="subtle" role="status">
               {t('Retrieved ', 'የተገኘበት ቀን ')}
-              {new Date(result.retrieved).toLocaleDateString()}
+              {new Date(result.retrieved).toLocaleDateString(dateLocale(t))}
               {' · '}
               {result.published
                 ? t('Published ', 'የታተመው ') + result.published

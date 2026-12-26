@@ -1,4 +1,5 @@
 'use client'
+import { languageName, categoryName } from '@/lib/types'
 import { NoticeAlerts } from './notice-alerts'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -49,7 +50,7 @@ export function Reader({
   remove,
   saved,
 }: Props) {
-  const { t, language } = useLanguage()
+  const { t } = useLanguage()
   const [selected, setSelected] = useState<Fact>()
   const [page, setPage] = useState(1)
   const [textMode, setTextMode] = useState(!n.original && n.id !== 'example')
@@ -128,24 +129,14 @@ export function Reader({
     <div className="reader">
       <header className="reader-heading">
         <div className="reader-info">
-          <a href={sample ? '#home/demo' : '#notices'}>
+          <a href={sample ? '#overview' : '#notices'}>
             <ArrowLeft />
-            {sample ? t('Back to example', 'ወደ ምሳሌው ተመለስ') : t('My Notices', 'ማስታወቂያዎቼ')}
+            {sample ? t('Back to Overview', 'ወደ አጠቃላይ ተመለስ') : t('My Notices', 'ማስታወቂያዎቼ')}
           </a>
           <h1>{n.title}</h1>
           <div className="doc-meta">
-            <span>
-              {language === 'am'
-                ? {
-                    Scholarship: 'የትምህርት ዕድል',
-                    Admission: 'ቅበላ',
-                    Application: 'ማመልከቻ',
-                    School: 'ትምህርት ቤት',
-                    Notice: 'ማስታወቂያ',
-                  }[n.category] || n.category
-                : n.category}
-            </span>
-            <span>{n.language === 'en' ? 'English' : 'አማርኛ'}</span>
+            <span>{categoryName(n.category, t)}</span>
+            <span>{languageName(n.language, t)}</span>
             {sample ? (
               <b>{t('Fictional example', 'የተዘጋጀ ምሳሌ')}</b>
             ) : saved ? (

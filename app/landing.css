@@ -124,17 +124,43 @@
   width: 15px;
 }
 .language select {
+  color-scheme: inherit;
+  color: var(--ink);
+  background: var(--paper);
   position: absolute;
   inset: 0;
   opacity: 0;
   width: 100%;
   font-size: 1rem;
 }
+.language select option,
+select option {
+  color: var(--ink);
+  background-color: var(--paper);
+}
+.language select option:checked,
+.language select option:hover,
+.language select option:focus {
+  color: var(--on-accent, white);
+  background: var(--pine);
+}
+@media (forced-colors: active) {
+  .language select option,
+  select option {
+    color: CanvasText;
+    background: Canvas;
+  }
+  .language select option:checked {
+    color: HighlightText;
+    background: Highlight;
+  }
+}
 .language:focus-within {
   outline: 3px solid var(--pine);
   outline-offset: 2px;
 }
 .language:hover {
+  box-shadow: 0 0 0 1px var(--night-edge, #758d81);
   color: var(--pine);
 }
 .actions {
@@ -170,9 +196,40 @@
 .dialog:has(.demo-video) > p:first-of-type {
   margin: 8px 0 16px;
 }
+.demo-player {
+  position: relative;
+  isolation: isolate;
+}
+.demo-buffer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.demo-buffer svg.lucide {
+  width: 3.75rem;
+  height: 3.75rem;
+  padding: 0.75rem;
+  border-radius: 50%;
+  background: #0b3026;
+  color: #ecfff5;
+  stroke-width: 2.5;
+  animation: demo-wait 1s linear infinite;
+}
+@keyframes demo-wait {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .demo-buffer svg.lucide {
+    animation: none;
+  }
+}
 .demo-video {
   display: block;
-  background: var(--deep);
+  background: #0a2b20;
   width: 100%;
   aspect-ratio: 16/9;
   max-height: 68dvh;
@@ -297,6 +354,8 @@
   gap: 6px;
 }
 .demo-tabs button {
+  position: relative;
+  flex: 1 1 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -305,7 +364,7 @@
   gap: 7px;
   padding: 8px 6px 6px;
   color: var(--muted);
-  border-bottom: 3px solid transparent;
+  border-bottom: 0;
   min-height: 46px;
   min-width: 0;
   line-height: 1.35;
@@ -321,8 +380,14 @@
   background-color: var(--night-mint, #f4f7f2);
 }
 .demo-tabs button[aria-selected='true'] {
-  border-color: var(--pine);
   font-weight: 660;
+}
+.demo-tabs button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  border-bottom: 3px solid currentColor;
 }
 .paper-wrap {
   background: var(--night-stone, #eeeee7);
