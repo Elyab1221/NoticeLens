@@ -19,10 +19,16 @@ The Firebase SDK manages browser session credentials. A local viewer marker keep
 
 **Remove notice** deletes a local record and queues deletion elsewhere if it was linked. A minimal deletion marker prevents stale devices restoring the removed record. **Delete cloud data** removes synced records, preferences, deletion markers and backed-up files. This keeps local copies, stops syncing them and leaves the Google account and Firebase sign-in identity in place. Remove retained copies from **My Notices** on each device. Browser storage can be cleared or evicted. Keep a separate copy of important files.
 
+## Hosted NoticeLens
+
+On [NoticeLens](https://noticelens-psi.vercel.app/#settings), choose **Continue with Google** to connect an account or **Continue without an account** to stay on this device. Allow the Google sign-in popup for the NoticeLens domain if your browser blocks it.
+
+The hosted app uses a Standard Firestore database in Frankfurt, Germany (`europe-west3`). Cloud records include extracted text and any application work you choose to sync. Original PDF and image backups are disabled on this deployment. Guest notices stay on the device until you explicitly select and confirm them for sync.
+
 ## Firebase setup
 
 1. Register a Firebase web app. Enable [Google sign-in](https://firebase.google.com/docs/auth/web/google-signin) and add the exact application host to the authorized domains in Authentication. Use a dedicated test project first.
-2. Create a **Standard** Firestore database with private access. Review [firestore.rules](../firestore.rules) and [firestore.indexes.json](../firestore.indexes.json).
+2. Create a **Standard** Firestore database with private access. The repository pins the default database location to Frankfurt in `firebase.json`. For a separate deployment, choose the intended location before first provisioning. Review [firestore.rules](../firestore.rules) and [firestore.indexes.json](../firestore.indexes.json).
 3. To offer original backups, configure a private Firebase Storage bucket and review [storage.rules](../storage.rules). Allow the app's HTTPS origin in [bucket CORS](https://firebase.google.com/docs/storage/web/download-files#cors_configuration) for authenticated browser downloads. Check storage costs before enabling backups.
 4. Verify the rules locally. Apply the reviewed rules and index configuration to the intended Firebase project separately from deploying the website. Apply just the Firestore configuration for a text-only setup. Preserve unrelated indexes on existing databases.
 5. Set the following in the ignored `.env.local` file or the host environment before building. Rebuild after changing the project ID so the security policy permits the correct sign-in frame.

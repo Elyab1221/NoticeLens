@@ -47,15 +47,25 @@ try {
   await p.waitForFunction(() => !!navigator.serviceWorker.controller)
   await p.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' })
   const bootstrap = await p.request.get(base + '/api/account')
-  if ((await bootstrap.json()) === null) {
-    await open('settings')
+  assert.ok(bootstrap.ok())
+  assert.match(bootstrap.headers()['cache-control'], /no-store/)
+  const configured = (await bootstrap.json()) !== null
+  await open('settings')
+  const google = btn('Continue with Google')
+  if (configured) {
+    await p
+      .locator('.account-panel button:enabled')
+      .filter({ hasText: 'Continue with Google' })
+      .waitFor()
+    assert.ok(await google.isEnabled())
+  } else {
     await p.getByText(/Google sign-in is not configured/).waitFor()
-    assert.ok(await btn('Continue with Google').isDisabled())
-    await p.getByRole('link', { name: 'Continue without an account' }).click()
-    await p.waitForURL('**/#overview')
-    await open('new')
-    console.log('Guest mode with unconfigured sign-in passed')
+    assert.ok(await google.isDisabled())
   }
+  await p.getByRole('link', { name: 'Continue without an account' }).click()
+  await p.waitForURL('**/#overview')
+  await open('new')
+  console.log('Guest mode passed, sign-in configured:', configured)
   await choose(p, 'am-admission.pdf')
   await p.locator('.reader canvas:visible').waitFor()
   await p.locator('.reading-guide').waitFor()
