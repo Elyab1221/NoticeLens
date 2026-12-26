@@ -1,7 +1,7 @@
 {
   "name": "NoticeLens",
   "short_name": "NoticeLens",
-  "description": "Understand notices and turn messages or screenshots into reminders.",
+  "description": "Understand your opportunities, check eligibility, plan applications and track deadlines offline.",
   "start_url": "/#overview",
   "scope": "/",
   "id": "/",

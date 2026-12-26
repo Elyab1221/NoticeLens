@@ -1,4 +1,4 @@
-import { compact } from './analysis'
+import { compact, eligibilityContext } from './analysis'
 import { keyOf, type Fact, type Notice, type T } from './types'
 
 export type Criterion = {
@@ -38,7 +38,10 @@ export function criteriaFor(n: Notice) {
     const text = compact(f.quote)
     const page = n.pages[f.page - 1]
     if (text.length < 3 || !page || !compact(page.text).includes(text)) continue
+    const context = eligibilityContext(text)
+    if (context === 'background') continue
     const review = !!(
+      context === 'review' ||
       f.uncertain ||
       f.optional ||
       page.ocr ||
@@ -105,20 +108,25 @@ export function criteriaFor(n: Notice) {
     const fullTime = text.match(enrollment)
     if (fullTime && degree && /\benrolled\b/i.test(text)) add('statement', fullTime[0])
     // A compound or unfamiliar condition needs a separate check of the entire clause.
+    const same = Array.from(list.values()).filter((c) => keyOf(c.fact) === keyOf(f))
+    const clauses = text.split(/\s+(?:and|with|also|እና)\s+/i)
+    const extra =
+      clauses.length > 1 &&
+      clauses.some(
+        (part) =>
+          !same.some((c) => part.includes(c.condition)) &&
+          !/^(?:a )?\d+(?:\.\d+)? (?:point )?scale\b/i.test(part),
+      )
     const specific = compact(f.value)
     const separate =
       specific.length > 3 &&
       text.includes(specific) &&
       specific !== text &&
-      !Array.from(list.values()).some(
-        (c) =>
-          keyOf(c.fact) === keyOf(f) &&
-          (c.condition.includes(specific) || specific.includes(c.condition)),
-      )
+      !same.some((c) => c.condition.includes(specific) || specific.includes(c.condition))
     if (
       separate ||
-      !Array.from(list.values()).some((c) => keyOf(c.fact) === keyOf(f)) ||
-      (list.size > before && /\b(?:and|with|also|Ethiopian students)\b/i.test(text))
+      !same.length ||
+      (list.size > before && (extra || /\bEthiopian students\b/i.test(text)))
     ) {
       const condition = separate ? specific : text
       add(

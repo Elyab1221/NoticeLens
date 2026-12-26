@@ -1,4 +1,4 @@
-import { compact } from './analysis'
+import { compact, isInstitutionHeading } from './analysis'
 import { support } from './evidence'
 import { criteriaFor, type ResponseItem } from './eligibility'
 import { isClosingDate } from './reminders'
@@ -38,17 +38,7 @@ export function institutionOf(n: Notice) {
   )
   if (identified) return identified.value
   // Only use a standalone organization heading, never the name of the AI provider.
-  return n.pages[0]?.text
-    .split('\n')
-    .slice(0, 4)
-    .map(compact)
-    .find(
-      (line) =>
-        line.length < 115 &&
-        /^(?:[A-Z][\p{L}’'&.-]*(?: (?:of|and|[A-Z][\p{L}’'&.-]*)){0,8} (?:University|College|Foundation|Institute|School)|[\u1200-\u137f ]+ (?:ዩኒቨርሲቲ|ኮሌጅ|ትምህርት ቤት))$/u.test(
-          line,
-        ),
-    )
+  return n.pages[0]?.text.split('\n').slice(0, 4).map(compact).find(isInstitutionHeading)
 }
 export function applicationDates(n: Notice) {
   const values = new Map<string, Fact>()

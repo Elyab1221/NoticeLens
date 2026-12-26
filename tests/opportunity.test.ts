@@ -87,3 +87,45 @@ test('roadmap preserves existing checks and separates personal, optional and pub
     remaining: entries.length - 1,
   })
 })
+
+test('examples, past cohorts, event descriptions and eligibility headings are not new conditions', () => {
+  for (const text of [
+    'Eligibility criteria:',
+    'Previous scholars had a minimum GPA of 3.6.',
+    'Last year 35 Ethiopian citizens received support.',
+    'Ethiopian citizens are welcome to the information session.',
+    'At least 50 undergraduate students attended our event.',
+    'ባለፈው ዓመት 20 የኢትዮጵያ ዜጎች ተመርቀዋል።',
+  ]) {
+    assert.deepEqual(criteriaFor(read(text)), [], text)
+  }
+  assert.equal(criteriaFor(read('All Grade 12 students must attend orientation.'))[0].review, true)
+  assert.equal(
+    institutionOf(read('University of Gondar\nScholars Program')),
+    'University of Gondar',
+  )
+  assert.equal(institutionOf(read('Ministry of Education\nSchool notice')), 'Ministry of Education')
+})
+test('a combined criterion asks once per condition and completion does not imply current grade', () => {
+  const group = criteriaFor(
+    read('Applicants must be Ethiopian citizens and have a minimum GPA of 3.5.'),
+  )
+  assert.deepEqual(
+    group.map((c) => c.field),
+    ['gpa', 'statement'],
+  )
+  assert.deepEqual(
+    group.map((c, i) => compare(c, i === 0 ? '3.5' : 'yes')),
+    ['meets', 'meets'],
+  )
+  const criteria = criteriaFor(
+    read('Applicants must have completed Grade 12.\nApplicants must be at least 18 years old.'),
+  )
+  assert.deepEqual(
+    criteria.map((c) => c.field),
+    ['statement', 'statement'],
+  )
+  assert.equal(compare(criteria[0], ''), 'unknown')
+  assert.equal(compare(criteria[0], 'yes'), 'meets')
+  assert.equal(compare(criteria[1], 'no'), 'fails')
+})

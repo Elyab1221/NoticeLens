@@ -97,3 +97,27 @@ test('prohibitions and old deadlines never become application steps or confirmed
     true,
   )
 })
+
+test('institution headings are preserved and completion is distinct from current enrollment', () => {
+  const source =
+    'University of Gondar\nApplicants must have completed Grade 12.\nApplications close on 21 June 2028.'
+  const translated = localDraft(source)
+  assert.equal(
+    translated,
+    'University of Gondar\nአመልካቾች 12ኛ ክፍልን ያጠናቀቁ መሆን አለባቸው።\nማመልከቻ መቀበል በ21 June 2028 ይጠናቀቃል።',
+  )
+  assert.equal(validateTranslation(source, translated), translated)
+  assert.equal(localDraft(translated), source)
+  assert.equal(localDraft('University of Gondar'), '')
+  assert.throws(() => validateTranslation(source, translated.replace('Gondar', 'Elsewhere')))
+  assert.throws(() =>
+    validateTranslation(
+      'Apply to the University of Gondar by 21 June 2028.',
+      'እስከ 21 June 2028 ያመልክቱ።',
+    ),
+  )
+  assert.throws(() => validateTranslation('Deadline 2028-02-14 E.C.', 'ቀነ ገደብ 2028-02-14'))
+  assert.equal(criteriaFor(read(translated))[0].field, 'statement')
+  assert.equal(criteriaFor(read(translated))[0].review, false)
+  assert.equal(localDraft('Interview on 12 March 2028.'), 'ቃለ መጠይቁ በ12 March 2028 ይካሄዳል።')
+})

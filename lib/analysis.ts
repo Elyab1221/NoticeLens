@@ -50,6 +50,53 @@ export function splitSentences(text: string) {
 export function dateMatches(quote: string) {
   return Array.from(quote.matchAll(dates), (m) => m[0])
 }
+
+// Only recognize an organization on its own line. Preserve its spelling in
+// opportunity lists and local section translations.
+export function isInstitutionHeading(line: string) {
+  return (
+    line.length < 115 &&
+    !/\b(scholarship|admissions?|notice|announcements?|application|students?|registration|deadline|programmes?)\b/i.test(
+      line,
+    ) &&
+    /^(?:(?:University|College|Institute|Ministry) of [A-Z][\p{L}’'&.-]*(?: (?:of|and|[A-Z][\p{L}’'&.-]*)){0,5}|[A-Z][\p{L}’'&.-]*(?: (?:of|and|[A-Z][\p{L}’'&.-]*)){0,8} (?:University|College|Foundation|Institute|School)|[\u1200-\u137f ]+ (?:ዩኒቨርሲቲ|ኮሌጅ|ትምህርት ቤት))$/u.test(
+      line,
+    )
+  )
+}
+
+// A mention of a population or previous scholarship class is not a condition.
+// Use the same safeguards on newly extracted pages and older saved notices.
+export function eligibilityContext(text: string) {
+  if (
+    /^(?:eligibility(?: (?:criteria|requirements))?|who can apply|ብቁነት|የብቁነት መስፈርቶች)\s*[:?፡]?$/i.test(
+      text,
+    )
+  )
+    return 'background'
+  const history =
+    /\b(?:last year|past recipients|previous (?:year|class|scholars?|recipients?|students?|applicants?)|attended (?:our|the) (?:event|ceremony)|received (?:support|funding|scholarships?)|information session|orientation (?:meeting|session)|used to (?:require|be))\b|ባለፈው ዓመት|በቀድሞው ዙር/i.test(
+      text,
+    )
+  const rule =
+    /\b(?:must|shall|only|open to|restricted to|limited to|eligible|eligibility|require[ds]?|at least|minimum|min\.?|need to|applicants? (?:are|should)|may apply|can apply)\b|≥|>=|መሆን አለ|ይገባል|ብቁ|ቢያንስ|ብቻ|ዝቅተኛ|የሚማሩ/i.test(
+      text,
+    )
+  if (history)
+    return /\b(must|shall|eligible|currently)\b|አለባቸው/i.test(text) ? 'review' : 'background'
+  if (
+    /\b(?:former|past|average|previously|prior|previous|earlier|last) (?:cohort|recipients?|applicants?|winners?)\b|\b(?:was|were|historically|had|for example|such as)\b/i.test(
+      text,
+    )
+  )
+    return 'review'
+  if (
+    !rule ||
+    /\b(?:must attend|must bring|must submit|should attend|information for)\b/i.test(text)
+  )
+    return 'review'
+  return 'condition'
+}
 export function analyzeLocal(pages: PageData[], file: File): Notice {
   const text = pages.map((p) => p.text).join('\n')
   const lang = detect(text)
@@ -100,7 +147,8 @@ export function analyzeLocal(pages: PageData[], file: File): Notice {
       )
         add('unclear', quote, { uncertain: true })
       if (
-        /\beligib(?:le|ility)\b|\b(C?GPA|citizens?(?:hip)?|residents?|aged|enrolled|undergraduate students?|postgraduate students?|grade \d+ students?)\b|ብቁ|አማካይ ውጤት|ዜጋ|ዜጎች|የ(?:መጀመሪያ|ሁለተኛ|ድኅረ ምረቃ)(?: ዲግሪ)? ተማሪ|የ?\d{1,2}ኛ ክፍል ተማሪ/i.test(
+        eligibilityContext(quote) !== 'background' &&
+        /\beligib(?:le|ility)\b|\b(C?GPA|grade point average|citizens?(?:hip)?|residents?|aged|(?:minimum|maximum) age|\d{1,2} years? old|enrolled|undergraduate students?|postgraduate students?|grade \d+ students?|(?:completed|passed|finished) grade \d+)\b|እድሜ|ዕድሜ|የ?\d{1,2}ኛ ክፍልን ያጠናቀቁ|ብቁ|አማካይ ውጤት|ዜጋ|ዜጎች|የ(?:መጀመሪያ|ሁለተኛ|ድኅረ ምረቃ)(?: ዲግሪ)? ተማሪ|የ?\d{1,2}ኛ ክፍል ተማሪ/i.test(
           quote,
         )
       )

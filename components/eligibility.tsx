@@ -225,6 +225,11 @@ export function EligibilityPanel({
           )}
         </form>
       )}
+      {!criteria.length && !!n.opportunity?.responses?.length && (
+        <Button variant="outline" disabled={disabled} onClick={() => setConfirm(true)}>
+          {t('Remove answers', 'መልሶችን ያስወግዱ')}
+        </Button>
+      )}
       <Dialog
         open={confirm}
         onClose={() => setConfirm(false)}

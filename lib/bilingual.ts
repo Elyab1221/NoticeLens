@@ -1,4 +1,4 @@
-import { detect, dateMatches, compact } from './analysis'
+import { detect, dateMatches, compact, isInstitutionHeading } from './analysis'
 
 const terms = [
   ['eligibility', 'ብቁነት'],
@@ -42,6 +42,8 @@ export function glossary(text: string) {
 // unfamiliar conditions. A draft with an unknown sentence must be completed by a reader.
 function translateLine(text: string) {
   const line = compact(text).replace(/[.።]$/, '')
+  // Copy a standalone institution heading verbatim in a translated section.
+  if (isInstitutionHeading(compact(text))) return compact(text)
   const found = dateMatches(line)[0]
   const era = found && line.slice(line.indexOf(found) + found.length).match(/^\s*ዓ\.?ም\.?/)?.[0]
   const date = found && found + (era || '')
@@ -49,13 +51,16 @@ function translateLine(text: string) {
     const token = line.replace(date, '@')
     if (/^(?:the )?(?:application )?deadline(?: is|:)? @$/i.test(token))
       return 'ቀነ ገደቡ ' + date + ' ነው።'
-    if (/^(?:please )?submit your application by @$/i.test(token))
+    if (/^(?:please )?(?:apply|submit your application) by @$/i.test(token))
       return 'ማመልከቻዎን እስከ ' + date + ' ድረስ ያስገቡ።'
     if (/^ማመልከቻዎን እስከ @ ድረስ ያስገቡ$/.test(token)) return 'Submit your application by ' + date + '.'
     if (/^(?:please )?register by @$/i.test(token)) return 'እስከ ' + date + ' ድረስ ይመዝገቡ።'
+    if (/^applications close (?:on )?@$/i.test(token)) return 'ማመልከቻ መቀበል በ' + date + ' ይጠናቀቃል።'
+    if (/^ማመልከቻ መቀበል በ@ ይጠናቀቃል$/.test(token)) return 'Applications close on ' + date + '.'
+    if (/^ቃለ መጠይቁ በ@ ይካሄዳል$/.test(token)) return 'The interview is on ' + date + '.'
     if (/^applications open (?:on )?@$/i.test(token)) return 'ማመልከቻ መቀበል በ' + date + ' ይጀምራል።'
-    if (/^examination (?:is )?on @$/i.test(token)) return 'ፈተናው በ' + date + ' ይሰጣል።'
-    if (/^interview (?:is )?on @$/i.test(token)) return 'ቃለ መጠይቁ በ' + date + ' ይካሄዳል።'
+    if (/^(?:the )?exam(?:ination)? (?:is )?on @$/i.test(token)) return 'ፈተናው በ' + date + ' ይሰጣል።'
+    if (/^(?:the )?interview (?:is )?on @$/i.test(token)) return 'ቃለ መጠይቁ በ' + date + ' ይካሄዳል።'
     if (/^እስከ @ ድረስ ይመዝገቡ$/.test(token)) return 'Register by ' + date + '.'
     if (/^(?:የመጨረሻ ቀን|ቀነ ገደቡ|የማመልከቻ ቀነ ገደቡ) @ ነው$/.test(token))
       return 'The deadline is ' + date + '.'
@@ -74,7 +79,22 @@ function translateLine(text: string) {
   if (school) return 'አመልካቾች የ' + school[1] + 'ኛ ክፍል ተማሪዎች መሆን አለባቸው።'
   const amSchool = line.match(/^አመልካቾች የ([1-9]|1[0-2])ኛ ክፍል ተማሪዎች መሆን አለባቸው$/)
   if (amSchool) return 'Applicants must be Grade ' + amSchool[1] + ' students.'
+  const finished = line.match(/^Applicants must have (?:completed|finished) Grade ([1-9]|1[0-2])$/i)
+  if (finished) return 'አመልካቾች ' + finished[1] + 'ኛ ክፍልን ያጠናቀቁ መሆን አለባቸው።'
+  const amFinished = line.match(/^አመልካቾች ([1-9]|1[0-2])ኛ ክፍልን ያጠናቀቁ መሆን አለባቸው$/)
+  if (amFinished) return 'Applicants must have completed Grade ' + amFinished[1] + '.'
   const pairs = [
+    ['Eligibility criteria', 'የብቁነት መስፈርቶች'],
+    ['Required documents', 'የሚያስፈልጉ ሰነዶች'],
+    ['Application instructions', 'የማመልከቻ መመሪያዎች'],
+    ['Undergraduate admission notice', 'የመጀመሪያ ዲግሪ ቅበላ ማስታወቂያ'],
+    ['Applicants must be enrolled full-time', 'አመልካቾች የሙሉ ጊዜ ተማሪዎች መሆን አለባቸው'],
+    ['Apply online', 'በበይነመረብ ያመልክቱ'],
+    ['Submit your application online', 'ማመልከቻዎን በበይነመረብ ያስገቡ'],
+    ['A transcript is required', 'የውጤት መግለጫ ያስፈልጋል'],
+    ['Attach a copy of your ID', 'የመታወቂያዎን ቅጂ ያያይዙ'],
+    ['A personal statement is required', 'የግል መግለጫ ያስፈልጋል'],
+    ['Only one application is allowed', 'አንድ ማመልከቻ ብቻ ማቅረብ ይፈቀዳል'],
     ['Scholarship announcement', 'የትምህርት ዕድል ማስታወቂያ'],
     ['University Scholarship Notice', 'የዩኒቨርሲቲ የትምህርት ዕድል ማስታወቂያ'],
     ['School announcement', 'የትምህርት ቤት ማስታወቂያ'],
@@ -108,7 +128,9 @@ export function localDraft(source: string) {
   const lines = source.split(/\n+/).filter((x) => x.trim())
   if (!lines.length || lines.length > 100) return ''
   const output = lines.map(translateLine)
-  return output.every(Boolean) ? output.join('\n') : ''
+  return output.every(Boolean) && output.some((line, i) => line !== compact(lines[i]))
+    ? output.join('\n')
+    : ''
 }
 export function validateTranslation(original: string, translated: string) {
   const tokens = (s: string) =>
@@ -118,14 +140,21 @@ export function validateTranslation(original: string, translated: string) {
       .join('|') || ''
   const names =
     original.match(
-      /\b(?:[A-Z][\p{L}’'-]+(?: (?:of|and))? ){1,5}(?:University|College|Institute|Foundation|School)\b|[\u1200-\u135a]+ (?:ዩኒቨርሲቲ|ኮሌጅ|ትምህርት ቤት)|https?:\/\/\S+|[\w.+-]+@[\w.-]+/gu,
+      /\b(?:University|Ministry|College|Institute) of [A-Z][\p{L}’'-]+(?: (?:and |of )?[A-Z][\p{L}’'-]+){0,4}\b|\b(?:[A-Z][\p{L}’'-]+(?: (?:of|and))? ){1,5}(?:University|College|Institute|Foundation|School)\b|(?<![\u1200-\u135a])[\u1200-\u135a]+ (?:ዩኒቨርሲቲ|ኮሌጅ|ትምህርት ቤት)|https?:\/\/\S+|(?<![\w.+-])[\w.+-]+@[\w.-]+/gu,
     ) || []
   if (
     !translated.trim() ||
     translated.trim() === original.trim() ||
     tokens(original) !== tokens(translated) ||
     (original.match(/ዓ\.?ም\.?/g) || []).length !== (translated.match(/ዓ\.?ም\.?/g) || []).length ||
-    [...dateMatches(original), ...names].some((x) => !translated.includes(x))
+    (original.match(/(?<![a-z])[EG]\.?C\.?(?![a-z])/gi) || []).some(
+      (x) => !translated.includes(x),
+    ) ||
+    [
+      ...dateMatches(original),
+      ...names,
+      ...original.split('\n').map(compact).filter(isInstitutionHeading),
+    ].some((x) => !translated.includes(x))
   )
     throw Error('translation')
   return translated.trim()

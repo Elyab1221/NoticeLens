@@ -54,17 +54,26 @@ try {
   await next.locator('.reminder-banner .icon-btn').click()
   await next.locator('.reminder-banner').waitFor({ state: 'detached' })
   await next.waitForSelector('.reader')
-  await next.getByRole('button', { name: 'Checklist', exact: true }).first().click()
+  const selector = next.locator('.category-select select')
+  if (await selector.isVisible()) await selector.selectOption('tasks')
+  else await next.getByRole('button', { name: 'Checklist', exact: true }).first().click()
   await next.locator('input[type=checkbox]').first().check()
   await next.waitForSelector('.task.done')
   await next.close()
   const reopened = await open()
   assert.equal(await reopened.locator('.reminder-banner').count(), 0)
+  await reopened.locator('nav a[href="#opportunities"]').click()
+  await reopened.getByLabel('Search opportunities').fill('Scholarship')
+  await reopened.locator('.opportunity-row .roadmap-link').click()
+  await reopened.locator('.task.done').waitFor()
+  assert.ok(await reopened.locator('.task input').first().isChecked())
   await reopened.close()
   console.log(
     'Installed app relaunched offline with reminder catch-up, evidence, dismissal and working checklist',
   )
 } catch (e) {
+  const win = context.pages().at(-1)
+  await win?.screenshot({ path: 'test-results/install-failure.png' }).catch(() => {})
   console.log('Install test error', e.message.slice(0, 300))
   process.exitCode = 1
 } finally {
