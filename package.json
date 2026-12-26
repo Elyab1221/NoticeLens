@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "test:opportunities": "node tests/opportunities.mjs && node tests/timeline.mjs && node tests/research.mjs && node tests/student.mjs",
+    "test:live-research": "node tests/live-research.mjs",
     "test:cloud": "node tests/cloud-rules.mjs && node tests/cloud.mjs",
     "test:ui": "node tests/browser.mjs",
     "test:landing": "node tests/landing.mjs",

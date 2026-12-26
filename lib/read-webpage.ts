@@ -58,6 +58,14 @@ export function readWebpage(html: string) {
       if (tag === 'main' || tag === 'article') focus++
       if (blocks.has(tag)) append('\n')
       if (tag === 'link' && attrs.rel === 'canonical' && website(attrs.href)) url = attrs.href
+      if (tag === 'td' || tag === 'th') append(' ')
+      if (
+        !published &&
+        tag === 'time' &&
+        /(?:^|\s)published(?:$|\s)/.test(attrs.class || '') &&
+        /^\d{4}-\d\d-\d\d/.test(attrs.datetime || '')
+      )
+        published = attrs.datetime.slice(0, 10)
       if (tag === 'meta') {
         const key = attrs.property || attrs.name
         if (!url && key === 'og:url' && website(attrs.content)) url = attrs.content

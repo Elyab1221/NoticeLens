@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { ExternalLink, BookPlus, Search } from 'lucide-react'
+import { ExternalLink, BookPlus, Search, Globe } from 'lucide-react'
 import {
   researchFindings,
   requirementDifferences,
@@ -18,6 +18,7 @@ import { useLanguage } from './common'
 import { Button } from './ui/button'
 import { Findings } from './insights'
 import { SourceEditor } from './research-source'
+import { PublicSource } from './public-source'
 
 function PublicSearch({ notice: n, online }: { notice: Notice; online: boolean }) {
   const { t } = useLanguage()
@@ -34,6 +35,17 @@ function PublicSearch({ notice: n, online }: { notice: Notice; online: boolean }
           'የፍለጋ ቃላቱን ይመልከቱና የግል መረጃን ያስወግዱ። የመረጡት ፍለጋ ብቻ በአዲስ ትር ወደ Google ፍለጋ ይላካል።',
         )}
       </p>
+      {/Addis Ababa University|አዲስ አበባ ዩኒቨርሲቲ/i.test(query) && online && (
+        <a
+          className="citation"
+          target="_blank"
+          rel="noopener noreferrer"
+          href="https://admission.aau.edu.et/faq"
+        >
+          {t('Addis Ababa University admissions FAQ', 'የአዲስ አበባ ዩኒቨርሲቲ የቅበላ ጥያቄዎች')}{' '}
+          <ExternalLink />
+        </a>
+      )}
       <label className="field">
         {t('Opportunity and provider', 'ዕድልና ሰጪ')}
         <input maxLength={200} value={query} onChange={(e) => edit(e.target.value)} />
@@ -81,7 +93,7 @@ export function Research({
   go: (tab: string) => void
 }) {
   const { t } = useLanguage()
-  const [editing, edit] = useState<WebSource | 'new'>()
+  const [editing, edit] = useState<WebSource | 'new' | 'lookup'>()
   const sources = n.research || []
   const findings = researchFindings(n)
   const labels = {
@@ -111,27 +123,52 @@ export function Research({
       <h2>{t('Research this opportunity', 'ዕድሉን ይመርምሩ')}</h2>
       <p className="subtle">
         {t(
-          'Search the provider’s site, then add its announcement. NoticeLens groups the passages you supply and flags differences on this device.',
-          'የተቋሙን ድረ ገጽ ይፈልጉና ማስታወቂያውን ያክሉ። NoticeLens ጽሑፎቹን በመሣሪያዎ ላይ ይመድባል፣ ልዩነቶችንም ያሳያል።',
+          'Check a provider page or add a public source. NoticeLens compares the passages you select with your notice on this device.',
+          'የተቋሙን ገጽ ይመልከቱ ወይም ይፋዊ ምንጭ ያክሉ። NoticeLens የመረጧቸውን ጥቅሶች ከሰነዱ ጋር በመሣሪያዎ ላይ ያወዳድራል።',
         )}
       </p>
+      <div className="buttons mt-4">
+        <Button disabled={disabled || !online} onClick={() => edit('lookup')}>
+          <Globe /> {t('Check a provider page', 'የተቋሙን ገጽ ይመልከቱ')}
+        </Button>
+        <Button
+          variant="outline"
+          disabled={disabled || sources.length >= 12}
+          onClick={() => edit('new')}
+        >
+          <BookPlus />
+          {t('Add source', 'ምንጭ ይጨምሩ')}
+        </Button>
+      </div>
+      {!online && (
+        <p className="subtle mt-3">
+          {t(
+            'Saved sources are available. Connect to check for updates.',
+            'የተቀመጡ ምንጮችን ማንበብ ይችላሉ። ለአዳዲስ መረጃዎች በይነመረብ ያገናኙ።',
+          )}
+        </p>
+      )}
       <PublicSearch notice={n} online={online} />
-      <Button disabled={disabled || sources.length >= 12} onClick={() => edit('new')}>
-        <BookPlus />
-        {t('Add source', 'ምንጭ ይጨምሩ')}
-      </Button>
       {sources.length >= 12 && (
         <p>
           {t('Source limit reached. Remove a source to add another.', 'ሌላ ምንጭ ለማከል አንድ ምንጭ ያስወግዱ።')}
         </p>
       )}
-      {editing && (
-        <SourceEditor
-          {...{ save, saved, disabled }}
+      {editing === 'lookup' ? (
+        <PublicSource
+          {...{ save, saved, disabled, online }}
           notice={n}
-          initial={editing === 'new' ? undefined : editing}
           close={() => edit(undefined)}
         />
+      ) : (
+        editing && (
+          <SourceEditor
+            {...{ save, saved, disabled }}
+            notice={n}
+            initial={editing === 'new' ? undefined : editing}
+            close={() => edit(undefined)}
+          />
+        )
       )}
       <div className="report-part">
         <h3>{t('Uploaded document', 'የተጫነው ሰነድ')}</h3>
@@ -250,11 +287,14 @@ export function Research({
                 <br />
                 {reference(s)}
                 <p className="subtle">
-                  {s.type === 'provider'
-                    ? t('Marked official by you', 'በእርስዎ ይፋዊ ተብሎ የተመደበ')
-                    : s.type === 'third-party'
-                      ? t('Third party', 'ሌላ ወገን')
-                      : t('Unverified publisher', 'ያልተረጋገጠ አሳታሚ')}{' '}
+                  {s.origin === 'provider-page'
+                    ? t('Provider page checked ', 'የተቋሙ ገጽ የታየው ') +
+                      new Date(s.added).toLocaleDateString()
+                    : s.type === 'provider'
+                      ? t('Marked official by you', 'በእርስዎ ይፋዊ ተብሎ የተመደበ')
+                      : s.type === 'third-party'
+                        ? t('Third party', 'ሌላ ወገን')
+                        : t('Unverified publisher', 'ያልተረጋገጠ አሳታሚ')}{' '}
                   ·{' '}
                   {s.published
                     ? t('Published ', 'የታተመው ') + s.published

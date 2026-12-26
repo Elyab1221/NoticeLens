@@ -178,3 +178,53 @@
     overflow-wrap: normal;
   }
 }
+
+.public-source {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.public-source .citation {
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.public-source select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.public-source .field {
+  margin-bottom: 0;
+}
+.public-source fieldset,
+.public-source details,
+.public-source .buttons {
+  margin-top: 1rem;
+}
+.public-source blockquote {
+  white-space: pre-wrap;
+}
+.public-source legend {
+  margin-bottom: 0.75rem;
+}
+.public-source fieldset label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  line-height: 1.55;
+  font-size: 0.95rem;
+  padding: 13px 0;
+  min-height: 44px;
+  cursor: pointer;
+}
+.public-source input[type='checkbox'] {
+  flex-shrink: 0;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: 3px;
+  accent-color: var(--pine);
+}
+.public-source label:has(input:checked) {
+  color: var(--pine);
+}

@@ -115,15 +115,22 @@ export function SourceEditor({
         )
         return
       }
+      const unchanged =
+        initial &&
+        initial.title === title &&
+        initial.url === url &&
+        initial.text === text &&
+        initial.published === published &&
+        initial.type === type
       const parsed = WebSource.safeParse({
         id: initial?.id || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
         url,
         title,
-        origin,
+        origin: origin === 'provider-page' && !unchanged ? 'excerpt' : origin,
         type,
         text,
         published,
-        added: Date.now(),
+        added: unchanged ? initial.added : Date.now(),
       })
       if (!parsed.success) {
         fail(
@@ -214,6 +221,7 @@ export function SourceEditor({
                   placeholder="https://"
                   onChange={(e) => {
                     link(e.target.value)
+                    classify('unsure')
                     setOrigin('excerpt')
                   }}
                 />

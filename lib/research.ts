@@ -35,7 +35,7 @@ export const WebSource = z
       .refine((v) => !v || (/^\d{4}-\d\d-\d\d$/.test(v) && normalizeDate(v, v) === v)),
     added: z.number().int().positive(),
     text: z.string().trim().min(10).max(12000),
-    origin: z.enum(['page', 'excerpt', 'document']),
+    origin: z.enum(['page', 'excerpt', 'document', 'provider-page']),
     type: z.enum(['provider', 'third-party', 'unsure']),
   })
   .strict()
@@ -71,11 +71,15 @@ export function searchTargets(query: string) {
   })
 }
 export function sourceLines(source: WebSource) {
-  return splitSentences(source.text).filter((line) => line.length >= 4)
+  // Each provider excerpt may contain a condition and several alternatives.
+  // Never split the alternatives into independent conditions.
+  return (
+    source.origin === 'provider-page' ? source.text.split('\n') : splitSentences(source.text)
+  ).filter((line) => line.length >= 4)
 }
 function sectionOf(q: string): ReportSection {
   if (
-    /deadlin|application.*(?:clos|open)|closing date|opening date|due date|interview|exam(?:ination)?\b|ቀነ\s*ገደ[ብቡ]|ይጀምራል|ፈተና/i.test(
+    /deadlin|application.*(?:clos|open)|admissions? (?:open|closed)|no open scholarships|registration.{0,18}\d|closing date|opening date|due date|interview|exam(?:ination)?\b|ቀነ\s*ገደ[ብቡ]|ይጀምራል|ፈተና/i.test(
       q,
     ) ||
     (dateMatches(q).length &&
@@ -85,7 +89,7 @@ function sectionOf(q: string): ReportSection {
   )
     return 'dates'
   if (
-    /eligib|citizen|residen|qualif|must have|academic|gpa|study level|grade \d+|enrolled|ዜጋ|መስፈርት|ብቁ|አማካይ ውጤት/i.test(
+    /eligib|citizen|residen|qualif|must have|must meet|who can apply|level of study|personal circumstances|scholars have|academic|gpa|study level|grade \d+|enrolled|ዜጋ|መስፈርት|ብቁ|አማካይ ውጤት/i.test(
       q,
     )
   )

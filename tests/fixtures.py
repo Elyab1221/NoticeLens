@@ -31,6 +31,7 @@ pdf('am-admission.pdf',[
  ['የውጤት መግለጫዎን ያቅርቡ።','የማመልከቻ ቅጹን ይሙሉ።',
   'የማመልከቻ ቀነ ገደቡ 2028-02-23 ነው።']
 ],'Ethiopic')
+pdf('provider.pdf',[['Example for research testing','University of Gondar','Read the Mastercard Foundation information page.']])
 pdf('undated.pdf',[['School Announcement','Please bring your student ID.','There is no published date yet.']])
 long_title='InternationalUndergraduateScholarshipApplicationNoticeForEngineeringAndAppliedSciences'
 c=canvas.Canvas(str(out/'wide.pdf'),pagesize=(950,800))
