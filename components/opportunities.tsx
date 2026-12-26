@@ -1,4 +1,5 @@
 'use client'
+import { deadlineConflict } from '@/lib/timeline'
 import { useState } from 'react'
 import { ArrowUpRight, CalendarDays, GraduationCap, Search } from 'lucide-react'
 import { assessment } from '@/lib/eligibility'
@@ -92,6 +93,7 @@ function OpportunityRow({
   const { t } = useLanguage()
   const check = assessment(n)
   const dates = applicationDates(n)
+  const disputed = deadlineConflict(n)
   const base = '#notice/' + n.id
   const owner = institutionOf(n)
   return (
@@ -117,10 +119,11 @@ function OpportunityRow({
         <Saved />
       </header>
       <div className="opportunity-detail">
-        <a href={base + '/dates'}>
+        <a href={base + '/dates'} className={disputed ? 'check-dates' : undefined}>
           <CalendarDays />
-          {dates.length > 1
-            ? t('Check deadlines', 'ቀነ ገደቦች ያረጋግጡ') + ' · ' + dates.map((f) => f.value).join(' / ')
+          {disputed
+            ? t('Possible conflict · Compare deadlines', 'ቀናቱ ይለያያሉ · ያነጻጽሩ') +
+              (dates.length ? ' · ' + dates.map((f) => f.value).join(' / ') : '')
             : dates[0]?.value || t('No confirmed deadline', 'የተረጋገጠ ቀነ ገደብ የለም')}
         </a>
         <a href={base + '/eligibility'}>

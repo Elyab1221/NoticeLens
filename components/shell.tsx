@@ -32,6 +32,7 @@ import {
 import { OpportunitySummary } from './opportunities'
 import { Button } from './ui/button'
 import { ReminderBanner, ReminderBell, useReminders } from './reminders'
+import { deadlineConflict } from '@/lib/timeline'
 import { nextDue } from '@/lib/planner'
 import { bytesOf, readableBytes } from '@/lib/database'
 import type { Notice, Fact } from '@/lib/types'
@@ -171,12 +172,19 @@ export function NoticeListItem({
   )
 }
 export function DeadlineItem({ fact, notice }: { fact: Fact; notice: Notice }) {
+  const { t } = useLanguage()
+  const review = deadlineConflict(notice)
   return (
-    <a className="deadline" href={'#notice/' + notice.id + '/dates'}>
+    <a className="deadline" href={'#notice/' + notice.id + '/dates/' + notice.facts.indexOf(fact)}>
       <CalendarDays />
       <div>
         <b>{fact.value}</b>
         <p>{notice.title}</p>
+        {review && (
+          <small className="check-dates">
+            {t('Possible conflict · Compare deadlines', 'ቀናቱ ይለያያሉ · ያነጻጽሩ')}
+          </small>
+        )}
       </div>
       <ChevronRight />
     </a>

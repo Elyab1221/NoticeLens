@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { CalendarDays, NotebookPen, Plus, Quote } from 'lucide-react'
+import { deadlineConflict } from '@/lib/timeline'
 import { applicationDates, roadmap, withPlan, type Step, type SaveNotice } from '@/lib/opportunity'
 import type { Fact, Notice, T } from '@/lib/types'
 import { Button } from './ui/button'
@@ -10,6 +11,18 @@ import { useLanguage, EmptyState } from './common'
 function stepTitle(step: Step, t: T) {
   if (step.personal) return step.personal.title
   if (step.kind === 'suggestion') return t('Review eligibility conditions', 'የብቁነት መስፈርቶችን ይመልከቱ')
+  const q = step.fact?.quote || ''
+  if (step.kind === 'check') return t('Verify this step', 'ይህን ደረጃ ያረጋግጡ')
+  if (/personal statement|የግል መግለጫ/i.test(q)) return t('Personal statement', 'የግል መግለጫ')
+  if (/transcript|የውጤት መግለጫ/i.test(q) && /recommendation|የምስክር ደብዳቤ/i.test(q))
+    return t('Transcript and recommendation', 'የውጤት መግለጫና የምስክር ደብዳቤ')
+  if (/transcript|የውጤት መግለጫ/i.test(q)) return t('Academic transcript', 'የውጤት መግለጫ')
+  if (/recommendation letter|letter of recommendation|የምስክር ደብዳቤ/i.test(q))
+    return t('Recommendation letter', 'የምስክር ደብዳቤ')
+  if (/school id|student id|identity card|መታወቂያ/i.test(q)) return t('Identification', 'መታወቂያ')
+  if (/application form|የማመልከቻ ቅጽ/i.test(q)) return t('Application form', 'የማመልከቻ ቅጽ')
+  if (/submit (?:the |your )?application|ማመልከቻዎን ያስገቡ/i.test(q))
+    return t('Application submission', 'ማመልከቻ ማስገባት')
   return step.fact?.kind === 'document'
     ? t('Prepare documents', 'ሰነዶችን ያዘጋጁ')
     : step.fact?.kind === 'instruction'
@@ -191,6 +204,7 @@ export function ActionChecklist(
   const [editing, edit] = useState<Step | 'new'>()
   const steps = roadmap(n)
   const dates = applicationDates(n)
+  const disputed = deadlineConflict(n)
   const sample = n.id === 'example'
   const labels = {
     suggestion: t('Suggested step', 'የተጠቆመ ተግባር'),
@@ -203,10 +217,13 @@ export function ActionChecklist(
     <section className="roadmap">
       <h2>{t('Application roadmap', 'የማመልከቻ ዕቅድ')}</h2>
       <ProgressLine total={steps.length} done={steps.filter((s) => s.done).length} />
-      {!!dates.length && (
-        <button className="citation" onClick={() => go('dates')}>
+      {(!!dates.length || disputed) && (
+        <button
+          className={disputed ? 'citation check-dates' : 'citation'}
+          onClick={() => go('dates')}
+        >
           <CalendarDays />
-          {dates.length === 1
+          {!disputed && dates.length === 1
             ? t('Deadline', 'ቀነ ገደብ') + ' · ' + dates[0].value
             : t('Multiple deadlines · Check dates', 'ብዙ ቀነ ገደቦች አሉ። ቀናትን ያረጋግጡ')}
         </button>

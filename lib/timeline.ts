@@ -21,7 +21,7 @@ export type TimelineEvent = {
 }
 export function eventKind(text: string): EventKind {
   if (
-    /deadline|closes?\b|due\b|last (day|date)|closing date|apply by|submit.*\bby\b|ቀነ\s*ገደብ|የመጨረሻ|እስከ|ይዘጋል/i.test(
+    /deadline|closes?\b|due\b|last (day|date)|closing date|apply by|submit.*\bby\b|ቀነ\s*ገደ[ብቡ]|የመጨረሻ|እስከ|ይዘጋል/i.test(
       text,
     )
   )
@@ -50,7 +50,7 @@ export function timelineFor(notice: Notice) {
       fact.kind !== 'date' &&
       !(
         fact.kind === 'unclear' &&
-        /deadline|due date|opening date|exam|interview|within \d+ days|ቀነ ገደብ|ፈተና|ቃለ መጠይቅ/i.test(
+        /deadline|due date|opening date|exam|interview|within \d+ days|ቀነ\s*ገደ[ብቡ]|ፈተና|ቃለ መጠይቅ/i.test(
           quote,
         ) &&
         !dateMatches(quote).length
@@ -66,13 +66,15 @@ export function timelineFor(notice: Notice) {
       original && !fact.uncertain && dateMatches(quote).length === 1
         ? normalizeDate(original, quote)
         : undefined
+    const closing = isClosingDate(fact)
+    const kind = closing ? 'deadline' : eventKind(quote)
     entries.push({
       source: 'document',
-      kind: isClosingDate(fact) ? 'deadline' : eventKind(quote),
+      kind,
       notice,
       original,
       iso,
-      review: !iso || support(fact, notice) !== 'direct',
+      review: !iso || (kind === 'deadline' && !closing) || support(fact, notice) !== 'direct',
       title: quote,
       fact,
     })
@@ -102,6 +104,12 @@ export function timelineFor(notice: Notice) {
     })
   }
   return flagDifferences(entries)
+}
+
+// Keep the dashboard, tracker, roadmap and reader aligned with the timeline,
+// including differences between an uploaded deadline and a public source.
+export function deadlineConflict(n: Notice) {
+  return timelineFor(n).some((e) => e.conflict)
 }
 // A difference is a prompt to compare the sources, never a replacement deadline.
 export function flagDifferences(entries: TimelineEvent[]) {

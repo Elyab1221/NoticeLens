@@ -75,7 +75,7 @@ export function sourceLines(source: WebSource) {
 }
 function sectionOf(q: string): ReportSection {
   if (
-    /deadlin|application.*(?:clos|open)|closing date|opening date|due date|interview|exam(?:ination)?\b|ቀነ\s*ገደብ|ይጀምራል|ፈተና/i.test(
+    /deadlin|application.*(?:clos|open)|closing date|opening date|due date|interview|exam(?:ination)?\b|ቀነ\s*ገደ[ብቡ]|ይጀምራል|ፈተና/i.test(
       q,
     ) ||
     (dateMatches(q).length &&

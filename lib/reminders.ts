@@ -1,4 +1,4 @@
-import { dateMatches, normalizeDate } from './analysis'
+import { compact, dateMatches, normalizeDate } from './analysis'
 import type { Fact, Notice, T } from './types'
 
 export type ReminderPreferences = {
@@ -65,7 +65,7 @@ export function isClosingDate(f: Fact) {
   )
     return false
   if (
-    /\b(deadline|closing date|last (?:date|day)|cut[- ]?off|due (?:date|on|by|at)|closes?|no later than)\b|\bdue\s*[:–-]?\s*(?=\d|[A-Z][a-z]{2,8} \d)|ቀነ\s*ገደብ|የመጨረሻ|እስከ|ይዘጋል/i.test(
+    /\b(deadline|closing date|last (?:date|day)|cut[- ]?off|due (?:date|on|by|at)|closes?|no later than)\b|\bdue\s*[:–-]?\s*(?=\d|[A-Z][a-z]{2,8} \d)|ቀነ\s*ገደ[ብቡ]|የመጨረሻ|እስከ|ይዘጋል/i.test(
       q,
     )
   )
@@ -85,7 +85,12 @@ export function deadlinesFor(items: Notice[], today: string) {
       const iso = fact.iso
       if (!iso || iso < today || !isClosingDate(fact)) continue
       const source = notice.pages[fact.page - 1]
-      if (!source || (source.ocr && (source.confidence ?? 0) < 65)) continue
+      if (
+        !source ||
+        (source.ocr && (source.confidence ?? 0) < 65) ||
+        !compact(source.text).includes(compact(fact.quote))
+      )
+        continue
       const key = notice.id + '/' + iso
       if (!dates.has(key)) dates.set(key, { notice, fact, iso, key })
     }

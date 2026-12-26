@@ -1,3 +1,11 @@
+a.check-dates,
+button.check-dates,
+.deadline small.check-dates,
+.opportunity-detail a.check-dates {
+  color: var(--amber);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .opportunity-summary .section-top {
   border-bottom: none;
   margin-bottom: 0;

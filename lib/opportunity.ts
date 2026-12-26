@@ -1,4 +1,5 @@
 import { compact } from './analysis'
+import { support } from './evidence'
 import { criteriaFor, type ResponseItem } from './eligibility'
 import { isClosingDate } from './reminders'
 import { keyOf, tasksOf, type Fact, type Notice, type T } from './types'
@@ -76,21 +77,44 @@ export function roadmap(n: Notice): Step[] {
   function add(step: Omit<Step, 'done' | 'note'>) {
     result.push({ ...step, note: notes.get(step.id), done: checked.has(step.id) })
   }
-  const first = criteriaFor(n)[0]
+  const criteria = criteriaFor(n)
+  const first = criteria[0]
   if (first && n.id !== 'example')
     add({ id: 'review-eligibility', kind: 'suggestion', fact: first.fact })
-  const tasks = tasksOf(n)
+  const conditions = new Set(criteria.map((c) => keyOf(c.fact)))
+  const restrictions = new Set(n.facts.filter((f) => f.kind === 'restriction').map(keyOf))
+  const tasks = tasksOf(n).filter((f) => {
+    const id = keyOf(f)
+    if (support(f, n) === 'missing' || restrictions.has(id)) return false
+    // A condition already covered by the review step is not an extra action.
+    // Keep entries with notes or checks from earlier versions visible.
+    return (
+      f.kind !== 'requirement' ||
+      !conditions.has(id) ||
+      checked.has(id) ||
+      notes.has(id) ||
+      n.id === 'example'
+    )
+  })
   const rank = (f: Fact) => (f.kind === 'document' ? 0 : f.kind === 'instruction' ? 2 : 1)
   for (const f of tasks.sort((a, b) => rank(a) - rank(b))) {
     const explicit =
-      /\b(required|must|mandatory|shall|submit|bring|complete|apply|attach|upload|register|provide)\b|ይገባል|አለባቸው|ያቅርቡ|ያስገቡ/i.test(
+      /\b(required|must|mandatory|shall|submit|bring|complete|apply|attach|upload|register|provide)\b|ይገባል|አለባቸው|ያቅርቡ|ያስገቡ|ይዘው ይምጡ|ይመዝገቡ/i.test(
         f.quote,
       )
     const date = n.facts.find((d) => keyOf(d) === keyOf(f) && isClosingDate(d))
     add({
       id: keyOf(f),
       fact: f,
-      kind: f.optional ? 'optional' : explicit && !n.pages[f.page - 1]?.ocr ? 'required' : 'check',
+      kind: f.optional
+        ? 'optional'
+        : explicit &&
+            support(f, n) === 'direct' &&
+            !/\b(?:if|might|may|unless|except|where applicable|depending|when requested)\b|ከሆነ|እንደ አስፈላጊነቱ/i.test(
+              f.quote,
+            )
+          ? 'required'
+          : 'check',
       due: date?.value,
     })
   }

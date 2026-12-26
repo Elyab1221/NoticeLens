@@ -80,7 +80,7 @@ export function analyzeLocal(pages: PageData[], file: File): Notice {
           quote,
         )
       const uncertain =
-        /\b(might|may be|unclear|possibly|not confirmed|if available|to be (announced|confirmed)|TBA|TBD|provisional|estimated|subject to change|do not|must not|not required|not eligible|except|unless|cancelled|extended from)\b|ሊሆን|አያስፈልግ/i.test(
+        /\b(might|may be|unclear|possibly|not confirmed|if available|to be (announced|confirmed)|TBA|TBD|provisional|estimated|subject to change|do not|must not|not required|not eligible|except|unless|cancelled|extended from)\b|ሊሆን|አያስፈልግ|አይፈቀድም|አይችሉም|የለባቸውም|አይቀበልም/i.test(
           quote,
         ) ||
         quote.length > 800 ||
@@ -94,31 +94,31 @@ export function analyzeLocal(pages: PageData[], file: File): Notice {
       }
       if (
         !matches.length &&
-        /\b(deadline|due date|closing date|interview date|exam date|next (?:week|month|friday)|within \d+ days)\b|ቀነ ገደብ/i.test(
+        /\b(deadline|due date|closing date|interview date|exam date|next (?:week|month|friday)|within \d+ days)\b|ቀነ\s*ገደ[ብቡ]/i.test(
           quote,
         )
       )
         add('unclear', quote, { uncertain: true })
       if (
-        /\beligib(?:le|ility)\b|\b(C?GPA|citizens?(?:hip)?|residents?|aged|enrolled|undergraduate students?|postgraduate students?|grade \d+ students?)\b|ብቁ|አማካይ ውጤት|ዜጋ/i.test(
+        /\beligib(?:le|ility)\b|\b(C?GPA|citizens?(?:hip)?|residents?|aged|enrolled|undergraduate students?|postgraduate students?|grade \d+ students?)\b|ብቁ|አማካይ ውጤት|ዜጋ|ዜጎች|የ(?:መጀመሪያ|ሁለተኛ|ድኅረ ምረቃ)(?: ዲግሪ)? ተማሪ|የ?\d{1,2}ኛ ክፍል ተማሪ/i.test(
           quote,
         )
       )
         add('eligibility')
       if (
-        /\b(?:must not|shall not|not (?:eligible|accepted|permitted|allowed)|ineligible|prohibited|only one application|excluded)\b|አይፈቀድም|አይችሉም/i.test(
+        /\b(?:must not|shall not|not (?:eligible|accepted|permitted|allowed)|ineligible|prohibited|only one application|excluded)\b|አይፈቀድም|አይችሉም|የለባቸውም|አይቀበልም/i.test(
           quote,
         )
       )
         add('restriction', quote, { uncertain: p.ocr, optional: false })
       if (
-        /\b(transcripts?|certificates?|cover letter|curriculum vitae|concept note|recommendation letters?|letters? of recommendations?|copies? of|proof of|identity card|passport|personal statement|school ID|student ID|birth record|résumé|CV|motivation letter)\b|የውጤት መግለጫ|መታወቂያ|የምስክር ወረቀት/i.test(
+        /\b(transcripts?|certificates?|cover letter|curriculum vitae|concept note|recommendation letters?|letters? of recommendations?|copies? of|proof of|identity card|passport|personal statement|school ID|student ID|birth record|résumé|CV|motivation letter)\b|የውጤት መግለጫ|መታወቂያ|የምስክር ወረቀት|የምስክር ደብዳቤ|የግል መግለጫ/i.test(
           quote,
         )
       )
         add('document')
       else if (
-        /\b(submit|register|send|apply (?:via|at|by|through|online)|bring|deliver|complete (?:a|the)|upload|collect|attend|fill (?:in|out))\b|ያቅርቡ|ያስገቡ|ይመዝገቡ|ማቅረብ/i.test(
+        /\b(submit|register|send|apply (?:via|at|by|through|online)|bring|deliver|complete (?:a|the)|upload|collect|attend|fill (?:in|out))\b|ያቅርቡ|ያስገቡ|ይመዝገቡ|ማቅረብ|ይላኩ|ይሙሉ|ይዘው ይምጡ/i.test(
           quote,
         )
       )

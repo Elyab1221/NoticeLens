@@ -10,7 +10,9 @@ import {
 import { useState } from 'react'
 import { SectionTranslation } from './section-translation'
 import type { SaveNotice } from '@/lib/opportunity'
+import { readingGuide } from '@/lib/reading-guide'
 import { detect } from '@/lib/analysis'
+import { deadlineConflict } from '@/lib/timeline'
 import { support } from '@/lib/evidence'
 import { Button } from './ui/button'
 import { useLanguage } from './common'
@@ -87,8 +89,10 @@ export function OverviewPanel({
   allowed,
   go,
 }: Props & { askAI: () => void; allowed: boolean; go: (s: string) => void }) {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const sample = n.id === 'example'
+  const disputed = deadlineConflict(n)
+  const guide = n.summary || sample ? [] : readingGuide(n, language, disputed)
   const dateFacts = n.facts.filter((f) => f.kind === 'date')
   const main = n.facts.filter(
     (f) => f.kind === 'institution' || f.kind === 'purpose' || f.kind === 'audience',
@@ -139,7 +143,22 @@ export function OverviewPanel({
           </>
         ) : (
           <>
-            {opening && !main.length && (
+            {!!guide.length && (
+              <ul className="reading-guide">
+                {guide.map(({ fact, text }) => (
+                  <li key={keyOf(fact)}>
+                    <button onClick={() => select(fact)}>
+                      <span>{text}</span>
+                      <small>
+                        {t('Page', 'ገጽ')} {fact.page}
+                        <ChevronRight />
+                      </small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {opening && !main.length && !guide.length && (
               <button
                 className="excerpt"
                 lang={n.language}
@@ -154,22 +173,31 @@ export function OverviewPanel({
               </button>
             )}
             <p className="subtle">
-              {t(
-                'These are passages from the document. For a plain-language explanation, request Gemini analysis.',
-                'እነዚህ ከሰነዱ የተወሰዱ ጥቅሶች ናቸው። ቀላል ማብራሪያ ለማግኘት የGemini ትንታኔ ይጠይቁ።',
-              )}
+              {guide.length
+                ? t(
+                    'Selected points in plain language. Open each one to check the original wording.',
+                    'ከሰነዱ የተመረጡ ነጥቦች በቀላሉ ተገልጸዋል። ዋናውን ጽሑፍ ለማየት እያንዳንዱን ይክፈቱ።',
+                  )
+                : t(
+                    'Select a finding to check its wording and page in the notice.',
+                    'ዋናውን ጽሑፍና ገጽ ለማየት ውጤቱን ይምረጡ።',
+                  )}
             </p>
-            <Button onClick={askAI} disabled={!allowed} className="mt-4">
-              <FileSearch />
-              {t('Analyze with Gemini', 'በGemini ይተንትኑ')}
-            </Button>
           </>
         )}
         {!sample && (
-          <Button className="mt-3" variant="link" onClick={() => go('research')}>
-            {t('Research this opportunity', 'ዕድሉን ይመርምሩ')}
-            <ChevronRight />
-          </Button>
+          <div className="buttons mt-4">
+            <Button variant="outline" onClick={() => go('research')}>
+              {t('Research this opportunity', 'ዕድሉን ይመርምሩ')}
+              <ChevronRight />
+            </Button>
+            {!n.summary && (
+              <Button variant="link" onClick={askAI} disabled={!allowed}>
+                <FileSearch />
+                {t('Analyze with Gemini', 'በGemini ይተንትኑ')}
+              </Button>
+            )}
+          </div>
         )}
         {!!main.length && <Findings notice={n} select={select} items={main} />}
       </section>
@@ -189,6 +217,12 @@ export function OverviewPanel({
       )}
       <section>
         <h3>{t('Important dates', 'አስፈላጊ ቀናት')}</h3>
+        {disputed && (
+          <button className="citation check-dates" onClick={() => go('dates')}>
+            <CircleAlert />
+            {t('Possible conflict · Compare deadlines', 'ቀናቱ ይለያያሉ · ያነጻጽሩ')} <ChevronRight />
+          </button>
+        )}
         <Findings
           notice={n}
           select={select}

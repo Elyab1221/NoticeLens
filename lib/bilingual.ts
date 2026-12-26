@@ -20,6 +20,9 @@ const terms = [
   ['entrance examination', 'የመግቢያ ፈተና'],
   ['school ID', 'የትምህርት ቤት መታወቂያ'],
   ['registration', 'ምዝገባ'],
+  ['postgraduate', 'የድኅረ ምረቃ'],
+  ['proof of enrollment', 'የምዝገባ ማረጋገጫ'],
+  ['application fee', 'የማመልከቻ ክፍያ'],
   ['tuition', 'የትምህርት ክፍያ'],
   ['admission', 'ቅበላ'],
 ] as const
@@ -39,16 +42,25 @@ export function glossary(text: string) {
 // unfamiliar conditions. A draft with an unknown sentence must be completed by a reader.
 function translateLine(text: string) {
   const line = compact(text).replace(/[.።]$/, '')
-  const date = dateMatches(line)[0]
+  const found = dateMatches(line)[0]
+  const era = found && line.slice(line.indexOf(found) + found.length).match(/^\s*ዓ\.?ም\.?/)?.[0]
+  const date = found && found + (era || '')
   if (date) {
     const token = line.replace(date, '@')
     if (/^(?:the )?(?:application )?deadline(?: is|:)? @$/i.test(token))
       return 'ቀነ ገደቡ ' + date + ' ነው።'
+    if (/^(?:please )?submit your application by @$/i.test(token))
+      return 'ማመልከቻዎን እስከ ' + date + ' ድረስ ያስገቡ።'
+    if (/^ማመልከቻዎን እስከ @ ድረስ ያስገቡ$/.test(token)) return 'Submit your application by ' + date + '.'
+    if (/^(?:please )?register by @$/i.test(token)) return 'እስከ ' + date + ' ድረስ ይመዝገቡ።'
     if (/^applications open (?:on )?@$/i.test(token)) return 'ማመልከቻ መቀበል በ' + date + ' ይጀምራል።'
     if (/^examination (?:is )?on @$/i.test(token)) return 'ፈተናው በ' + date + ' ይሰጣል።'
     if (/^interview (?:is )?on @$/i.test(token)) return 'ቃለ መጠይቁ በ' + date + ' ይካሄዳል።'
     if (/^እስከ @ ድረስ ይመዝገቡ$/.test(token)) return 'Register by ' + date + '.'
-    if (/^(?:የመጨረሻ ቀን|ቀነ ገደቡ) @ ነው$/.test(token)) return 'The deadline is ' + date + '.'
+    if (/^(?:የመጨረሻ ቀን|ቀነ ገደቡ|የማመልከቻ ቀነ ገደቡ) @ ነው$/.test(token))
+      return 'The deadline is ' + date + '.'
+    if (/^ማመልከቻ መቀበል በ@ ይጀምራል$/.test(token)) return 'Applications open on ' + date + '.'
+    if (/^ፈተናው በ@ ይሰጣል$/.test(token)) return 'The exam is on ' + date + '.'
   }
   const min = line.match(
     /^(?:(?:students|applicants) must have a )?minimum GPA(?: of|:)? (\d+(?:\.\d+)?)$/i,
@@ -56,7 +68,27 @@ function translateLine(text: string) {
   if (min) return 'የሚያስፈልገው ዝቅተኛ አማካይ ውጤት ' + min[1] + ' ነው።'
   const am = line.match(/^የሚያስፈልገው ዝቅተኛ አማካይ ውጤት (\d+(?:\.\d+)?) ነው$/)
   if (am) return 'Minimum GPA: ' + am[1] + '.'
+  const gpa = line.match(/^አመልካቾች ቢያንስ (\d+(?:\.\d+)?) አማካይ ውጤት ሊኖራቸው ይገባል$/)
+  if (gpa) return 'Applicants must have a minimum GPA of ' + gpa[1] + '.'
+  const school = line.match(/^Applicants must be Grade ([1-9]|1[0-2]) students$/i)
+  if (school) return 'አመልካቾች የ' + school[1] + 'ኛ ክፍል ተማሪዎች መሆን አለባቸው።'
+  const amSchool = line.match(/^አመልካቾች የ([1-9]|1[0-2])ኛ ክፍል ተማሪዎች መሆን አለባቸው$/)
+  if (amSchool) return 'Applicants must be Grade ' + amSchool[1] + ' students.'
   const pairs = [
+    ['Scholarship announcement', 'የትምህርት ዕድል ማስታወቂያ'],
+    ['University Scholarship Notice', 'የዩኒቨርሲቲ የትምህርት ዕድል ማስታወቂያ'],
+    ['School announcement', 'የትምህርት ቤት ማስታወቂያ'],
+    ['University admission notice', 'የዩኒቨርሲቲ ቅበላ ማስታወቂያ'],
+    ['Applicants must be postgraduate students', 'አመልካቾች የድኅረ ምረቃ ተማሪዎች መሆን አለባቸው'],
+    ['Applications are free', 'ማመልከት ከክፍያ ነፃ ነው'],
+    ['There is no application fee', 'የማመልከቻ ክፍያ የለም'],
+    ['Complete the application form', 'የማመልከቻ ቅጹን ይሙሉ'],
+    ['Submit the completed application form', 'የሞሉትን የማመልከቻ ቅጽ ያስገቡ'],
+    ['Submit a recommendation letter', 'የምስክር ደብዳቤ ያቅርቡ'],
+    ['A recommendation letter is required', 'የምስክር ደብዳቤ ያስፈልጋል'],
+    ['A recommendation letter is optional', 'የምስክር ደብዳቤ ማቅረብ በፍላጎት ነው'],
+    ['Late applications will not be accepted', 'ጊዜው ካለፈ በኋላ የሚቀርቡ ማመልከቻዎች ተቀባይነት አይኖራቸውም'],
+    ['Bring your student ID', 'የተማሪ መታወቂያዎን ይዘው ይምጡ'],
     ['Applicants must be Ethiopian citizens', 'አመልካቾች የኢትዮጵያ ዜጎች መሆን አለባቸው'],
     ['Applicants must be undergraduate students', 'አመልካቾች የመጀመሪያ ዲግሪ ተማሪዎች መሆን አለባቸው'],
     ['A personal statement is optional', 'የግል መግለጫ ማቅረብ በፍላጎት ነው'],
@@ -92,6 +124,7 @@ export function validateTranslation(original: string, translated: string) {
     !translated.trim() ||
     translated.trim() === original.trim() ||
     tokens(original) !== tokens(translated) ||
+    (original.match(/ዓ\.?ም\.?/g) || []).length !== (translated.match(/ዓ\.?ም\.?/g) || []).length ||
     [...dateMatches(original), ...names].some((x) => !translated.includes(x))
   )
     throw Error('translation')

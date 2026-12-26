@@ -1,5 +1,42 @@
+.reading-guide {
+  border-left: 2px solid var(--pine);
+  padding-left: 14px;
+  margin: 18px 0 13px;
+}
+.reading-guide li + li {
+  border-top: 1px solid var(--line);
+}
+.reading-guide button {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  text-align: left;
+  line-height: 1.5;
+  font-size: 1rem;
+  min-height: 44px;
+  padding: 10px 0;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.reading-guide button:hover {
+  color: var(--pine);
+}
+.reading-guide small {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.79rem;
+  font-weight: 540;
+  color: var(--pine);
+  white-space: nowrap;
+}
+.reading-guide svg {
+  width: 14px;
+  height: 14px;
+}
 .reading {
-  --rail: 218px;
+  --rail: 236px;
 }
 .reading .app-bar {
   min-height: 60px;

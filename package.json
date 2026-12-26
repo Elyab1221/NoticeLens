@@ -9,7 +9,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "test:opportunities": "node tests/opportunities.mjs && node tests/timeline.mjs && node tests/research.mjs",
+    "test:opportunities": "node tests/opportunities.mjs && node tests/timeline.mjs && node tests/research.mjs && node tests/student.mjs",
     "test:cloud": "node tests/cloud-rules.mjs && node tests/cloud.mjs",
     "test:ui": "node tests/browser.mjs",
     "test:landing": "node tests/landing.mjs",
@@ -22,6 +22,9 @@
     "test:extraction": "node tests/stage.mjs",
     "test:screenshots": "node tests/screenshots.mjs",
     "format": "prettier --write app components lib scripts tests"
+  },
+  "overrides": {
+    "minimatch@10.x": "11.0.27"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

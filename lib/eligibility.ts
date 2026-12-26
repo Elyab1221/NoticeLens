@@ -20,13 +20,14 @@ export const resultLabel = (status: Assessment, t: T) =>
       : t('Cannot determine', 'መወሰን አይቻልም')
 
 const minimum =
-  /(?:\b(?:minimum|min\.?|at least)\s+(?:c?gpa|grade point average)(?:\s+(?:of|is))?[\s:≥]*|(?:\bc?gpa\b|አማካይ ውጤት)\s*(?:of\s*)?(?:(?:must be|is)\s*)?(?:at least|minimum(?: of)?|≥|>=|ቢያንስ)\s*|ቢያንስ\s*)(\d+(?:\.\d+)?)(?![\d.]\d)(?:\s*አማካይ ውጤት)?/i
+  /(?:\b(?:minimum|min\.?|at least)\s+(?:c?gpa|grade point average)(?:\s+(?:of|is))?[\s:≥]*|(?:\bc?gpa\b|አማካይ ውጤት)\s*(?:of\s*)?(?:(?:must be|is)\s*)?(?:at least|minimum(?: of)?|≥|>=|ቢያንስ)\s*|ዝቅተኛ አማካይ ውጤት\s*[:፡]?\s*|ቢያንስ\s*(?=\d+(?:\.\d+)?\s*አማካይ ውጤት))(\d+(?:\.\d+)?)(?![\d.]\d)(?:\s*አማካይ ውጤት)?/i
 const graduate = /\b(undergraduate|postgraduate)\s+(?:students?|program(?:me)?s?|degree)\b/i
 const grade = /\bgrade\s+(\d{1,2})\s+(?:students?|learners?)\b/i
-const nationality = /\b(?:Ethiopian citizen(?:ship|s)?|citizens? of Ethiopia)\b|የኢትዮጵያ ዜጋ(?:ዎች)?/i
+const nationality =
+  /\b(?:Ethiopian citizen(?:ship|s)?|citizens? of Ethiopia)\b|የኢትዮጵያ (?:ዜጋ(?:ዎች)?|ዜጎች)/i
 const enrollment = /\bfull[- ]time\b/i
 const exception =
-  /\b(?:unless|except|not|no|neither|either|or|waiv\w*|equivalent|if|depending|may|former|preference|preferred|recommended|optional|conditional|usually|but)\b|ወይም|በስተቀር|አይደለ|አይችሉ/i
+  /\b(?:unless|except|not|no|neither|either|or|waiv\w*|equivalent|if|depending|may|former|preference|preferred|recommended|optional|conditional|usually|but)\b|ወይም|በስተቀር|አይደለ|አይችሉ|ካልሆነ|ቅድሚያ|ከሆነ|በቀር|ይመረጣል/i
 
 // Match the full published sentence, never a model's paraphrase or the student's question.
 // Conditions without a safe comparison stay visible for manual review.
@@ -64,6 +65,9 @@ export function criteriaFor(n: Notice) {
         gpa[1],
         review ||
           multiple ||
+          /\b(?:alternative|varies|at most|maximum|higher than|less than)\b|ከፍተኛ|ከ.+በታች/i.test(
+            text,
+          ) ||
           /\d,\d|\d\.\d+\.\d/.test(text) ||
           +gpa[1] > 100 ||
           /[%–]|(?:\d)\s*(?:-|to)\s*\d/i.test(text),
@@ -78,15 +82,26 @@ export function criteriaFor(n: Notice) {
       !/\b(completed?|graduated?|hold|earned|obtained|finished|admitted|admission)\b/i.test(text)
     )
       add('level', degree[0], degree[1].toLowerCase())
-    const school = text.match(grade)
+    const amDegree = text.match(/የ(መጀመሪያ|ሁለተኛ|ድኅረ ምረቃ)(?: ዲግሪ)? ተማሪ(?:ዎች)?/)
+    if (amDegree && /መሆን አለ|ብቻ|የሚማሩ/.test(text) && !/ያጠናቀቁ|ምሩቃን|የተመረቁ/.test(text))
+      add('level', amDegree[0], amDegree[1] === 'መጀመሪያ' ? 'undergraduate' : 'postgraduate')
+    const school = text.match(grade) || text.match(/የ?(\d{1,2})ኛ ክፍል ተማሪ(?:ዎች)?/)
     if (
       school &&
+      +school[1] >= 1 &&
       +school[1] <= 12 &&
+      !/ያጠናቀቁ|ያለፉ|እና ከዚያ በላይ/.test(text) &&
       !/\b(completed?|graduated?|passed|former|above|below)\b/i.test(text)
     )
       add('grade', school[0], school[1])
     const citizen = text.match(nationality)
-    if (citizen) add('statement', citizen[0])
+    if (citizen)
+      add(
+        'statement',
+        citizen[0],
+        undefined,
+        review || /\b(?:non[- ]|parents?|guardians?|dual|spouse)\b|ወላጅ/i.test(text),
+      )
     const fullTime = text.match(enrollment)
     if (fullTime && degree && /\benrolled\b/i.test(text)) add('statement', fullTime[0])
     // A compound or unfamiliar condition needs a separate check of the entire clause.
@@ -142,6 +157,7 @@ export function compare(c: Criterion, input?: string): Assessment {
   const scale = c.fact.quote.match(
     /(?:out of|on (?:a )?|\/)\s*(\d+(?:\.\d+)?)(?:\s*(?:point|scale)\b|(?=\s|[.,;]|$))/i,
   )
+  if (!scale && +c.expected <= 4 && +input > 5) return 'unknown'
   if (scale && (+input > +scale[1] || +c.expected > +scale[1])) return 'unknown'
   if (!/^\d{1,3}(\.\d{1,4})?$/.test(input) || +input > 100) return 'unknown'
   return +input >= +c.expected ? 'meets' : 'fails'

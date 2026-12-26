@@ -24,6 +24,21 @@ pdf('long.pdf',[['School Application Form','Please bring your ID.']]*21)
 pdfmetrics.registerFont(TTFont('Ethiopic','C:/Windows/Fonts/nyala.ttf'))
 am=['የትምህርት ቤት ማስታወቂያ','ተማሪዎች መታወቂያ ይዘው ይምጡ።','እስከ መጋቢት 15 ቀን 2019 ዓ.ም ድረስ ይመዝገቡ።']
 pdf('amharic.pdf',[am],'Ethiopic')
+pdf('am-admission.pdf',[
+ ['የትምህርት ዕድል ማስታወቂያ','አመልካቾች የኢትዮጵያ ዜጎች መሆን አለባቸው።',
+  'አመልካቾች የ12ኛ ክፍል ተማሪዎች መሆን አለባቸው።',
+  'አመልካቾች ቢያንስ 3.5 አማካይ ውጤት ሊኖራቸው ይገባል።'],
+ ['የውጤት መግለጫዎን ያቅርቡ።','የማመልከቻ ቅጹን ይሙሉ።',
+  'የማመልከቻ ቀነ ገደቡ 2028-02-23 ነው።']
+],'Ethiopic')
+pdf('undated.pdf',[['School Announcement','Please bring your student ID.','There is no published date yet.']])
+long_title='InternationalUndergraduateScholarshipApplicationNoticeForEngineeringAndAppliedSciences'
+c=canvas.Canvas(str(out/'wide.pdf'),pagesize=(950,800))
+c.setFont('Helvetica',15)
+c.drawString(42,720,long_title)
+c.drawString(42,665,'Submit your transcript.')
+c.drawString(42,610,'The deadline is 16 February 2028.')
+c.showPage();c.save()
 blank=Image.new('RGB',(1550,680),'white')
 blank.save(out/'blank.png')
 for name,words,font in [('school.png',lines,'arial.ttf'),('amharic.jpg',am,'nyala.ttf')]:
