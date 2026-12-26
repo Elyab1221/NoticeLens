@@ -1,5 +1,6 @@
 'use client'
 import {
+  GraduationCap,
   CalendarClock,
   LayoutDashboard,
   Files,
@@ -28,6 +29,7 @@ import {
   useLanguage,
   ProcessingState,
 } from './common'
+import { OpportunitySummary } from './opportunities'
 import { Button } from './ui/button'
 import { ReminderBanner, ReminderBell, useReminders } from './reminders'
 import { nextDue } from '@/lib/planner'
@@ -50,6 +52,7 @@ export function AppShell({
   const { t } = useLanguage()
   const nav = [
     ['overview', LayoutDashboard, t('Overview', 'አጠቃላይ'), t('Home', 'መነሻ')],
+    ['opportunities', GraduationCap, t('My Opportunities', 'የትምህርት ዕድሎቼ'), t('Track', 'ዕድሎች')],
     ['notices', Files, t('My Notices', 'ማስታወቂያዎቼ'), t('Notices', 'ሰነዶች')],
     ['new', FilePlus2, t('New Analysis', 'አዲስ ትንታኔ'), t('Analyze', 'ትንታኔ')],
     ['planner', CalendarClock, t('Planner', 'ዕቅድ'), t('Plan', 'ዕቅድ')],
@@ -202,6 +205,7 @@ export function Overview({
           {t('Read a new notice or pick up where you left off.', 'አዲስ ማስታወቂያ ያንብቡ ወይም ከቆሙበት ይቀጥሉ።')}
         </p>
       </header>
+      {!loading && <OpportunitySummary items={items} due={dates.length} />}
       {uploader}
       {loading ? (
         <ProcessingState>{t('Opening your notices…', 'በመክፈት ላይ…')}</ProcessingState>
@@ -353,6 +357,13 @@ export function Library({
           </Button>
         )}
       </div>
+      {!offline && (
+        <a className="saved-line mobile-offline" href="#offline">
+          <HardDrive />
+          {t('Saved Offline', 'ከመስመር ውጭ የተቀመጡ')}
+          <ChevronRight />
+        </a>
+      )}
       {!!items.length && (
         <label className="search">
           <Search />

@@ -33,6 +33,7 @@ const Source = z.object({
 const Extracted = Source.extend({
   kind: z.enum([
     'date',
+    'institution',
     'purpose',
     'audience',
     'eligibility',

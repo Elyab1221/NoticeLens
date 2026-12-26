@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Opportunities } from './opportunities'
 import { Planner, usePlannerDraft } from './planner'
 import { AppShell, Library, Overview } from './shell'
 import { Landing } from './landing'
@@ -25,6 +26,7 @@ export function NoticeApp() {
   const [ready, setReady] = useState(false)
   const [draft, setDraft] = useState<Notice>()
   const [exampleChecks, setExampleChecks] = useState<string[]>([])
+  const [examplePlan, setExamplePlan] = useState<Notice['opportunity']>()
   const [removing, remove] = useState<Notice>()
   const [pending, replaceDraft] = useState<Notice>()
   const [warning, warn] = useState('')
@@ -56,7 +58,7 @@ export function NoticeApp() {
   const current = items.find((n) => n.id === id)
   const notice =
     id === 'example'
-      ? { ...example, checked: exampleChecks }
+      ? { ...example, checked: exampleChecks, opportunity: examplePlan }
       : current || (draft?.id === id ? draft : undefined)
   useEffect(() => {
     const navigate = () => {
@@ -135,9 +137,11 @@ export function NoticeApp() {
   async function update(n: Notice, persist = false) {
     if (n.id === 'example') {
       setExampleChecks(n.checked)
+      setExamplePlan(n.opportunity)
       return true
     }
     warn('')
+    n = { ...n, updated: Date.now() }
     const alreadySaved = items.some((item) => item.id === n.id)
     if (!persist && !alreadySaved) {
       setDraft((previous) => (previous?.id === n.id ? n : previous))
@@ -307,6 +311,13 @@ export function NoticeApp() {
               />
             ) : saved === undefined ? (
               <ProcessingState>{t('Opening your notices…', 'በመክፈት ላይ…')}</ProcessingState>
+            ) : path === 'opportunities' ? (
+              <Opportunities
+                items={items}
+                update={update}
+                disabled={saving}
+                busy={(id) => requests.jobs.get(id)?.status === 'waiting'}
+              />
             ) : path === 'notices' || path === 'offline' ? (
               <Library items={items} offline={path === 'offline'} remove={remove} />
             ) : (

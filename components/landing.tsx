@@ -197,8 +197,8 @@ function Hero() {
       </h1>
       <p>
         {t(
-          'Understand scholarship notices, verify deadlines and turn messages or screenshots into reminders for bills, renewals and bookings.',
-          'የትምህርት ዕድል ማስታወቂያዎችን ይረዱ፣ ቀነ ገደቦችን ያረጋግጡ። መልዕክቶችንና የማያ ምስሎችን ለክፍያ፣ ለእድሳትና ለቀጠሮ ማስታወሻ ይቀይሩ።',
+          'Check scholarship requirements, plan your application and track deadlines. Turn messages and screenshots into reminders.',
+          'የትምህርት ዕድል መስፈርቶችን ያረጋግጡ፣ ማመልከቻዎን ያቅዱ እና ቀነ ገደቦችን ይከታተሉ። መልዕክቶችንና የማያ ምስሎችን ወደ ማስታወሻ ይቀይሩ።',
         )}
       </p>
       <div className="actions">
@@ -447,7 +447,12 @@ export function Landing({ section, ...progress }: SampleProgress & { section?: s
       </main>
       <footer className="landing-footer">
         <Brand />
-        <span>{t("Don't just read a document. Understand it.", 'ሰነዱን ከማንበብ አልፈው ትርጉሙን ይረዱ።')}</span>
+        <span>
+          {t(
+            "Don't just read a document. Understand your opportunities.",
+            'ሰነድ በማንበብ ብቻ አይወሰኑ። ዕድሎችዎን ይረዱ።',
+          )}
+        </span>
         <a className="back-top" href="#home">
           {t('Back to top', 'ወደ ላይ ተመለስ')}
           <ArrowUp />

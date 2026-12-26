@@ -1,17 +1,15 @@
 'use client'
 import {
   CalendarDays,
-  CheckCheck,
   ChevronRight,
-  Quote,
   CheckCircle2,
   CircleAlert,
   FileSearch,
   Languages,
 } from 'lucide-react'
 import { Button } from './ui/button'
-import { EmptyState, useLanguage } from './common'
-import { keyOf, tasksOf, sourceStatus, type Fact, type Notice } from '@/lib/types'
+import { useLanguage } from './common'
+import { keyOf, sourceStatus, type Fact, type Notice } from '@/lib/types'
 type Props = { notice: Notice; select: (f: Fact) => void }
 export function FactLine({ fact: f, notice: n, select }: Props & { fact: Fact }) {
   const { t } = useLanguage()
@@ -70,70 +68,6 @@ export function Findings({
     </p>
   )
 }
-export function ActionChecklist({
-  notice: n,
-  select,
-  toggle,
-  disabled,
-}: Props & { toggle: (f: Fact) => void; disabled: boolean }) {
-  const { t } = useLanguage()
-  const tasks = tasksOf(n)
-  const done = tasks.filter((f) => n.checked.includes(keyOf(f))).length
-  return (
-    <section>
-      <h2>{t('Action checklist', 'የሥራ ዝርዝር')}</h2>
-      {!tasks.length ? (
-        <EmptyState title={t('No clear tasks found', 'ግልጽ ተግባር አልተገኘም')}>
-          {t(
-            'Review the source for instructions and unresolved details.',
-            'መመሪያዎችን እና ያልተገለጹ ነጥቦችን በዋናው ሰነድ ውስጥ ያረጋግጡ።',
-          )}
-        </EmptyState>
-      ) : (
-        <>
-          <p className="note" role="status">
-            <CheckCheck />
-            {done} / {tasks.length} {t('completed', 'ተጠናቅቋል')}
-          </p>
-          {tasks.map((f) => {
-            const id = keyOf(f)
-            const checked = n.checked.includes(id)
-            const explicit =
-              /\b(required|must|mandatory|shall|submit|bring|complete|apply|attach|upload|register)\b|ይገባል|አለባቸው|ያቅርቡ/i.test(
-                f.quote,
-              )
-            return (
-              <div key={id} className={'task ' + (checked ? 'done' : '')}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={disabled}
-                    onChange={() => toggle(f)}
-                  />
-                  <span lang={n.language}>{f.quote}</span>
-                </label>
-                <div>
-                  <span>
-                    {f.optional
-                      ? t('Optional', 'አማራጭ')
-                      : explicit
-                        ? t('Required', 'አስፈላጊ')
-                        : t('Check requirement', 'መስፈርቱን ያረጋግጡ')}
-                  </span>
-                  <button onClick={() => select(f)}>
-                    <Quote />
-                    {t('Page', 'ገጽ')} {f.page}
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </>
-      )}
-    </section>
-  )
-}
 export function OverviewPanel({
   notice: n,
   select,
@@ -144,7 +78,9 @@ export function OverviewPanel({
   const { t } = useLanguage()
   const sample = n.id === 'example'
   const dateFacts = n.facts.filter((f) => f.kind === 'date')
-  const main = n.facts.filter((f) => f.kind === 'purpose' || f.kind === 'audience')
+  const main = n.facts.filter(
+    (f) => f.kind === 'institution' || f.kind === 'purpose' || f.kind === 'audience',
+  )
   const missing = n.facts.filter((f) => f.uncertain || f.kind === 'unclear')
   const first = n.pages.findIndex((p) => p.text.length > 0)
   const opening = n.pages[first]?.text
@@ -253,6 +189,15 @@ export function OverviewPanel({
       <section>
         <h3>{t('Eligibility and requirements', 'ብቁነት እና መስፈርቶች')}</h3>
         <Findings notice={n} select={select} items={[...requirements.values()].slice(0, 2)} />
+        <div className="buttons mt-2">
+          <Button variant="outline" size="sm" onClick={() => go('eligibility')}>
+            {t('Check eligibility', 'ብቁነት ይፈትሹ')}
+          </Button>
+          <Button variant="link" size="sm" onClick={() => go('tasks')}>
+            {t('Application roadmap', 'የማመልከቻ ዕቅድ')}
+            <ChevronRight />
+          </Button>
+        </div>
         <Button variant="link" onClick={() => go('prepare')}>
           {t('See what to prepare', 'ምን ማዘጋጀት እንዳለብዎ ይዩ')}
           <ChevronRight />

@@ -16,8 +16,11 @@ import { Dialog } from './ui/dialog'
 import { GeminiKeyButton } from './gemini-key'
 import { Button } from './ui/button'
 import { DocumentPreview, EvidencePanel } from './preview'
-import { ActionChecklist, OverviewPanel, TranslationPanel, Findings } from './insights'
-import { keyOf, type Notice, type Fact } from '@/lib/types'
+import { ActionChecklist } from './roadmap'
+import { StatusPicker } from './opportunities'
+import { EligibilityPanel } from './eligibility'
+import { OverviewPanel, TranslationPanel, Findings } from './insights'
+import { type Notice, type Fact } from '@/lib/types'
 import type { NoticeRequests, Operation } from './use-notice-requests'
 type Props = {
   notice: Notice
@@ -49,7 +52,7 @@ export function Reader({
   const [page, setPage] = useState(1)
   const [textMode, setTextMode] = useState(false)
   const [mobileSource, viewSource] = useState(false)
-  const [taskDialog, confirmTask] = useState<Fact>()
+  const [taskDialog, confirmTask] = useState<string>()
   const [optimistic, checkNow] = useState<string[]>()
   const [request, ask] = useState<Operation>()
   const job = requests.jobs.get(n.id)
@@ -86,6 +89,7 @@ export function Reader({
   const allowed = online && !working && !saving
   const tabs = [
     ['overview', t('Overview', 'አጠቃላይ')],
+    ['eligibility', t('Eligibility', 'ብቁነት')],
     ['dates', t('Dates', 'ቀናት')],
     ['prepare', t('Requirements', 'መስፈርቶች')],
     ['tasks', t('Checklist', 'የሥራ ዝርዝር')],
@@ -115,16 +119,15 @@ export function Reader({
         document.querySelector('.evidence-panel')?.scrollIntoView({ block: 'center' }),
       )
   }
-  function toggle(f: Fact, consent = false) {
-    const id = keyOf(f),
-      list = optimistic || n.checked
+  function toggle(id: string, consent = false) {
+    const list = optimistic || n.checked
     const checked = list.includes(id) ? list.filter((v) => v !== id) : [...list, id]
     if (sample) {
       void update({ ...n, checked })
       return
     }
     if (!saved && !consent) {
-      confirmTask(f)
+      confirmTask(id)
       return
     }
     checkNow(checked)
@@ -291,6 +294,14 @@ export function Reader({
                 askAI={() => ask({ action: 'analyze' })}
               />
             )}
+            {tab === 'eligibility' && (
+              <EligibilityPanel
+                {...basic}
+                update={update}
+                disabled={working || saving}
+                saved={saved}
+              />
+            )}
             {tab === 'dates' && (
               <section>
                 <h2>{t('Important dates', 'አስፈላጊ ቀናት')}</h2>
@@ -328,10 +339,14 @@ export function Reader({
               <>
                 <ActionChecklist
                   notice={display}
+                  saved={saved}
+                  update={update}
+                  go={go}
                   select={select}
                   toggle={toggle}
                   disabled={working || saving}
                 />
+                {saved && <StatusPicker notice={n} update={update} disabled={working || saving} />}
                 {sample && (
                   <p className="subtle">
                     {t(

@@ -100,7 +100,7 @@ export function analyzeLocal(pages: PageData[], file: File): Notice {
       )
         add('unclear', quote, { uncertain: true })
       if (
-        /\beligib(?:le|ility)\b|\b(C?GPA|citizens?|residents?|aged|enrolled|grade \d+ students?)\b|ብቁ|አማካይ ውጤት|ዜጋ/i.test(
+        /\beligib(?:le|ility)\b|\b(C?GPA|citizens?(?:hip)?|residents?|aged|enrolled|undergraduate students?|postgraduate students?|grade \d+ students?)\b|ብቁ|አማካይ ውጤት|ዜጋ/i.test(
           quote,
         )
       )

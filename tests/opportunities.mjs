@@ -1,0 +1,91 @@
+import { base, launch, choose, shot } from './launch.mjs'
+import assert from 'node:assert/strict'
+const b = await launch()
+const c = await b.newContext({ viewport: { width: 1440, height: 940 }, colorScheme: 'dark' })
+const p = await c.newPage()
+p.setDefaultTimeout(20000)
+const button = (name) => p.getByRole('button', { name, exact: true }).first()
+const section = async (id, title) => {
+  const select = p.locator('.category-select select')
+  if (await select.isVisible()) await select.selectOption(id)
+  else await button(title).click()
+}
+const errors = []
+p.on('pageerror', (e) => errors.push(e.message))
+let calls = 0
+c.on('request', (r) => {
+  if (r.method() === 'POST' && r.url().includes('gemini')) calls++
+})
+try {
+  await p.goto(base + '/#opportunities')
+  await p.getByText('Start with an announcement').waitFor()
+  await p.locator('nav a[href="#new"]').click()
+  await choose(p, 'scholarship.pdf')
+  await p.locator('.reader canvas:visible').waitFor()
+  await section('eligibility', 'Eligibility')
+  const gpa = p.getByLabel('Your GPA on the same scale')
+  await gpa.fill('3.4')
+  await p.getByText('Does not meet requirement', { exact: true }).waitFor()
+  await gpa.fill('3.5')
+  await p.getByText('Meets requirement', { exact: true }).waitFor()
+  await button('Save notice and answers').click()
+  await p.locator('.doc-meta .saved').waitFor()
+  await shot(p, 'opp-eligibility')
+  await p.locator('.criterion .citation').first().click()
+  assert.match(await p.locator('mark').first().innerText(), /3.5/)
+  await section('tasks', 'Checklist')
+  await button('Add personal task').click()
+  await p.getByLabel('Task title').fill('Ask my teacher')
+  await p.getByLabel('Personal deadline').fill('2027-02-18')
+  await p.getByLabel('My notes').fill('Bring a copy')
+  await button('Save changes').click()
+  await p.getByText(/Ask my teacher/).waitFor()
+  await p.locator('.task input').first().check()
+  await p.locator('.task.done').waitFor()
+  await button('Add note').click()
+  await p.getByLabel('My notes').fill('Recheck the instructions')
+  await button('Save changes').click()
+  await p.getByText(/Recheck the instructions/).waitFor()
+  await shot(p, 'opp-roadmap')
+  await p.locator('nav a[href="#opportunities"]').click()
+  await p.getByLabel('Application status').selectOption('preparing')
+  await p.waitForFunction(
+    () => document.querySelector('.stage-select select')?.value === 'preparing',
+  )
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await shot(p, 'opp-index')
+  await c.setOffline(true)
+  await p.reload()
+  await p.locator('.opportunity-row').waitFor()
+  assert.equal(await p.getByLabel('Application status').inputValue(), 'preparing')
+  await p.locator('.opportunity-row .roadmap-link').click()
+  await p.locator('.task.done').waitFor()
+  await p.getByText(/Bring a copy/).waitFor()
+  await p.locator('.task input').first().uncheck()
+  await p.locator('.task.done').waitFor({ state: 'detached' })
+  await p.setViewportSize({ width: 375, height: 812 })
+  await shot(p, 'opp-phone')
+  await section('eligibility', 'Eligibility')
+  assert.equal(await gpa.inputValue(), '3.5')
+  await button('Remove answers').click()
+  await p.getByRole('dialog').getByRole('button', { name: 'Remove answers' }).click()
+  await p.getByText('Answers removed').waitFor()
+  await p.reload()
+  await p.locator('.reader').waitFor()
+  await section('eligibility', 'Eligibility')
+  assert.equal(await gpa.inputValue(), '')
+  await p.locator('nav a[href="#overview"]').click()
+  await p.locator('.opportunity-summary').waitFor()
+  await shot(p, 'opp-overview-phone')
+  assert.equal(calls, 0)
+  assert.deepEqual(errors, [])
+  console.log(
+    'Guest PDF → eligibility, evidence, personal deadlines, notes, offline progress, stage, removal and overview passed',
+  )
+} catch (e) {
+  await shot(p, 'opp-failure').catch(() => {})
+  console.log(errors)
+  throw e
+} finally {
+  await b.close()
+}

@@ -346,8 +346,8 @@ export function NewAnalysis({ children }: { children: React.ReactNode }) {
         <h1>{t('Analyze a document', 'ሰነድ ይተንትኑ')}</h1>
         <p>
           {t(
-            'Start with a notice, a scholarship announcement or an application form.',
-            'የትምህርት ዕድል፣ ማስታወቂያ ወይም የማመልከቻ ቅጽ ይምረጡ።',
+            'Check eligibility, deadlines and required documents with links to the source. Build your application roadmap and choose whether to research the opportunity online.',
+            'ብቁነትን፣ ቀነ ገደቦችንና አስፈላጊ ሰነዶችን ከምንጩ ጋር ያረጋግጡ። የማመልከቻ ዕቅድ ያዘጋጁ፤ ከፈለጉም በበይነመረብ ተጨማሪ መረጃ ይፈልጉ።',
           )}
         </p>
       </header>

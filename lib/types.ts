@@ -3,6 +3,7 @@ export type T = (english: string, amharic: string) => string
 export type PageData = { text: string; ocr: boolean; confidence?: number; heading?: string }
 export type Kind =
   | 'date'
+  | 'institution'
   | 'eligibility'
   | 'requirement'
   | 'document'
@@ -26,6 +27,8 @@ export type Notice = {
   id: string
   title: string
   created: number
+  updated?: number
+  opportunity?: import('./opportunity').Opportunity
   category: string
   language: Language
   pages: PageData[]
