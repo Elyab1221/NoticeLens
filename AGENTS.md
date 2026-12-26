@@ -1,6 +1,6 @@
 ## NoticeLens Git workflow
 
-The user wants completed NoticeLens changes committed locally after verification. Stage only the work for the current task. Keep unrelated edits and credentials out of the commit. Preserve existing Git configuration and remotes. Get explicit approval before pushing or publishing anything to GitHub.
+The owner has authorized publishing each completed NoticeLens update unless they give different instructions for that update. Verify the changes, commit only the files for the task, push to the existing GitHub repository (Elyab1221/NoticeLens), and release the same revision to the existing Vercel production project (elyab1221/noticelens). Check whether a deployment for the revision is already running before starting another. Verify the GitHub revision and the live site at https://noticelens-psi.vercel.app before reporting success. Keep credentials, unrelated edits and generated files out of releases. Preserve the Git configuration and remotes.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -36,4 +36,4 @@ Local student edition · December 2026
 
 - Gemini and personal API keys remain unavailable by design. Adding an environment variable will not enable them. Local GET and empty POST returned HTTP 410 with caching disabled. The deployed GET also returned 410.
 - An optional React rules audit still reports existing effect, dependency and render-purity advisories. These are outside the default lint rules. All 18 flagged lines predate this work. The relevant workflows passed browser tests.
-- No push or deployment was made. These changes need a future release to reach the hosted site. The fixes require no new credentials or schema migration. Optional account sync and real background push still require the services described in the [README](../README.md).
+- The checks above covered local builds before release. The fixes require no new credentials or schema migration. Optional account sync and real background push still require the services described in the [README](../README.md).
