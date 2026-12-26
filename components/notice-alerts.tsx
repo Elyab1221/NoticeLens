@@ -1,8 +1,14 @@
 'use client'
 import { useState } from 'react'
 import { Bell, CalendarPlus } from 'lucide-react'
-import { deadlinesFor, type AlertRule, type Deadline } from '@/lib/reminders'
-import { changeDeadlineAlert } from '@/lib/database'
+import {
+  deadlinesFor,
+  deadlineChoice,
+  type DeadlineChoice,
+  type AlertRule,
+  type Deadline,
+} from '@/lib/reminders'
+import { changeDeadlineAlert, confirmDeadline } from '@/lib/database'
 import { downloadCalendar, reminderCalendar } from '@/lib/reminder-calendar'
 import type { Notice } from '@/lib/types'
 import type { SaveNotice } from '@/lib/opportunity'
@@ -32,6 +38,14 @@ export function NoticeAlerts({
   const list = saved
     ? dates.filter((d) => d.notice.id === notice.id)
     : deadlinesFor([notice], today)
+  const choices = notice.facts.flatMap((f) => {
+    const choice = deadlineChoice(f, notice)
+    return choice &&
+      choice.iso >= today &&
+      !list.some((d) => d.iso === choice.iso && !d.confirmedByUser)
+      ? [choice]
+      : []
+  })
   const item = list.find((d) => d.key === selected?.key)
   const close = () => {
     if (!pending) {
@@ -53,19 +67,12 @@ export function NoticeAlerts({
     }
   }
   const exportDate = (d: Deadline) => {
-    const data = reminderCalendar(
-      [d],
-      { ...prefs, enabled: true },
-      Date.now(),
-      location.origin,
-      t,
-      withTitle,
-    )
+    const data = reminderCalendar([d], prefs, Date.now(), location.origin, t, withTitle)
     downloadCalendar(data, 'NoticeLens-' + d.iso + '.ics')
   }
-  if (!list.length)
+  if (!list.length && !choices.length)
     return (
-      <p className="subtle mt-3">
+      <p id="notice-alerts" tabIndex={-1} className="subtle mt-3">
         {t(
           'Reminders and calendar export need a confirmed upcoming deadline. Check missing years, conflicting dates and the original wording.',
           'ለማስታወሻና ለቀን መቁጠሪያ የተረጋገጠ መጪ ቀነ ገደብ ያስፈልጋል። ዓመቱን፣ የሚጋጩ ቀኖችንና ዋናውን ሰነድ ያረጋግጡ።',
@@ -75,7 +82,7 @@ export function NoticeAlerts({
   const label = (d: Deadline) =>
     d.rule?.enabled ? t('Edit reminder', 'ማስታወሻ ያርትዑ') : t('Add reminder', 'ማስታወሻ ያክሉ')
   return (
-    <section className="notice-alerts">
+    <section className="notice-alerts" tabIndex={-1} id="notice-alerts">
       <h3>
         <Bell />
         {t('Deadline reminders', 'የቀነ ገደብ ማስታወሻዎች')}
@@ -88,6 +95,15 @@ export function NoticeAlerts({
           )}
         </p>
       )}
+      {choices.map((choice) => (
+        <CalendarReview
+          key={choice.id}
+          {...{ choice, saved, saving, update }}
+          accepted={list.some(
+            (d) => d.confirmedByUser && d.fact.quote === choice.fact.quote && d.iso === choice.iso,
+          )}
+        />
+      ))}
       {list.map((d) => {
         const current = d.rule || prefs
         const date = new Date(d.iso + 'T12:00:00').toLocaleDateString(
@@ -120,16 +136,14 @@ export function NoticeAlerts({
                     current.time}
             </p>
             <div className="buttons">
-              {prefs.enabled && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={saving}
-                  onClick={() => choose({ key: d.key })}
-                >
-                  {label(d)}
-                </Button>
-              )}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={saving}
+                onClick={() => choose({ key: d.key })}
+              >
+                {label(d)}
+              </Button>
               {saved && current.enabled && (
                 <Button
                   size="sm"
@@ -139,13 +153,7 @@ export function NoticeAlerts({
                   {t('Remove reminder', 'ማስታወሻ ያስወግዱ')}
                 </Button>
               )}
-              <Button
-                size="sm"
-                variant="link"
-                onClick={() =>
-                  exportDate(prefs.enabled ? d : { ...d, rule: { ...prefs, enabled: false } })
-                }
-              >
+              <Button size="sm" variant="link" onClick={() => exportDate(d)}>
                 <CalendarPlus />
                 {t('Export deadline (.ics)', 'ቀነ ገደብ ያውርዱ (.ics)')}
               </Button>
@@ -153,10 +161,12 @@ export function NoticeAlerts({
           </div>
         )
       })}
-      <label className="title-consent">
-        <input type="checkbox" checked={withTitle} onChange={(e) => include(e.target.checked)} />
-        {t('Include title in calendar file', 'በቀን መቁጠሪያ ፋይል ውስጥ ርዕሱን ያካትቱ')}
-      </label>
+      {!!list.length && (
+        <label className="title-consent">
+          <input type="checkbox" checked={withTitle} onChange={(e) => include(e.target.checked)} />
+          {t('Include title in calendar file', 'በቀን መቁጠሪያ ፋይል ውስጥ ርዕሱን ያካትቱ')}
+        </label>
+      )}
       <ReminderSettingsLink />
       <Dialog
         open={!!item}
@@ -236,5 +246,123 @@ export function NoticeAlerts({
         )}
       </Dialog>
     </section>
+  )
+}
+
+function CalendarReview({
+  choice,
+  accepted,
+  saved,
+  saving,
+  update,
+}: {
+  choice: DeadlineChoice
+  accepted: boolean
+  saved: boolean
+  saving: boolean
+  update: SaveNotice
+}) {
+  const { t } = useLanguage()
+  const [open, show] = useState(false)
+  const [pending, busy] = useState(false)
+  const [failed, fail] = useState(false)
+  const heading = accepted
+    ? t('Undo date choice', 'የቀን ምርጫ ቀልብስ')
+    : t('Confirm deadline', 'ቀነ ገደብ ያረጋግጡ')
+  async function commit() {
+    if (pending || saving) return
+    busy(true)
+    fail(false)
+    try {
+      if (!saved) {
+        if (!(await update(choice.notice, true))) fail(true)
+        return
+      }
+      await confirmDeadline(choice, !accepted)
+      show(false)
+    } catch {
+      fail(true)
+    } finally {
+      busy(false)
+    }
+  }
+  return (
+    <div className="calendar-review">
+      <strong>
+        {accepted
+          ? t('Date chosen for reminders on this device', 'በዚህ መሣሪያ ለማስታወሻ የተመረጠ ቀን')
+          : t('Check both calendars', 'ሁለቱንም ቀን አቆጣጠሮች ያረጋግጡ')}
+      </strong>
+      <p lang={choice.notice.language}>{choice.fact.quote}</p>
+      {!accepted && (
+        <p>
+          {t(
+            'These dates could not be matched. No reminder will be created until you confirm the Gregorian date.',
+            'ቀኖቹ አልተዛመዱም። የጎርጎርዮስ ቀኑን እስኪያረጋግጡ ድረስ ማስታወሻ አይዘጋጅም።',
+          )}
+        </p>
+      )}
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={saving}
+        onClick={() => {
+          fail(false)
+          show(true)
+        }}
+      >
+        {heading}
+      </Button>
+      <Dialog
+        open={open}
+        title={heading}
+        close={t('Close', 'ዝጋ')}
+        onClose={() => {
+          if (!pending) show(false)
+        }}
+        description={
+          !saved
+            ? t(
+                'Save this notice offline first. You can then confirm the date for this device.',
+                'መጀመሪያ ሰነዱን በመሣሪያዎ ያስቀምጡ። ከዚያ ቀኑን ማረጋገጥ ይችላሉ።',
+              )
+            : accepted
+              ? t(
+                  'This stops reminders and future exports for this date. Remove earlier imports in your calendar.',
+                  'የዚህ ቀን ማስታወሻና ማውረድ ይቆማል። ቀድመው የጨመሩትን ከቀን መቁጠሪያዎ ያስወግዱ።',
+                )
+              : t(
+                  'Confirm with the issuer first. This choice applies only to reminders and calendar files on this device. It leaves the original notice unchanged.',
+                  'መጀመሪያ ከአውጪው ጋር ያረጋግጡ። ምርጫዎ በዚህ መሣሪያ ላይ ለማስታወሻዎችና ለቀን መቁጠሪያ ፋይሎች ብቻ ነው። ዋናው ሰነድ አይቀየርም።',
+                )
+        }
+      >
+        <p lang={choice.notice.language}>{choice.fact.quote}</p>
+        <div className="buttons">
+          <Button variant="outline" onClick={() => show(false)} disabled={pending}>
+            {t('Cancel', 'ተው')}
+          </Button>
+          <Button
+            onClick={commit}
+            disabled={pending || saving}
+            variant={accepted ? 'destructive' : 'default'}
+          >
+            {!saved
+              ? t('Save offline', 'ያስቀምጡ')
+              : accepted
+                ? heading
+                : t('Use Gregorian date', 'የጎርጎርዮስ ቀን ተጠቀም') + ' · ' + choice.iso}
+          </Button>
+        </div>
+        {failed && (
+          <p role="alert">
+            {t(
+              'Could not save this date. Reopen the notice and try again.',
+              'ቀኑን ማስቀመጥ አልተቻለም። ሰነዱን እንደገና ከፍተው ይሞክሩ።',
+            )}
+          </p>
+        )}
+      </Dialog>
+    </div>
   )
 }

@@ -295,3 +295,24 @@
     display: inline-flex;
   }
 }
+
+.plan-dates {
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-left: 2px solid var(--pine);
+  background: var(--mint);
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+.plan-dates dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin-top: 8px;
+}
+.plan-dates dt {
+  font-weight: 600;
+}
+.plan-dates dd {
+  margin: 0;
+}

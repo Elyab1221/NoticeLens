@@ -1,4 +1,5 @@
 import { compact, isInstitutionHeading } from './analysis'
+import { byDay } from './calendar-dates'
 import { support } from './evidence'
 import { criteriaFor, type ResponseItem } from './eligibility'
 import { isClosingDate } from './reminders'
@@ -43,7 +44,7 @@ export function institutionOf(n: Notice) {
 export function applicationDates(n: Notice) {
   const values = new Map<string, Fact>()
   for (const f of n.facts) if (f.iso && isClosingDate(f, n)) values.set(f.iso, f)
-  return [...values.values()].sort((a, b) => a.iso!.localeCompare(b.iso!))
+  return [...values.values()].sort(byDay)
 }
 export type Step = {
   id: string

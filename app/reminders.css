@@ -313,3 +313,19 @@
   accent-color: var(--pine);
   flex-shrink: 0;
 }
+
+.calendar-review {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.calendar-review p {
+  margin: 6px 0 10px;
+  font-size: 0.91rem;
+}
+.calendar-review > strong {
+  color: var(--amber);
+}
+#notice-alerts {
+  scroll-margin-block-start: 18px;
+}

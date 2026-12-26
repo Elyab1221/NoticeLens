@@ -268,6 +268,18 @@ export function Reader({
                     'ቀኖች እንደተጻፉ ቀርበዋል። ዓመቱንና ሰዓቱን ከቢሮው ያረጋግጡ።',
                   )}
                 </p>
+                {!sample && clauses('date').length > 0 && (
+                  <Button
+                    variant="link"
+                    onClick={() => {
+                      const target = document.getElementById('notice-alerts')
+                      target?.focus({ preventScroll: true })
+                      target?.scrollIntoView({ block: 'start' })
+                    }}
+                  >
+                    {t('Reminders and calendar', 'ማስታወሻዎችና የቀን መቁጠሪያ')}
+                  </Button>
+                )}
                 <NoticeTimeline {...basic} go={go} />
                 {!sample && <NoticeAlerts notice={n} {...{ saved, update, saving }} />}
               </section>

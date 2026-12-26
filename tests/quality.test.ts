@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { analyzeLocal } from '../lib/analysis'
 import { alarmPlan } from '../lib/background-reminders'
 import { localDraft, validateTranslation } from '../lib/bilingual'
-import { readDates, reconcileDates, validatedDate } from '../lib/calendar-dates'
+import { orderedDateFacts, readDates, reconcileDates, validatedDate } from '../lib/calendar-dates'
 import { readableBytes } from '../lib/database'
 import { compare, criteriaFor } from '../lib/eligibility'
 import { evidenceFor, support, uniquePassages } from '../lib/evidence'
@@ -13,7 +13,7 @@ import { readRuns } from '../lib/layout'
 import { applicationDates } from '../lib/opportunity'
 import { parseDraft } from '../lib/planner'
 import { reminderCalendar } from '../lib/reminder-calendar'
-import { deadlinesFor, defaultReminders, ruleId, schedule } from '../lib/reminders'
+import { deadlineChoice, deadlinesFor, defaultReminders, ruleId, schedule } from '../lib/reminders'
 import { timelineFor } from '../lib/timeline'
 
 const run = (str: string, x: number, y: number, width = str.length * 5) => ({
@@ -408,4 +408,103 @@ test('unclassified lines under eligibility are disclosed for manual review', () 
   assert.ok(n.warnings?.includes('eligibility-review'))
   assert.equal(criteriaFor(n).length, 0)
   assert.ok(n.facts.some((f) => f.kind === 'document'))
+})
+
+test('Planner stores the complete expression before cleaning leading, trailing and inline titles', () => {
+  const title = 'Ethiopian Stem Scholarship 2027'
+  const greg = 'March 15, 2027'
+  const eth = 'Megabit 6, 2019 E.C.'
+  for (const source of [
+    title + '. Deadline: ' + pair + '...',
+    'Deadline: ' + pair + ' for ' + title,
+    title + ' (Deadline: ' + pair + ')',
+    title + ' • Deadline: ' + pair + ' • Apply online.',
+    pair + ' — ' + title,
+    'Deadline: ' + pair + '\n' + title,
+  ]) {
+    const draft = parseDraft(source)
+    assert.equal(draft.title, title, source)
+    assert.equal(draft.date, '2027-03-15', source)
+    assert.equal(draft.dateSource, pair, source)
+  }
+  for (const [raw, date] of [
+    [greg, '2027-03-15'],
+    [eth, ''],
+    [eth + ' (' + greg + ')', '2027-03-15'],
+    [pair.replace('6,', '7,'), ''],
+    ['February 30, 2027 (' + eth + ')', ''],
+    ['03/04/2027', ''],
+  ]) {
+    const draft = parseDraft(title + ' — Deadline: ' + raw)
+    assert.equal(draft.title, title)
+    assert.equal(draft.date, date)
+    assert.equal(draft.dateSource, raw)
+  }
+  const multi = parseDraft(title + '. Deadline: ' + greg + '. Deadline: April 10, 2027.')
+  assert.equal(multi.date, '')
+  assert.equal(multi.title, title)
+  assert.equal(multi.dateSource, greg + ' · April 10, 2027')
+})
+
+test('verified deadlines stay chronological despite unclear evidence labels and duplicate sources', () => {
+  const n = doc(
+    'Application deadline: April 10, 2027.\nDeadline: ' +
+      pair +
+      '.\nApply by March 15, 2027.\nInterview date to be confirmed.',
+  )
+  for (const f of n.facts) if (f.kind === 'date' && f.iso === '2027-03-15') f.uncertain = true
+  const rows = orderedDateFacts(n.facts)
+  assert.equal(rows[0].iso, '2027-03-15')
+  assert.ok(rows[0].uncertain)
+  assert.equal(rows.at(-1)?.iso, '2027-04-10')
+  const events = timelineFor(n)
+  assert.equal(events[0].iso, '2027-03-15')
+  assert.equal(events.at(-1)?.iso, undefined)
+  const dates = deadlinesFor([n, n], '2027-03-01')
+  assert.deepEqual(
+    dates.map((d) => d.iso),
+    ['2027-03-15', '2027-04-10'],
+  )
+  assert.equal(dates[0].fact.value, pair)
+  const file = reminderCalendar(
+    [...dates.reverse(), ...dates],
+    defaultReminders,
+    new Date(2027, 2, 1).getTime(),
+    'https://example.org',
+    (s) => s,
+  ).replaceAll('\r\n ', '')
+  assert.equal(file.match(/BEGIN:VEVENT/g)?.length, 2)
+  assert.ok(file.indexOf('DATE:20270315') < file.indexOf('DATE:20270410'))
+  assert.ok(file.includes('Megabit 6\\, 2019 E.C.'))
+})
+
+test('calendar conflict confirmation applies only to the exact source and Gregorian candidate', () => {
+  const conflict = pair.replace('6,', '7,')
+  const n = doc('Application deadline: ' + conflict + '.')
+  const f = n.facts.find((f) => f.kind === 'date')!
+  const c = deadlineChoice(f, n)
+  assert.ok(c)
+  assert.equal(c.iso, '2027-03-15')
+  const receipt = { id: c.id, noticeId: n.id, confirmed: { quote: f.quote, iso: c.iso } }
+  const choices = new Map([[c.id, receipt]])
+  assert.equal(deadlinesFor([n], '2027-01-01').length, 0)
+  assert.equal(deadlinesFor([n], '2027-01-01', choices)[0]?.confirmedByUser, true)
+  assert.equal(f.iso, undefined)
+  receipt.confirmed.iso = '2027-03-16'
+  assert.equal(deadlinesFor([n], '2027-01-01', choices).length, 0)
+  receipt.confirmed = { quote: f.quote + ' changed', iso: c.iso }
+  assert.equal(deadlinesFor([n], '2027-01-01', choices).length, 0)
+  for (const text of [
+    'Tentative deadline: ' + conflict,
+    'Deadline: ' + conflict + ' or April 10, 2027.',
+    'No deadline: ' + conflict,
+    'Deadline: ' + conflict + ' postponed.',
+  ]) {
+    const disputed = doc(text)
+    assert.equal(
+      disputed.facts.some((f) => deadlineChoice(f, disputed)),
+      false,
+      text,
+    )
+  }
 })

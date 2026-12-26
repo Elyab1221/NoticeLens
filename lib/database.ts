@@ -5,6 +5,8 @@ import type { Notice } from './types'
 import type { Delivery } from './background-reminders'
 import {
   ruleId,
+  deadlineChoice,
+  type DeadlineChoice,
   reminderPreferences,
   type Reminder,
   type Receipt,
@@ -99,6 +101,42 @@ export function changeDeadlineAlert(date: Deadline, rule?: AlertRule) {
       })
   })
 }
+// A user's calendar choice is a device preference, never a change to
+// the quoted deadline. Reject stale dialogs or a different account.
+export function confirmDeadline(choice: DeadlineChoice, accept: boolean) {
+  const { notice, fact, iso, id } = choice
+  return db.transaction('rw', db.notices, db.reminders, db.delivery, async () => {
+    const current = await db.notices.get(notice.id)
+    const live = current && deadlineChoice(fact, current)
+    if (
+      !current ||
+      current.owner !== notice.owner ||
+      current.localVersion !== notice.localVersion ||
+      !live ||
+      live.id !== id ||
+      live.iso !== iso
+    )
+      throw Error('stale')
+    if (accept) {
+      await db.reminders.put({ id, noticeId: notice.id, confirmed: { quote: fact.quote, iso } })
+    } else {
+      await db.reminders.delete(id)
+      const key = notice.id + '/' + iso
+      await db.reminders.delete(ruleId(key))
+      await db.reminders
+        .where('id')
+        .startsWith(key + '/')
+        .delete()
+      await db.delivery
+        .where('id')
+        .equals('device')
+        .modify((plan) => {
+          plan.alarms = plan.alarms.filter((a) => !a.receipt.startsWith(key + '/'))
+        })
+    }
+  })
+}
+
 export async function reminderReceipts() {
   try {
     return new Map((await db.reminders.toArray()).map((r) => [r.id, r]))

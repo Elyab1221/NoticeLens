@@ -28,7 +28,7 @@ import {
   type TaskFields,
   type Frequency,
 } from '@/lib/planner'
-import { calendarLabel, readDates } from '@/lib/calendar-dates'
+import { byDay, calendarLabel, readDates } from '@/lib/calendar-dates'
 import { writeTask } from '@/lib/database'
 import { extract } from '@/lib/extract'
 import { reminderTime } from '@/lib/reminders'
@@ -72,7 +72,7 @@ export function usePlannerDraft(route: string, t: T) {
           'Check the draft against the message. Relative dates use today. Missing years use the next date.',
           'ረቂቅ ነው። ዝርዝሩን ከመልዕክቱ ጋር ያረጋግጡ።',
         ),
-        review.dateSource && calendarLabel(readDates(review.dateSource)[0]?.status, t),
+        review.dateSource && calendarLabel(readDates(review.dateSource)[0]?.status, t, true),
         !review.date &&
           t('Choose a date. No single clear date was found.', 'ግልጽ ቀን አልተገኘም። ቀን ይምረጡ።'),
         !review.time && t('09:00 is a suggested time.', '09:00 የተጠቆመ ሰዓት ነው።'),
@@ -245,9 +245,10 @@ export function Planner({
   const file = useRef<HTMLInputElement>(null)
   const title = useRef<HTMLInputElement>(null)
   const f = d.fields
+  const calendarSources = f.dateSource ? readDates(f.dateSource) : []
   const list = tasks
     .map((task) => ({ task, iso: nextDue(task, today) }))
-    .sort((a, b) => ((a.iso || 'z') + a.task.time).localeCompare((b.iso || 'z') + b.task.time))
+    .sort((a, b) => byDay(a, b) || a.task.time.localeCompare(b.task.time))
   const locale = language === 'am' ? 'am-ET-u-ca-gregory' : 'en-GB'
   const fmt = (date: string) =>
     new Date(date + 'T12:00').toLocaleDateString(locale, {
@@ -460,9 +461,28 @@ export function Planner({
               </div>
             )}
             {f.dateSource && (
-              <p className="subtle">
-                {t('Original date', 'ቀዳሚ ቀን')} · {f.dateSource}
-              </p>
+              <div className="plan-dates">
+                <p>
+                  {t('Original date', 'በምንጩ ላይ ያለው ቀን')} · {f.dateSource}
+                </p>
+                {calendarSources
+                  .filter((date) => date.ethiopian)
+                  .map((date, i) => (
+                    <dl key={i}>
+                      {date.gregorian && (
+                        <>
+                          <dt>{t('Gregorian', 'የጎርጎርዮስ ቀን')}</dt>
+                          <dd>{date.gregorian}</dd>
+                        </>
+                      )}
+                      <dt>{t('Ethiopian', 'የኢትዮጵያ ቀን')}</dt>
+                      <dd>{date.ethiopian}</dd>
+                    </dl>
+                  ))}
+                {!d.hint && calendarSources[0] && (
+                  <p>{calendarLabel(calendarSources[0].status, t)}</p>
+                )}
+              </div>
             )}
             {d.hint && (
               <p className="plan-note" role="status">

@@ -318,42 +318,43 @@ export function ReminderSettings() {
           </p>
           <DeviceControls />
           <BackgroundAlerts />
-          <div className="reminder-option">
-            <h3>{t('Calendar alerts · offline', 'የቀን መቁጠሪያ ማሳወቂያዎች · ያለ በይነመረብ')}</h3>
-            <p>
-              {t(
-                'One event per notice deadline. Alerts follow your device schedule. Removed reminders export without alerts. Export personal tasks in Planner. Replace earlier imports after changes.',
-                'ለእያንዳንዱ ቀነ ገደብ አንድ ክስተት ይዘጋጃል። ማሳወቂያዎች የመሣሪያዎን መርሐ ግብር ይከተላሉ። የተወገዱ ማስታወሻዎች ያለ ማንቂያ ይላካሉ። የግል ዕቅዶችን ከዕቅድ ያውርዱ። ለውጥ ሲኖር የቀድሞውን ይተኩ።',
-              )}
-            </p>
-            {dates.length ? (
-              <label className="title-consent">
-                <input
-                  type="checkbox"
-                  checked={titles}
-                  onChange={(e) => include(e.target.checked)}
-                />
-                {t(
-                  'Include notice titles in the calendar file',
-                  'የማስታወቂያ ርዕሶችን በቀን መቁጠሪያው ፋይል ያካትቱ',
-                )}
-              </label>
-            ) : (
-              <p>
-                {t(
-                  'No confirmed upcoming notice deadlines. Check the original dates in your saved notices.',
-                  'የተረጋገጠ መጪ ቀነ ገደብ የለም። የተቀመጡ ማስታወቂያዎችን ቀኖች ያረጋግጡ።',
-                )}
-              </p>
-            )}
-            <Button variant="outline" disabled={!dates.length} onClick={download}>
-              <CalendarPlus />
-              {t('Download calendar reminders', 'የቀን መቁጠሪያ ማስታወሻዎች ያውርዱ')}
-            </Button>
-            <p role="status">{calendarInfo}</p>
-          </div>
         </>
       )}
+      <div className="reminder-option">
+        <h3>{t('Calendar alerts · offline', 'የቀን መቁጠሪያ ማሳወቂያዎች · ያለ በይነመረብ')}</h3>
+        <p>
+          {t(
+            'One event per notice deadline. Alerts follow your device schedule. Removed reminders export without alerts. Export personal tasks in Planner. Replace earlier imports after changes.',
+            'ለእያንዳንዱ ቀነ ገደብ አንድ ክስተት ይዘጋጃል። ማሳወቂያዎች የመሣሪያዎን መርሐ ግብር ይከተላሉ። የተወገዱ ማስታወሻዎች ያለ ማንቂያ ይላካሉ። የግል ዕቅዶችን ከዕቅድ ያውርዱ። ለውጥ ሲኖር የቀድሞውን ይተኩ።',
+          )}
+        </p>
+        {!prefs.enabled && (
+          <p>
+            {t(
+              'Alerts are paused. This file contains dates without alarms.',
+              'ማሳወቂያዎች ቆመዋል። ፋይሉ ቀኖችን ያለ ማንቂያ ይይዛል።',
+            )}
+          </p>
+        )}
+        {dates.length ? (
+          <label className="title-consent">
+            <input type="checkbox" checked={titles} onChange={(e) => include(e.target.checked)} />
+            {t('Include notice titles in the calendar file', 'የማስታወቂያ ርዕሶችን በቀን መቁጠሪያው ፋይል ያካትቱ')}
+          </label>
+        ) : (
+          <p>
+            {t(
+              'No confirmed upcoming notice deadlines. Check the original dates in your saved notices.',
+              'የተረጋገጠ መጪ ቀነ ገደብ የለም። የተቀመጡ ማስታወቂያዎችን ቀኖች ያረጋግጡ።',
+            )}
+          </p>
+        )}
+        <Button variant="outline" disabled={!dates.length} onClick={download}>
+          <CalendarPlus />
+          {t('Download calendar reminders', 'የቀን መቁጠሪያ ማስታወሻዎች ያውርዱ')}
+        </Button>
+        <p role="status">{calendarInfo}</p>
+      </div>
     </section>
   )
 }

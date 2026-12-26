@@ -25,14 +25,15 @@ export function NoticeTimeline({
   select: (f: Fact) => void
   go: (tab: string) => void
 }) {
-  return <Timeline items={timelineFor(notice)} select={select} go={go} />
+  const { dates } = useReminders()
+  return <Timeline items={timelineFor(notice, dates)} select={select} go={go} />
 }
 export function PlannerTimeline({ notices }: { notices: Notice[] }) {
   const { t } = useLanguage()
-  const { tasks, today } = useReminders()
+  const { tasks, today, dates } = useReminders()
   const [more, expand] = useState(false)
   const [filter, setFilter] = useState('all')
-  const all = plannerTimeline(notices, tasks, today)
+  const all = plannerTimeline(notices, tasks, today, dates)
   const filtered = all.filter(
     (e) =>
       filter === 'all' || e.source === filter || (filter === 'review' && (e.conflict || e.review)),
@@ -95,6 +96,8 @@ function Timeline({
   const { today } = useReminders()
   const labels = eventLabels(t)
   const conflict = items.some((e) => e.conflict)
+  const dated = items.filter((e) => e.iso)
+  const undated = items.filter((e) => !e.iso)
   return (
     <>
       {conflict && (
@@ -113,91 +116,101 @@ function Timeline({
           )}
         </p>
       ) : (
-        <ol className="timeline">
-          {items.map((e, i) => {
-            const { fact, notice, citation } = e
-            const source =
-              e.source === 'web'
-                ? t('Web research', 'የበይነመረብ ፍለጋ')
-                : e.source === 'personal'
-                  ? t('Personal', 'የግል')
-                  : t('Notice', 'ማስታወቂያ')
-            const body = (
-              <>
-                <span className="fact-main">
-                  <b>
-                    <CalendarDays />
-                    {e.original || t('Date unspecified', 'ቀን አልተገለጸም')}
-                  </b>
-                  <span className="timeline-label">
-                    {labels[e.kind]} · {dateStatus(e, today, t)}
-                    {!!calendarLabel(e.calendar, t) && (
-                      <strong> · {calendarLabel(e.calendar, t)}</strong>
-                    )}
-                    {e.conflict && <strong> · {t('Possible conflict', 'ሊጋጭ ይችላል')}</strong>}
-                  </span>
-                  <span>{e.title}</span>
-                  {!select && notice && <strong>{notice.title}</strong>}
-                  <span className="meta">
-                    {source}
-                    {fact &&
-                      notice &&
-                      ' · ' +
-                        sourceReference(notice, fact.page, t) +
-                        ' · ' +
-                        sourceStatus(fact, notice, t)}
-                    {citation && ' · ' + citation.title}
-                  </span>
-                </span>
-                {citation ? <ExternalLink /> : <ChevronRight />}
-              </>
-            )
-            const style = 'fact date'
-            return (
-              <li key={i}>
-                {!e.iso && (!i || items[i - 1].iso) && (
-                  <h3 className="mt-4">{t('Needs confirmation', 'ማረጋገጫ ያስፈልጋል')}</h3>
-                )}
-                {citation ? (
-                  <a
-                    className={style}
-                    href={citation.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {body}
-                  </a>
-                ) : select && fact ? (
-                  <button className={style} onClick={() => select(fact)}>
-                    {body}
-                  </button>
-                ) : go ? (
-                  <button className={style} onClick={() => go('tasks')}>
-                    {body}
-                  </button>
-                ) : notice ? (
-                  <a
-                    className={style}
-                    href={
-                      '#notice/' +
-                      notice.id +
-                      (fact ? '/dates/' + notice.facts.indexOf(fact) : '/tasks')
-                    }
-                  >
-                    {body}
-                  </a>
-                ) : (
-                  <button
-                    className={style}
-                    onClick={() => document.getElementById('my-tasks')?.focus()}
-                  >
-                    {body}
-                  </button>
-                )}
-              </li>
-            )
-          })}
-        </ol>
+        [dated, undated].map(
+          (group, index) =>
+            group.length > 0 && (
+              <div key={index}>
+                {index === 1 && <h3 className="mt-4">{t('Needs confirmation', 'ማረጋገጫ ያስፈልጋል')}</h3>}
+                <ol className="timeline">
+                  {group.map((e, i) => {
+                    const { fact, notice, citation } = e
+                    const source =
+                      e.source === 'web'
+                        ? t('Web research', 'የበይነመረብ ፍለጋ')
+                        : e.source === 'personal'
+                          ? t('Personal', 'የግል')
+                          : t('Notice', 'ማስታወቂያ')
+                    const body = (
+                      <>
+                        <span className="fact-main">
+                          <b>
+                            <CalendarDays />
+                            {e.original || t('Date unspecified', 'ቀን አልተገለጸም')}
+                          </b>
+                          <span className="timeline-label">
+                            {labels[e.kind]} · {dateStatus(e, today, t)}
+                            {!!calendarLabel(e.calendar, t) && (
+                              <strong> · {calendarLabel(e.calendar, t)}</strong>
+                            )}
+                            {e.conflict && <strong> · {t('Possible conflict', 'ሊጋጭ ይችላል')}</strong>}
+                          </span>
+                          {e.confirmedByUser && (
+                            <strong>
+                              {t('Reminder date', 'የማስታወሻ ቀን')} · {e.iso}
+                            </strong>
+                          )}
+                          <span>{e.title}</span>
+                          {!select && notice && <strong>{notice.title}</strong>}
+                          <span className="meta">
+                            {source}
+                            {fact &&
+                              notice &&
+                              ' · ' +
+                                sourceReference(notice, fact.page, t) +
+                                ' · ' +
+                                sourceStatus(fact, notice, t)}
+                            {citation && ' · ' + citation.title}
+                          </span>
+                        </span>
+                        {citation ? <ExternalLink /> : <ChevronRight />}
+                      </>
+                    )
+                    const style = 'fact date'
+                    return (
+                      <li key={i}>
+                        {citation ? (
+                          <a
+                            className={style}
+                            href={citation.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {body}
+                          </a>
+                        ) : select && fact ? (
+                          <button className={style} onClick={() => select(fact)}>
+                            {body}
+                          </button>
+                        ) : go ? (
+                          <button className={style} onClick={() => go('tasks')}>
+                            {body}
+                          </button>
+                        ) : notice ? (
+                          <a
+                            className={style}
+                            href={
+                              '#notice/' +
+                              notice.id +
+                              (fact ? '/dates/' + notice.facts.indexOf(fact) : '/tasks')
+                            }
+                          >
+                            {body}
+                          </a>
+                        ) : (
+                          <button
+                            className={style}
+                            onClick={() => document.getElementById('my-tasks')?.focus()}
+                          >
+                            {body}
+                          </button>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ol>
+              </div>
+            ),
+        )
       )}
     </>
   )

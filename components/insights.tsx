@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { SectionTranslation } from './section-translation'
 import type { SaveNotice } from '@/lib/opportunity'
 import { readingGuide } from '@/lib/reading-guide'
+import { orderedDateFacts } from '@/lib/calendar-dates'
 import { detect } from '@/lib/analysis'
 import { deadlineConflict } from '@/lib/timeline'
 import { support, uniquePassages } from '@/lib/evidence'
@@ -82,7 +83,7 @@ export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: strin
   const sample = n.id === 'example'
   const disputed = deadlineConflict(n)
   const guide = n.summary || sample ? [] : readingGuide(n, language, disputed)
-  const dateFacts = n.facts.filter((f) => f.kind === 'date')
+  const dateFacts = orderedDateFacts(n.facts)
   const main = n.facts.filter(
     (f) => f.kind === 'institution' || f.kind === 'purpose' || f.kind === 'audience',
   )
@@ -214,6 +215,12 @@ export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: strin
             'ግልጽ ቀን አልተገኘም። ማስታወቂያውን ያረጋግጡ።',
           )}
         />
+        {!sample && !!dateFacts.length && (
+          <Button variant="outline" size="sm" onClick={() => go('dates')}>
+            <CalendarDays />
+            {t('Dates and reminders', 'ቀናትና ማስታወሻዎች')}
+          </Button>
+        )}
         {dateFacts.length > 2 && (
           <Button variant="link" onClick={() => go('dates')}>
             {t('All dates', 'ሁሉም ቀናት')}

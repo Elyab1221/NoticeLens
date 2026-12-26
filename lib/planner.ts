@@ -128,6 +128,65 @@ export function taskAlarms(tasks: Task[], now: number) {
 
 // Only suggest a date or time if the message supports a single reading.
 // Do not treat a chat timestamp as the appointment time.
+// Strip only expressions that have already been captured for the draft.
+// Work on the complete message before choosing a line or enforcing title size.
+function draftTitle(
+  text: string,
+  expressions: string[],
+  times: string[],
+  repeating: string[],
+  relative: string[],
+) {
+  const label =
+    /(?:\b(?:(?:application|submission|registration|payment)\s+)?(?:deadline|closing date|due date)|ቀነ\s*ገደ[ብቡ])(?:\s+(?:is|on|by))?\s*[:፡–—-]?\s*[([]?\s*$/i
+  const clean = (line: string) =>
+    compact(
+      line
+        .replace(/\(\s*\)|\[\s*\]/g, ' ')
+        .replace(/\b(daily|weekly|monthly|yearly|annually|every (day|week|month|year))\b/gi, ' ')
+        .replace(/^[\s.።:;,|•…–—)\]-]+/u, '')
+        .replace(
+          /(?:\b(?:due|by|on|at|is|for|renew[s]?|and|or|through|until|to)\b|[\s,.:;|•…።–—([-])+$/gi,
+          '',
+        ),
+    )
+  let rest = text
+  let stripped = ''
+  let labelled = false
+  for (const value of expressions) {
+    const index = rest.indexOf(value)
+    if (index < 0) continue
+    const left = rest.slice(0, index)
+    const before = left.trimEnd().replace(label, '')
+    const hasLabel = before !== left.trimEnd()
+    if (hasLabel) labelled = true
+    const after = rest.slice(index + value.length)
+    // When a label follows a real title, the remainder is metadata or
+    // instructions. Do not append it to the name of the reminder.
+    if (labelled && clean(before) && !stripped.trim()) {
+      stripped = before
+      rest = ''
+      break
+    }
+    stripped += before + ' '
+    rest = after
+  }
+  let title = stripped + rest
+  for (const part of [...relative, ...times, ...repeating])
+    if (part) title = title.replace(part, ' ')
+  const lines = title.split(/\r?\n/).map(clean).filter(Boolean)
+  let candidate = lines[0] || ''
+  if (expressions.length && (labelled || expressions.length > 1)) {
+    candidate = candidate
+      .replace(/^(?:for|on|at|by)\s+/i, '')
+      .replace(/^(?:UTC|GMT|EST|PST|EAT|CET|EDT|PDT)\b[.\s:–—-]*/i, '')
+  }
+  return (clean(candidate) || (expressions.length ? '' : compact(text.split('\n')[0]))).slice(
+    0,
+    120,
+  )
+}
+
 export function parseDraft(source: string, now = new Date()) {
   const text = source
     .trim()
@@ -216,46 +275,27 @@ export function parseDraft(source: string, now = new Date()) {
         : /\b(yearly|annually|every year)\b|በየዓመቱ/i.test(text)
           ? 'yearly'
           : 'once'
-  const first = (text.split('\n').find((line) => line.trim()) || '').slice(0, 240)
-  let title = first.replace(billingDay?.[0] || '', '').replace(weekday?.[0] || '', '')
-  for (const match of matches) {
-    const index = title.indexOf(match)
-    if (index < 0) continue
-    const before = title
-      .slice(0, index)
-      .replace(
-        /(?:\b(?:application\s+)?(?:deadline|closing date|due date)|ቀነ\s*ገደ[ብቡ])(?:\s+(?:is|on|by))?\s*[:፡–-]?\s*$/i,
-        '',
-      )
-    title = before + ' ' + title.slice(index + match.length)
-  }
-  for (const match of [...relative, ...times.map((m) => m[0])]) title = title.replace(match, ' ')
-  title = title.replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+[.:…]+$/g, '')
-  title = compact(
-    title
-      .replace(/\b(daily|weekly|monthly|yearly|annually|every (day|week|month|year))\b/gi, ' ')
-      .replace(/(?:\b(?:due|by|on|at|is|for|renew[s]?)\b|[\s,.:;–-])+$/gi, ''),
+  // Keep the original expression even for a failed conversion, so the
+  // student can choose a date without losing the source text.
+  const range = dates[0]?.status === 'range'
+  const expressions = range
+    ? [
+        text.slice(
+          text.indexOf(matches[0]),
+          text.lastIndexOf(matches[matches.length - 1]) + matches[matches.length - 1].length,
+        ),
+      ]
+    : matches
+  const dateSource = expressions.join(' · ')
+  const title = draftTitle(
+    text,
+    expressions,
+    times.map((m) => m[0]),
+    [billingDay?.[0] || '', weekday?.[0] || ''],
+    relative,
   )
-  if (dates.length > 1 || dates[0]?.status === 'range') {
-    const lead = first.split(
-      /\.\s+(?=(?:deadline|due|interview|apply|registration|opens?|closes?)\b)/i,
-    )[0]
-    if (lead !== first && !readDates(lead).length) title = lead
-    else title = title.replace(/(?:\s+(?:or|and|to|through|until)|[\s–—.-])+$/i, '').trim()
-  }
-  const dateSource = dates.some(
-    (d) => d.ethiopian || ['range', 'multiple', 'tentative'].includes(d.status),
-  )
-    ? (dates[0].status === 'range'
-        ? text.slice(
-            text.indexOf(matches[0]),
-            text.lastIndexOf(matches[matches.length - 1]) + matches[matches.length - 1].length,
-          )
-        : matches.join(' · ')
-      ).slice(0, 500)
-    : undefined
   return {
-    title: (title || compact(first)).slice(0, 120),
+    title,
     date,
     time,
     repeat,

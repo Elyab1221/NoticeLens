@@ -1,4 +1,5 @@
 import {
+  byDay,
   dateMatches,
   readingFor,
   validatedDate,
@@ -8,7 +9,7 @@ import {
 import { researchDates } from './research'
 import { support } from './evidence'
 import { nextDue, type Task } from './planner'
-import { isClosingDate } from './reminders'
+import { isClosingDate, type Deadline } from './reminders'
 import type { Fact, Notice, T } from './types'
 
 export type EventKind = 'opens' | 'deadline' | 'exam' | 'interview' | 'other' | 'personal'
@@ -22,6 +23,7 @@ export type TimelineEvent = {
   done?: boolean
   conflict?: boolean
   review?: boolean
+  confirmedByUser?: boolean
   source: 'document' | 'personal' | 'web'
   citation?: { title: string; url: string }
   fact?: Fact
@@ -48,7 +50,7 @@ export function eventLabels(t: T): Record<EventKind, string> {
     personal: t('Personal deadline', 'የግል ቀነ ገደብ'),
   }
 }
-export function timelineFor(notice: Notice) {
+export function timelineFor(notice: Notice, reminders: Deadline[] = []) {
   const entries: TimelineEvent[] = []
   const seen = new Set<string>()
   for (const fact of notice.facts) {
@@ -70,8 +72,15 @@ export function timelineFor(notice: Notice) {
     const key = [fact.page, quote, original].join('|')
     if (seen.has(key)) continue
     seen.add(key)
-    const iso = reading?.iso
-    const closing = isClosingDate(fact, notice)
+    const choice = reminders.find(
+      (d) =>
+        d.confirmedByUser &&
+        d.notice.id === notice.id &&
+        d.fact.page === fact.page &&
+        d.fact.quote === fact.quote,
+    )
+    const iso = choice?.iso || reading?.iso
+    const closing = isClosingDate(fact, notice) || !!choice
     const kind = closing ? 'deadline' : eventKind(quote)
     entries.push({
       source: 'document',
@@ -80,6 +89,7 @@ export function timelineFor(notice: Notice) {
       original,
       iso,
       calendar: reading?.status,
+      confirmedByUser: !!choice,
       review:
         !validatedDate(reading) ||
         (kind === 'deadline' && !closing) ||
@@ -127,9 +137,13 @@ export function flagDifferences(entries: TimelineEvent[]) {
   if (new Set(closing.map((e) => e.iso)).size > 1) for (const e of closing) e.conflict = true
   return entries.sort(byDay)
 }
-const byDay = (a: TimelineEvent, b: TimelineEvent) => (a.iso || 'z').localeCompare(b.iso || 'z')
-export function plannerTimeline(items: Notice[], tasks: Task[], today: string) {
-  const events = items.flatMap(timelineFor)
+export function plannerTimeline(
+  items: Notice[],
+  tasks: Task[],
+  today: string,
+  reminders: Deadline[] = [],
+) {
+  const events = items.flatMap((n) => timelineFor(n, reminders))
   for (const task of tasks) {
     const iso = nextDue(task, today) || task.date
     events.push({

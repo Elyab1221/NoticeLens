@@ -52,7 +52,13 @@ test('early and due alerts share receipts across offline and background modes', 
 test('draft dates, WhatsApp timestamps, uncertain dates and explicit repeats', () => {
   assert.deepEqual(
     parseDraft('[10:25, 02/01/27] Hana: Internet bill due 15 March 2027 at 6 pm, monthly'),
-    { title: 'Internet bill', date: '2027-03-15', time: '18:00', repeat: 'monthly' },
+    {
+      title: 'Internet bill',
+      date: '2027-03-15',
+      dateSource: '15 March 2027',
+      time: '18:00',
+      repeat: 'monthly',
+    },
   )
   assert.equal(parseDraft('Flight on 2027-05-09 at 12:15 am').time, '00:15')
   assert.equal(parseDraft('ስብሰባ ነገ 14:00', new Date(2027, 0, 31)).date, '2027-02-01')

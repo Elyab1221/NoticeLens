@@ -37,7 +37,8 @@ import { ReminderBanner, ReminderBell, useReminders } from './reminders'
 import { deadlineConflict } from '@/lib/timeline'
 import { nextDue } from '@/lib/planner'
 import { bytesOf, readableBytes } from '@/lib/database'
-import type { Notice, Fact } from '@/lib/types'
+import type { Deadline } from '@/lib/reminders'
+import type { Notice } from '@/lib/types'
 
 export function AppShell({
   children,
@@ -183,14 +184,17 @@ export function NoticeListItem({
     </div>
   )
 }
-export function DeadlineItem({ fact, notice }: { fact: Fact; notice: Notice }) {
+export function DeadlineItem({ fact, notice, iso, confirmedByUser }: Omit<Deadline, 'key'>) {
   const { t } = useLanguage()
   const review = deadlineConflict(notice)
   return (
     <a className="deadline" href={'#notice/' + notice.id + '/dates/' + notice.facts.indexOf(fact)}>
       <CalendarDays />
       <div>
-        <b>{fact.value}</b>
+        <b>{confirmedByUser ? iso : fact.value}</b>
+        {confirmedByUser && (
+          <small>{t('Reminder date chosen on this device', 'ለማስታወሻ በዚህ መሣሪያ የተመረጠ ቀን')}</small>
+        )}
         <p>{notice.title}</p>
         {review && (
           <small className="check-dates">
@@ -281,9 +285,7 @@ export function Overview({
             {dates.length ? (
               dates
                 .slice(0, 5)
-                .map(({ fact, notice, key }) => (
-                  <DeadlineItem key={key} fact={fact} notice={notice} />
-                ))
+                .map(({ key, ...deadline }) => <DeadlineItem key={key} {...deadline} />)
             ) : (
               <p className="subtle">
                 {t(

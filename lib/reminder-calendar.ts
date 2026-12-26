@@ -6,6 +6,7 @@ import {
   type ReminderPreferences,
 } from './reminders'
 import type { T } from './types'
+import { byDay, readingFor } from './calendar-dates'
 
 function stamp(ms: number) {
   return new Date(ms)
@@ -53,12 +54,12 @@ export function reminderCalendar(
     'CALSCALE:GREGORIAN',
   ]
   const seen = new Set<string>()
-  for (const date of dates) {
+  for (const date of [...dates].sort(byDay)) {
     const { notice, iso } = date
     const uid = notice.id + '-' + iso + '@noticelens'
     if (
       seen.has(uid) ||
-      !prefs.enabled ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(iso) ||
       iso < localDay(new Date(now)) ||
       !/^[\w-]+$/.test(notice.id)
     )
@@ -66,6 +67,18 @@ export function reminderCalendar(
     seen.add(uid)
     const rule = alertRule(date, prefs)
     const link = new URL('/#notice/' + notice.id + '/dates', origin).href
+    const reading = readingFor(date.fact)
+    const calendarNote = reading?.ethiopian
+      ? (date.confirmedByUser
+          ? t(
+              'Gregorian date chosen on this device. Check the conflicting dates with the issuer.',
+              'የጎርጎርዮስ ቀን በዚህ መሣሪያ ተመርጧል። የሚጋጩትን ቀናት ከአውጪው ጋር ያረጋግጡ።',
+            )
+          : t('Ethiopian calendar', 'የኢትዮጵያ ቀን አቆጣጠር')) +
+        ' · ' +
+        reading.ethiopian +
+        '\n'
+      : ''
     const name = includeTitle ? notice.title : 'NoticeLens'
     const label = name + ' · ' + t('Application deadline', 'የማመልከቻ ቀነ ገደብ') + ' · ' + iso
     lines.push(
@@ -79,10 +92,11 @@ export function reminderCalendar(
       'URL:' + link,
       'DESCRIPTION:' +
         escapeText(
-          t(
-            'Check the original notice for the exact cutoff.',
-            'ትክክለኛውን ሰዓት በዋናው ማስታወቂያ ላይ ያረጋግጡ።',
-          ) +
+          calendarNote +
+            t(
+              'Check the original notice for the exact cutoff.',
+              'ትክክለኛውን ሰዓት በዋናው ማስታወቂያ ላይ ያረጋግጡ።',
+            ) +
             '\n' +
             link,
         ),

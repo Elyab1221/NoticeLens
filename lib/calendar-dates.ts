@@ -1,4 +1,5 @@
 import type { T } from './types'
+import { compact, locate } from './passage'
 
 const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 const month =
@@ -205,10 +206,13 @@ export function normalizeDate(raw: string, quote: string) {
   if (review.test(quote) || new RegExp(era, 'iu').test(quote)) return
   return gregorianISO(raw)
 }
-export function calendarLabel(status: DateStatus | undefined, t: T) {
+export function calendarLabel(status: DateStatus | undefined, t: T, sentence = false) {
   switch (status) {
     case 'paired':
-      return t('Gregorian and Ethiopian dates match', 'የጎርጎርዮስና የኢትዮጵያ ቀኖች ይዛመዳሉ')
+      return (
+        t('Gregorian and Ethiopian dates match', 'የጎርጎርዮስና የኢትዮጵያ ቀኖች ይዛመዳሉ') +
+        (sentence ? t('.', '።') : '')
+      )
     case 'conflict':
       return t(
         'The Gregorian and Ethiopian dates disagree. Confirm with the issuer.',
@@ -233,8 +237,9 @@ export function calendarLabel(status: DateStatus | undefined, t: T) {
 }
 
 export function readingFor(f: Pick<import('./types').Fact, 'quote' | 'value'>) {
-  return readDates(f.quote).find(
-    (e) => e.original === f.value || e.gregorian === f.value || e.ethiopian === f.value,
+  const value = compact(f.value)
+  return readDates(f.quote).find((e) =>
+    [e.original, e.gregorian, e.ethiopian].some((s) => !!s && compact(s) === value),
   )
 }
 
@@ -246,9 +251,9 @@ export function reconcileDates(notice: import('./types').Notice) {
   const facts = notice.facts.flatMap((f) => {
     if (f.kind !== 'date') return [f]
     const d = readingFor(f)
-    if (!d?.ethiopian || !d.gregorian) return [f]
+    if (!d?.gregorian) return [f]
     const page = notice.pages[f.page - 1]
-    if (!page || !page.text.replace(/\s+/g, ' ').includes(f.quote.replace(/\s+/g, ' '))) return [f]
+    if (!locate(page, f.quote)) return [f]
     const key = JSON.stringify([f.page, f.quote, d.original])
     if (seen.has(key)) {
       changed = true
@@ -258,8 +263,47 @@ export function reconcileDates(notice: import('./types').Notice) {
     const iso = validatedDate(d)
     if (f.value === d.original && f.iso === iso) return [f]
     changed = true
-    const blocked = (page.ocr && (page.confidence ?? 0) < 65) || !!(f.iso && f.iso !== iso)
-    return [{ ...f, value: d.original, iso: blocked ? undefined : iso, uncertain: blocked || !iso }]
+    // Never repair a contradictory stored ISO by guessing which day was intended.
+    if (f.iso && iso && f.iso !== iso) return [{ ...f, uncertain: true }]
+    const blocked = page.ocr && (page.confidence ?? 0) < 65
+    return [
+      {
+        ...f,
+        value: d.original,
+        iso: blocked ? undefined : iso,
+        uncertain: blocked || !iso || (!d.ethiopian && !!f.uncertain),
+      },
+    ]
   })
   return changed ? { ...notice, facts } : notice
+}
+
+// Compare civil dates before review flags. ISO date-only strings sort
+// chronologically even across time zones. Unresolved events follow dated ones.
+export function byDay(a: { iso?: string }, b: { iso?: string }) {
+  return (a.iso || 'z').localeCompare(b.iso || 'z')
+}
+
+export function orderedDateFacts(facts: import('./types').Fact[]) {
+  return facts
+    .filter((f) => f.kind === 'date')
+    .map((f) => ({ fact: f, iso: readingFor(f)?.iso }))
+    .sort(byDay)
+    .map((row) => row.fact)
+}
+
+// A displayed Gregorian candidate is not a validated calendar pair.
+// Only a separate user confirmation can choose one of these for a reminder.
+export function disputedGregorian(f: Pick<import('./types').Fact, 'quote' | 'value'>) {
+  const dates = readDates(f.quote)
+  if (dates.length !== 1 || review.test(f.quote)) return
+  const d = dates[0]
+  if (
+    !d.ethiopian ||
+    !d.gregorian ||
+    !['ambiguous', 'conflict'].includes(d.status) ||
+    ![d.original, d.gregorian, d.ethiopian].includes(f.value)
+  )
+    return
+  return gregorianISO(d.gregorian)
 }

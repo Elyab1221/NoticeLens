@@ -1,5 +1,5 @@
-import { compact } from './analysis'
-import { readingFor, validatedDate } from './calendar-dates'
+import { compact, locate } from './passage'
+import { byDay, disputedGregorian, readingFor, validatedDate } from './calendar-dates'
 import type { Fact, Notice, T } from './types'
 
 export type ReminderPreferences = {
@@ -39,7 +39,14 @@ export function reminderPreferences(raw: string): ReminderPreferences {
 }
 
 export type AlertRule = Pick<ReminderPreferences, 'enabled' | 'days' | 'time'>
-export type Deadline = { notice: Notice; fact: Fact; iso: string; key: string; rule?: AlertRule }
+export type Deadline = {
+  notice: Notice
+  fact: Fact
+  iso: string
+  key: string
+  rule?: AlertRule
+  confirmedByUser?: boolean
+}
 export const ruleId = (key: string) => 'schedule/' + key
 export function alertRule(date: Deadline, prefs: ReminderPreferences): AlertRule {
   const rule = date.rule ?? prefs
@@ -55,6 +62,7 @@ export type Receipt = {
   sent?: boolean
   dismissed?: boolean
   rule?: AlertRule
+  confirmed?: { quote: string; iso: string }
 }
 
 // Use the clock on the device for the day boundary, including when UTC is still yesterday.
@@ -66,18 +74,19 @@ export function localDay(now: Date) {
   ].join('-')
 }
 
-export function isClosingDate(f: Fact, notice: Notice) {
-  if (f.kind !== 'date' || !f.iso || !f.quote.includes(f.value)) return false
-  const source = notice.pages[f.page - 1]
+function closingPassage(f: Fact, notice: Notice) {
   if (
-    !source ||
-    (source.ocr && (source.confidence ?? 0) < 65) ||
-    !compact(source.text).includes(compact(f.quote))
+    f.kind !== 'date' ||
+    !f.value ||
+    !compact(f.quote).includes(compact(f.value)) ||
+    f.quote.length > 800
   )
     return false
-  const reading = readingFor(f)
-  if (!reading || validatedDate(reading) !== f.iso || (f.uncertain && reading.status !== 'paired'))
+  const source = notice.pages[f.page - 1]
+  if (!source || (source.ocr && (source.confidence ?? 0) < 65) || !locate(source, f.quote))
     return false
+  const reading = readingFor(f)
+  if (!reading) return false
   const q = f.quote
   if (
     /\b(no deadline|cancel(?:l)?ed|postponed|superseded|withdrawn|previous deadline|original deadline|deadline has passed|not due|no longer|provisional|unconfirmed|deadline (?:is |was )?not|opens? (?:on|by)|begins? (?:on|by)|starts? (?:on|by))\b|ተሰርዟል|ተራዝሟል/i.test(
@@ -98,6 +107,21 @@ export function isClosingDate(f: Fact, notice: Notice) {
   )
 }
 
+// The wording, source match, OCR quality and calendar are checked here
+// independently of a saved, passage-level evidence label.
+export function isClosingDate(f: Fact, notice: Notice) {
+  return !!f.iso && closingPassage(f, notice) && validatedDate(readingFor(f)) === f.iso
+}
+
+export function deadlineChoice(fact: Fact, notice: Notice) {
+  if (!closingPassage(fact, notice)) return
+  const iso = disputedGregorian(fact)
+  if (!iso) return
+  const span = locate(notice.pages[fact.page - 1], fact.quote)!
+  return { id: ['confirmation', notice.id, fact.page, span.start].join('/'), notice, fact, iso }
+}
+export type DeadlineChoice = NonNullable<ReturnType<typeof deadlineChoice>>
+
 export function deadlinesFor(
   items: Notice[],
   today: string,
@@ -107,14 +131,35 @@ export function deadlinesFor(
   for (const notice of items) {
     if (notice.id === 'example') continue
     for (const fact of notice.facts) {
-      const iso = fact.iso
-      if (!iso || iso < today || !isClosingDate(fact, notice)) continue
+      if (fact.kind !== 'date') continue
+      const verified = isClosingDate(fact, notice)
+      const choice = verified || !receipts ? undefined : deadlineChoice(fact, notice)
+      const accepted = choice && receipts?.get(choice.id)?.confirmed
+      const confirmedByUser = !!(
+        choice &&
+        accepted?.iso === choice.iso &&
+        accepted.quote === fact.quote
+      )
+      const iso = verified ? fact.iso : confirmedByUser ? choice?.iso : undefined
+      if (!iso || iso < today) continue
       const key = notice.id + '/' + iso
-      if (!dates.has(key))
-        dates.set(key, { notice, fact, iso, key, rule: receipts?.get(ruleId(key))?.rule })
+      const prior = dates.get(key)
+      if (
+        !prior ||
+        (prior.confirmedByUser && verified) ||
+        (!confirmedByUser && !readingFor(prior.fact)?.ethiopian && readingFor(fact)?.ethiopian)
+      )
+        dates.set(key, {
+          notice,
+          fact,
+          iso,
+          key,
+          rule: receipts?.get(ruleId(key))?.rule,
+          confirmedByUser,
+        })
     }
   }
-  return [...dates.values()].sort((a, b) => a.iso.localeCompare(b.iso))
+  return [...dates.values()].sort(byDay)
 }
 
 // Calendar arithmetic keeps the same local time across changes in daylight saving.
