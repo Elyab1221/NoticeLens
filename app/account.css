@@ -1,0 +1,135 @@
+.record-sync {
+  color: var(--pine);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+}
+.cloud-state {
+  color: var(--pine);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 560;
+  font-size: 0.85rem;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.cloud-state:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mobile-cloud {
+  display: none;
+}
+@media (max-width: 900px) {
+  .mobile-cloud:has(a) {
+    display: flex;
+    padding: 0 4%;
+    border-bottom: 1px solid var(--line);
+    background: var(--mint);
+  }
+}
+.account-panel {
+  overflow-wrap: anywhere;
+}
+.account-panel .note {
+  color: var(--deep);
+  padding: 12px 16px;
+  background: var(--mint);
+  border-left: 2px solid var(--pine);
+  margin-top: 15px;
+}
+.sync-items {
+  margin: 13px 0 0;
+  min-width: 0;
+}
+.sync-items legend {
+  font-weight: 610;
+  font-size: 0.88rem;
+  margin-bottom: 8px;
+}
+.sync-items label {
+  display: flex;
+  align-items: baseline;
+  gap: 11px;
+  font-size: 0.93rem;
+  cursor: pointer;
+  padding: 10px 0;
+  min-height: 44px;
+  line-height: 1.5;
+}
+.sync-items label:has(:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+.sync-items input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--pine);
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+}
+fieldset.sync-items label {
+  border-bottom: 1px solid var(--line);
+}
+.sync-results {
+  margin: 16px 0;
+  padding: 0;
+}
+.sync-results li {
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 15px;
+  padding: 14px 0;
+  align-items: baseline;
+  font-size: 0.89rem;
+}
+.sync-results li strong {
+  flex: 1 1 250px;
+  font-weight: 575;
+}
+.sync-results span {
+  color: var(--pine);
+  font-size: 0.84rem;
+}
+.versions {
+  flex-basis: 100%;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  padding: 12px 16px;
+  background: var(--stone);
+  border-left: 2px solid var(--amber);
+  margin: 5px 0;
+}
+.versions dt {
+  font-weight: 640;
+}
+.versions small {
+  color: var(--muted);
+  display: block;
+}
+.sync-results .buttons {
+  margin: 4px 0;
+  flex-basis: 100%;
+}
+.account-panel .delete-cloud,
+.account-panel p[role='alert'] {
+  color: var(--error);
+}
+.account-panel .buttons {
+  flex-wrap: wrap;
+}
+
+.sync-confirm {
+  overflow-wrap: anywhere;
+  margin: 14px 0;
+  padding-left: 19px;
+  list-style: disc;
+  color: var(--muted);
+  font-size: 0.91rem;
+}

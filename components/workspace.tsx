@@ -25,7 +25,10 @@ import { EligibilityPanel } from './eligibility'
 import { OverviewPanel, TranslationPanel, Findings } from './insights'
 import { type Notice, type Fact } from '@/lib/types'
 import type { NoticeRequests, Operation } from './use-notice-requests'
+import type { Link } from '@/lib/cloud/model'
 type Props = {
+  link?: Link
+  account: boolean
   notice: Notice
   category?: string
   evidenceIndex?: string
@@ -41,6 +44,8 @@ type Props = {
 
 export function Reader({
   notice: n,
+  link,
+  account,
   category,
   evidenceIndex,
   online,
@@ -175,8 +180,8 @@ export function Reader({
             'ጥያቄዎና የሁሉም ገጾች ጽሑፍ በNoticeLens አገልጋይ በኩል ወደ Google Gemini ይላካሉ።',
           )
         : t(
-            'The extracted text of all pages will go through the NoticeLens server to Google Gemini for analysis. The original file stays on this device.',
-            'የሁሉም ገጾች ጽሑፍ በNoticeLens አገልጋይ በኩል ለትንታኔ ወደ Google Gemini ይላካል። ዋናው ፋይል በመሣሪያዎ ይቀራል።',
+            'The extracted text of all pages will go through the NoticeLens server to Google Gemini for analysis. This request does not include the file itself.',
+            'የሁሉም ገጾች ጽሑፍ በNoticeLens አገልጋይ በኩል ለትንታኔ ወደ Google Gemini ይላካል። ጥያቄው ዋናውን ፋይል አያካትትም።',
           )
   return (
     <div className="reader">
@@ -203,7 +208,22 @@ export function Reader({
             {sample ? (
               <b>{t('Fictional example', 'የተዘጋጀ ምሳሌ')}</b>
             ) : saved ? (
-              <Saved />
+              <>
+                <Saved />
+                {account && (
+                  <a className="record-sync" href="#settings">
+                    {!link
+                      ? t('Device only', 'በመሣሪያዎ ብቻ')
+                      : link.issue
+                        ? t('Review sync', 'ማመሳሰልን ያረጋግጡ')
+                        : link.pending
+                          ? t('Waiting to sync', 'ለማመሳሰል ይጠብቃል')
+                          : link.backup
+                            ? t('Synced with original', 'ከዋናው ፋይል ጋር ተመሳስሏል')
+                            : t('Synced without original', 'ያለ ዋናው ፋይል ተመሳስሏል')}
+                  </a>
+                )}
+              </>
             ) : (
               <span>{t('Not saved', 'አልተቀመጠም')}</span>
             )}

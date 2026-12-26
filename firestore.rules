@@ -1,0 +1,41 @@
+// Private records at users/{uid}/records/{id}. The uid is the immutable Firebase
+// identity. Each ID is a notice UUID or "settings". All fields are required.
+// uid: string, same as the authenticated parent, immutable, <=128 characters.
+// rev: integer starting at 1, +1 per write. changed: server commit timestamp.
+// kind: notice | preferences | removed. Removed records contain no content.
+// body: bounded serialized private record, parsed with strict Zod schemas
+// before upload and on import. No authorization fields are read from body.
+// filename: optional original backup indicator (empty or safe name, <=255).
+// There are no public profiles, parent documents or nested permissions.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() { return request.auth != null; }
+    function isOwner(uid) { return isAuthenticated() && request.auth.uid == uid; }
+    function uidUnchanged(data) { return data.uid == request.auth.uid; }
+    function uidNotModified(data) { return data.uid == resource.data.uid; }
+    function isValidRecord(data,id) {
+      let fields = ['uid','rev','changed','kind','body','filename'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 && uidUnchanged(data)
+        && data.rev is int && data.rev > 0 && data.rev <= 2147483647
+        && data.changed is timestamp && data.changed == request.time
+        && data.kind is string && data.kind in ['notice','preferences','removed']
+        && data.body is string && data.body.size() <= 850000
+        && data.filename is string && data.filename.size() <= 255
+        && (data.filename == '' || data.filename.matches('^[^/\\\\]+\\.[pP][dD][fF]$|^[^/\\\\]+\\.([jJ][pP][eE]?[gG]|[pP][nN][gG])$'))
+        && ((id == 'settings' && data.kind == 'preferences' && data.body.size() > 0 && data.body.size() <= 512 && data.filename == '')
+          || (id.matches('^[a-zA-Z0-9_-]{16,80}$')
+            && ((data.kind == 'notice' && data.body.size() > 0)
+              || (data.kind == 'removed' && data.body == '' && data.filename == ''))));
+    }
+    match /users/{uid}/records/{id} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidRecord(request.resource.data,id) && request.resource.data.rev == 1;
+      allow update: if isOwner(uid) && uidNotModified(request.resource.data)
+        && isValidRecord(request.resource.data,id)
+        && request.resource.data.rev == resource.data.rev + 1;
+      allow delete: if isOwner(uid);
+    }
+  }
+}

@@ -6,8 +6,12 @@ import { Button } from './ui/button'
 import { setSetting, bytesOf, readableBytes } from '@/lib/database'
 import { ReminderSettings } from './reminder-settings'
 import { GeminiKeyForm } from './gemini-key'
+import { AccountPanel } from './account'
+import type { Account } from './use-account'
 import type { Notice } from '@/lib/types'
 type SettingsProps = {
+  account: Account
+  onExit: () => void
   name: string
   setName: (s: string) => void
   online: boolean
@@ -16,9 +20,22 @@ type SettingsProps = {
   items: Notice[]
   ready: boolean
 }
-export function Settings({ name, setName, online, apiKey, setKey, items, ready }: SettingsProps) {
-  const { t } = useLanguage()
+export function Settings({
+  account,
+  onExit,
+  name,
+  setName,
+  online,
+  apiKey,
+  setKey,
+  items,
+  ready,
+}: SettingsProps) {
+  const { t, language } = useLanguage()
   const [edit, change] = useState(name)
+  useEffect(() => {
+    change(name)
+  }, [name, account.uid])
   const [info, show] = useState<{ model: string; configured: boolean }>()
   const [local, message] = useState('')
   const [install, setInstall] = useState('')
@@ -33,13 +50,33 @@ export function Settings({ name, setName, online, apiKey, setKey, items, ready }
     <div className="container-page settings">
       <header className="page-title">
         <h1>{t('Settings', 'ቅንብሮች')}</h1>
-        <p>{t('Preferences apply to this browser only.', 'ቅንብሮች ለዚህ አሳሽ ብቻ ናቸው።')}</p>
+        <p>
+          {account.prefs
+            ? t(
+                'Your name and language sync across devices. Other settings stay here.',
+                'ስምዎና ቋንቋዎ በመሣሪያዎችዎ ላይ ይመሳሰላሉ። ሌሎች ቅንብሮች እዚህ ይቆያሉ።',
+              )
+            : t('Preferences apply to this browser only.', 'ቅንብሮች ለዚህ አሳሽ ብቻ ናቸው።')}
+        </p>
       </header>
+      <AccountPanel key={account.uid} {...{ account, items, online, name, onExit }} />
       <section>
         <h2>{t('Your workspace', 'የሥራ ቦታዎ')}</h2>
         <form
           onSubmit={(e) => {
             e.preventDefault()
+            if (account.prefs) {
+              void account
+                .select([], false, { name: edit.trim(), language })
+                .then((ok) =>
+                  message(
+                    ok
+                      ? t('Preference saved on this device.', 'በዚህ መሣሪያ ተቀምጧል።')
+                      : t('Could not save.', 'ማስቀመጥ አልተቻለም።'),
+                  ),
+                )
+              return
+            }
             const ok = setSetting('name', edit.trim())
             setName(edit.trim())
             message(
@@ -98,8 +135,8 @@ export function Settings({ name, setName, online, apiKey, setKey, items, ready }
         </p>
         <p>
           {t(
-            'Saved copies include the original file, text, analysis, translations and checklist. Anyone using this browser profile may see them. Clearing site data, using private mode or running low on space can remove copies. Keep your originals.',
-            'የተቀመጡ ቅጂዎች ዋናውን ፋይል፣ ጽሑፍ፣ ትንታኔና ትርጉም ይይዛሉ። የዚህ አሳሽ ተጠቃሚዎች ሊያዩዋቸው ይችላሉ። የአሳሽ ውሂብ ሲሰረዝ ወይም ቦታ ሲያንስ ቅጂዎቹ ሊጠፉ ይችላሉ። ዋናውን ያስቀምጡ።',
+            'Saved copies include text, analysis, translations and progress. Originals are available where you saved or backed them up. Anyone using this browser profile may see device copies. Sign out on shared devices. Clearing site data, using private mode or running low on space can remove copies. Keep your originals.',
+            'የተቀመጡ ቅጂዎች ጽሑፍ፣ ትንታኔና ትርጉም ይይዛሉ። ዋናውን ፋይል ባስቀመጡበት ወይም ምትኬ በሠሩበት መሣሪያ ያገኙታል። የዚህ አሳሽ ተጠቃሚዎች ሊያዩዋቸው ይችላሉ። የአሳሽ ውሂብ ሲሰረዝ ወይም ቦታ ሲያንስ ቅጂዎቹ ሊጠፉ ይችላሉ። ዋናውን ያስቀምጡ።',
           )}
         </p>
         <Button asChild variant="link">

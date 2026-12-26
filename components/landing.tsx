@@ -366,15 +366,15 @@ function Questions() {
     [
       t('Do I need an account or a Gemini key?', 'መለያ ወይም የGemini ቁልፍ ያስፈልገኛል?'),
       t(
-        'You can read notices, find dates and use checklists without either. AI explanations, translations and questions use Gemini online. If the server has no key, you can test a personal key in Settings. It clears when you reload or close the tab.',
-        'ማስታወቂያዎችን ለማንበብ፣ ቀናትን ለማግኘትና የሥራ ዝርዝር ለመጠቀም ሁለቱም አያስፈልጉም። የAI ማብራሪያ፣ ትርጉምና ጥያቄ በበይነመረብ በGemini ይሠራሉ። አገልጋዩ ቁልፍ ከሌለው በቅንብሮች ውስጥ የግል ቁልፍ መፈተሽ ይችላሉ። ገጹን ሲያድሱ ወይም ትሩን ሲዘጉ ይጠፋል።',
+        'No. You can compare eligibility, check evidence, add public sources and track applications as a guest. Where available, optional Google sign-in lets you sync selected opportunities across devices. Cloud AI features depend on the provider’s terms and availability.',
+        'አያስፈልግም። እንደ እንግዳ የብቁነት መስፈርቶችን ማነጻጸር፣ ምንጮችን ማረጋገጥ፣ ተጨማሪ ምንጮችን ማከልና ማመልከቻዎችን መከታተል ይችላሉ። አገልግሎቱ ሲኖር በGoogle መለያ ገብተው የመረጧቸውን ዕድሎች በመሣሪያዎችዎ ላይ ማመሳሰል ይችላሉ። የAI አገልግሎት በአቅራቢው ውሎችና ተገኝነት ይወሰናል።',
       ),
     ],
     [
       t('What leaves my device?', 'ከመሣሪያዬ የሚወጣው ምን መረጃ ነው?'),
       t(
-        'Your file stays on your device. NoticeLens reads the text locally. If you approve an AI request, the text described in the confirmation goes through the NoticeLens server to Google Gemini. Optional background alerts share your browser’s push address and alert times with the scheduler on Vercel. Avoid sending confidential information.',
-        'ዋናው ፋይል በመሣሪያዎ ላይ ይቀራል። NoticeLens ጽሑፉን በመሣሪያዎ ላይ ያነባል። የAI ጥያቄን ካጸደቁ በማረጋገጫው ላይ የተጠቀሰው ጽሑፍ በNoticeLens አገልጋይ በኩል ወደ Google Gemini ይላካል። የዳራ ማሳወቂያ ካበሩ የአሳሹ የማሳወቂያ አድራሻና ሰዓቶች በVercel ላይ ወዳለው አገልግሎት ይላካሉ። ሚስጥራዊ መረጃ አይላኩ።',
+        'Reading starts on your device. Sync sends only selected records to Firebase. Original file backup is a separate choice. Search links send the displayed query to Google. Approved AI requests send the specified text through NoticeLens to Google Gemini. Optional background alerts share a push address and times with the scheduler on Vercel.',
+        'ጽሑፉ በመሣሪያዎ ላይ ይነበባል። ለማመሳሰል የመረጡት መረጃ ብቻ ወደ Firebase ይላካል። የዋናው ፋይል ምትኬ የተለየ ምርጫ ነው። የፍለጋ አገናኝ ሲከፍቱ የሚታየው ጥያቄ ወደ Google ይላካል። የAI ጥያቄ ካጸደቁ የተገለጸው ጽሑፍ በNoticeLens በኩል ወደ Google Gemini ይላካል። የዳራ ማሳወቂያ ካበሩ አድራሻውና ሰዓቶች ወደ Vercel ይላካሉ።',
       ),
     ],
     [

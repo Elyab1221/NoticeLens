@@ -32,6 +32,8 @@ export type Translation = {
 }
 export type Notice = {
   id: string
+  owner?: string
+  localVersion?: number
   title: string
   created: number
   updated?: number

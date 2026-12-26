@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Opportunities } from './opportunities'
 import { Planner, usePlannerDraft } from './planner'
@@ -11,8 +11,10 @@ import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
 import { example } from '@/lib/example'
 import type { Language, Notice, T } from '@/lib/types'
-import { db, deleteNotice, savedNotices, setting, setSetting } from '@/lib/database'
+import { saveNotice, deleteNotice, savedNotices, setting, setSetting } from '@/lib/database'
 import { Reader } from './workspace'
+import { useAccount } from './use-account'
+import { AccountStatus } from './account'
 import { Settings } from './preferences'
 import { ReminderBanner, ReminderProvider } from './reminders'
 import { GeminiKeyButton } from './gemini-key'
@@ -20,8 +22,8 @@ import { useNoticeRequests } from './use-notice-requests'
 
 export function NoticeApp() {
   const [route, setRoute] = useState('home')
-  const [language, lang] = useState<Language>('en')
-  const [name, setName] = useState('')
+  const [deviceLanguage, lang] = useState<Language>('en')
+  const [deviceName, setName] = useState('')
   const [online, setOnline] = useState(true)
   const [ready, setReady] = useState(false)
   const [draft, setDraft] = useState<Notice>()
@@ -33,6 +35,9 @@ export function NoticeApp() {
   const [apiKey, setKey] = useState('')
   const [saving, busy] = useState(false)
   const [path, id, category, evidenceIndex] = route.split('/')
+  const account = useAccount(online, path === 'settings')
+  const language = account.prefs?.language ?? deviceLanguage
+  const name = account.prefs?.name ?? deviceName
   const t: T = (e, a) => (language === 'am' ? a : e)
   const planner = usePlannerDraft(route, t)
   const upload = useDocumentUpload(t, replaceDraft)
@@ -53,8 +58,17 @@ export function NoticeApp() {
     upload.status ||
     [...requests.jobs.values()].some((job) => job.status === 'waiting')
   )
-  const saved = useLiveQuery(savedNotices, [])
-  const items = saved || []
+  const saved = useLiveQuery(() => savedNotices(account.uid || undefined), [account.uid])
+  // Dexie may still be returning the last snapshot as an account changes.
+  const items = useMemo(
+    () => (saved || []).filter((n) => !n.owner || n.owner === account.uid),
+    [saved, account.uid],
+  )
+  // Keep the reader mounted until Dexie delivers the persisted version.
+  // Clearing a draft as soon as the write resolves can reset an open section.
+  useEffect(() => {
+    if (draft && items.some((item) => item.id === draft.id)) setDraft(undefined)
+  }, [draft, items])
   const current = items.find((n) => n.id === id)
   const notice =
     id === 'example'
@@ -149,18 +163,19 @@ export function NoticeApp() {
     }
     busy(true)
     try {
-      if (alreadySaved) {
-        const changed = await db.notices.update(n.id, n)
-        if (!changed) throw Error()
-      } else await db.notices.put(n)
-      if (draft?.id === n.id) setDraft(undefined)
+      await saveNotice(n, alreadySaved, account.uid || undefined)
       return true
-    } catch {
+    } catch (error) {
       warn(
-        t(
-          'Could not save on this device. Check available space and browser permissions.',
-          'በዚህ መሣሪያ ማስቀመጥ አልተቻለም። የማከማቻ ቦታውን ያረጋግጡ።',
-        ),
+        error instanceof Error && error.message === 'stale'
+          ? t(
+              'This copy changed while you were editing. Review the latest version and try again.',
+              'ሲያስተካክሉ ቅጂው ተቀይሯል። አዲሱን ቅጂ አይተው እንደገና ይሞክሩ።',
+            )
+          : t(
+              'Could not save on this device. Check available space and browser permissions.',
+              'በዚህ መሣሪያ ማስቀመጥ አልተቻለም። የማከማቻ ቦታውን ያረጋግጡ።',
+            ),
       )
       return false
     } finally {
@@ -170,7 +185,7 @@ export function NoticeApp() {
   async function removeNotice() {
     if (!removing) return
     try {
-      await deleteNotice(removing.id)
+      await deleteNotice(removing.id, removing.owner, removing.localVersion)
       if (path === 'notice') location.hash = 'notices'
       remove(undefined)
       warn('')
@@ -245,6 +260,10 @@ export function NoticeApp() {
         language,
         t,
         setLanguage: (l) => {
+          if (account.prefs) {
+            void account.select([], false, { name, language: l })
+            return
+          }
           lang(l)
           setSetting('language', l)
         },
@@ -276,7 +295,13 @@ export function NoticeApp() {
             <Landing section={id} checked={exampleChecks} onCheck={setExampleChecks} />
           </>
         ) : (
-          <AppShell path={path} online={online} items={items} ready={ready}>
+          <AppShell
+            accountStatus={<AccountStatus account={account} />}
+            path={path}
+            online={online}
+            items={items}
+            ready={ready}
+          >
             {uploadNotice}
             {requestNotice}
             {(warning || storageError) && <ErrorState>{warning || storageError}</ErrorState>}
@@ -302,13 +327,23 @@ export function NoticeApp() {
             ) : path === 'new' ? (
               <NewAnalysis>{uploader}</NewAnalysis>
             ) : path === 'settings' ? (
-              <Settings {...{ name, setName, online, apiKey, setKey, items, ready }} />
+              <Settings
+                {...{ name, setName, online, apiKey, setKey, items, ready, account }}
+                onExit={() => {
+                  setKey('')
+                  for (const job of requests.jobs.keys()) requests.stop(job)
+                  remove(undefined)
+                  warn('')
+                }}
+              />
             ) : path === 'notice' && notice ? (
               <Reader
                 key={id}
                 {...{ notice, category, online, apiKey, setKey, update, saving, remove, requests }}
                 evidenceIndex={evidenceIndex}
                 saved={!!current}
+                account={!!account.uid}
+                link={account.links.find((l) => l.id === id)}
               />
             ) : saved === undefined ? (
               <ProcessingState>{t('Opening your notices…', 'በመክፈት ላይ…')}</ProcessingState>
@@ -377,6 +412,12 @@ export function NoticeApp() {
           title={t('Remove this notice?', 'ሰነዱን ያስወግዱ?')}
           close={t('Close', 'ዝጋ')}
           description={
+            (account.links.some((link) => link.id === removing?.id)
+              ? t(
+                  'Deletion will also sync to the cloud and other devices when online. ',
+                  'ሲገናኙ ከክላውድና ከሌሎች መሣሪያዎችም ይሰረዛል። ',
+                )
+              : '') +
             (removing?.title || '') +
             t(
               ' and its analysis, translations, checklist and reminders will be removed from this browser. Imported calendar events must be removed separately. This cannot be undone.',

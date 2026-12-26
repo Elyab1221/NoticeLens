@@ -1,10 +1,12 @@
 import Dexie, { type Table } from 'dexie'
 import type { Task } from './planner'
+import type { Link, Preferences } from './cloud/model'
 import type { Notice } from './types'
 import type { Delivery } from './background-reminders'
 import type { Reminder, Receipt } from './reminders'
 class NoticeDB extends Dexie {
   notices!: Table<Notice, string>
+  links!: Table<Link, [string, string]>
   tasks!: Table<Task, string>
   reminders!: Table<Receipt, string>
   delivery!: Table<Delivery, string>
@@ -14,6 +16,7 @@ class NoticeDB extends Dexie {
     this.version(2).stores({ reminders: 'id,noticeId' })
     this.version(3).stores({ delivery: 'id' })
     this.version(4).stores({ tasks: 'id' })
+    this.version(5).stores({ links: '[uid+id],uid' })
   }
 }
 export const db = new NoticeDB()
@@ -39,8 +42,15 @@ export function writeTask(task: Task, action: 'save' | 'delete' | 'complete' = '
       })
   })
 }
-export function deleteNotice(id: string) {
-  return db.transaction('rw', db.notices, db.reminders, db.delivery, async () => {
+export function deleteNotice(id: string, owner?: string, version?: number) {
+  return db.transaction('rw', db.notices, db.links, db.reminders, db.delivery, async () => {
+    const current = await db.notices.get(id)
+    if (!current || current.owner !== owner || current.localVersion !== version)
+      throw Error('stale')
+    if (owner) {
+      const link = await db.links.get([owner, id])
+      if (link) await db.links.put({ ...link, pending: true, deleted: true, seq: link.seq + 1 })
+    }
     await db.notices.delete(id)
     await db.delivery
       .where('id')
@@ -83,9 +93,13 @@ export function markReminders(reminders: Reminder[], action: 'sent' | 'dismissed
   })
 }
 
-export async function savedNotices() {
+export async function savedNotices(uid?: string) {
   try {
-    return await db.notices.orderBy('created').reverse().toArray()
+    return await db.notices
+      .orderBy('created')
+      .reverse()
+      .filter((n) => !n.owner || n.owner === uid)
+      .toArray()
   } catch {
     return null
   }
@@ -111,4 +125,72 @@ export function setSetting(key: string, value: string) {
   } catch {
     return false
   }
+}
+
+export async function saveNotice(n: Notice, alreadySaved: boolean, uid?: string) {
+  await db.transaction('rw', db.notices, db.links, async () => {
+    const current = await db.notices.get(n.id)
+    if (
+      !!current !== alreadySaved ||
+      current?.localVersion !== n.localVersion ||
+      current?.owner !== n.owner ||
+      (n.owner && n.owner !== uid)
+    )
+      throw Error('stale')
+    const owner = alreadySaved ? n.owner : uid
+    await db.notices.put({ ...n, owner, localVersion: (n.localVersion || 0) + 1 })
+    if (owner) {
+      const link = await db.links.get([owner, n.id])
+      if (link)
+        await db.links.put({
+          ...link,
+          title: n.title,
+          seq: link.seq + 1,
+          pending: true,
+          deleted: false,
+          issue: link.issue === 'conflict' ? link.issue : undefined,
+        })
+    }
+  })
+}
+// Selection is the sole route from unlinked device data into the sync queue.
+export async function queueSelection(
+  uid: string,
+  selected: string[],
+  backup: boolean,
+  prefs?: Preferences,
+) {
+  await db.transaction('rw', db.notices, db.links, async () => {
+    for (const id of selected) {
+      const n = await db.notices.get(id)
+      if (!n || (n.owner && n.owner !== uid)) throw Error('owner')
+      const before = await db.links.get([uid, id])
+      if (before?.deleted || before?.issue === 'conflict') throw Error('conflict')
+      if (!n.owner)
+        await db.notices.put({ ...n, owner: uid, localVersion: (n.localVersion || 0) + 1 })
+      await db.links.put({
+        uid,
+        id,
+        title: n.title,
+        pending: true,
+        rev: before?.rev || 0,
+        seq: (before?.seq || 0) + 1,
+        backup: !!(before?.backup || (backup && n.original)),
+      })
+    }
+    if (prefs) {
+      const before = await db.links.get([uid, 'settings'])
+      await db.links.put({
+        ...before,
+        uid,
+        id: 'settings',
+        title: '',
+        prefs,
+        pending: true,
+        rev: before?.rev || 0,
+        seq: (before?.seq || 0) + 1,
+        backup: false,
+      })
+    }
+  })
 }

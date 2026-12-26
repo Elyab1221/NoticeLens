@@ -12,6 +12,7 @@ import './theme.css'
 import './planner.css'
 import './opportunities.css'
 import './timeline.css'
+import './account.css'
 export const metadata: Metadata = {
   title: 'NoticeLens — Understand your opportunities',
   description: "Don't just read a document. Understand your opportunities.",

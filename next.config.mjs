@@ -1,5 +1,18 @@
 import { withWorkflow } from 'workflow/next'
 
+const emulating = process.env.NOTICELENS_EMULATORS === '1' && !process.env.VERCEL
+const firebaseProject = process.env.FIREBASE_PROJECT_ID || ''
+const cloud = emulating || /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(firebaseProject)
+const frames = emulating
+  ? 'http://127.0.0.1:9099'
+  : cloud
+    ? `https://${firebaseProject}.firebaseapp.com https://accounts.google.com`
+    : "'self'"
+const services = emulating
+  ? ' http://127.0.0.1:9099 http://127.0.0.1:8080 http://127.0.0.1:9199 https://apis.google.com'
+  : cloud
+    ? ' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebasestorage.googleapis.com https://apis.google.com'
+    : ''
 const headers = [
   { key: 'Referrer-Policy', value: 'no-referrer' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -10,8 +23,12 @@ const headers = [
     value:
       "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" +
       (process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : '') +
+      (cloud ? ' https://apis.google.com' : '') +
       "; worker-src 'self' blob:; img-src 'self' blob: data:; font-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:" +
       (process.env.NODE_ENV === 'development' ? ' ws:' : '') +
+      services +
+      '; frame-src ' +
+      frames +
       "; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
   },
 ]

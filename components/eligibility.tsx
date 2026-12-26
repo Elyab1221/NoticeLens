@@ -193,8 +193,8 @@ export function EligibilityPanel({
             {sample
               ? t('Example answers last only in this tab.', 'የምሳሌ መልሶች በዚህ ትር ብቻ ይቆያሉ።')
               : t(
-                  'Your answers are optional and never sent to Gemini. Save to keep them with this notice.',
-                  'መልስ መስጠት በፍላጎትዎ ነው። መልሶች ወደ Gemini አይላኩም። ከማስታወቂያው ጋር ለማቆየት ያስቀምጡ።',
+                  'Your answers are optional and never sent to Gemini. They sync only if you choose to sync this notice.',
+                  'መልስ መስጠት በፍላጎትዎ ነው። መልሶች ወደ Gemini አይላኩም። ይህን ሰነድ ለማመሳሰል ከመረጡ ብቻ ከሰነዱ ጋር ይመሳሰላሉ።',
                 )}
           </p>
           <div className="buttons mt-3">

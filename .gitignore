@@ -9,6 +9,10 @@ tmp/
 next-env.d.ts
 .env*
 .vercel/
+.firebase/
+.firebaserc
+*service-account*.json
+*firebase-adminsdk*.json
 *.log
 *.pem
 *.key

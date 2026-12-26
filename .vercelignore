@@ -1,4 +1,11 @@
 .env*
+.firebase/
+.firebaserc
+firebase.json
+firestore.*
+storage.rules
+*firebase-adminsdk*.json
+*service-account*.json
 **/.well-known/workflow/
 .workflow-data/
 .swc/

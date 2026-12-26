@@ -1,0 +1,19 @@
+// Optional original files. The account ID comes from the verified ID token.
+// One immutable PDF or image per opportunity. Keys never include the filename.
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    match /users/{uid}/files/{id} {
+      allow get, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && resource == null && id.matches('^[a-zA-Z0-9_-]{16,80}$')
+        && request.resource.size > 0 && request.resource.size <= 12582912
+        && request.resource.contentType in ['application/pdf','image/jpeg','image/png'];
+    }
+    match /users/{uid}/files/{all=**} {
+      allow list: if isOwner(uid);
+    }
+  }
+}
