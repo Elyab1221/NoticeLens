@@ -1,4 +1,4 @@
-import { base, launch, shot } from './launch.mjs'
+import { base, launch, shot, selectLanguage } from './launch.mjs'
 import assert from 'node:assert/strict'
 const b = await launch()
 const issues = []
@@ -48,7 +48,7 @@ try {
         if (a.length) issues.push([route, width, JSON.stringify(a)])
       }
     }
-    await p.locator('.app-bar select').selectOption('am')
+    await selectLanguage(p, 'am')
     await p.locator('html[lang=am]').waitFor()
     for (const route of ['notice/example', 'settings', 'overview', 'home']) {
       await p.evaluate((h) => (location.hash = h), route)
@@ -65,7 +65,7 @@ try {
       if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
         issues.push([route, 'am', width, 'overflow'])
     }
-    await p.locator('.mast select').selectOption('en')
+    await selectLanguage(p, 'en')
     console.log('reviewed', width, height)
   }
   console.log('issues', JSON.stringify(issues))

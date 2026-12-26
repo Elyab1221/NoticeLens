@@ -1,5 +1,7 @@
 'use client'
+import * as Select from '@radix-ui/react-select'
 import {
+  Check,
   Sun,
   Moon,
   ChevronDown,
@@ -78,26 +80,51 @@ export function ThemeToggle() {
   )
 }
 
+const interfaceLanguages = [
+  ['en', 'English'],
+  ['am', 'አማርኛ'],
+] as const
+
 export function LanguageSwitcher() {
   const { language, setLanguage, t } = useLanguage()
+  const label = t('Interface language', 'የመተግበሪያው ቋንቋ')
+  const selected = t('English', 'አማርኛ')
   return (
-    <label className="language">
-      <Globe2 />
-      <span>{t('English', 'አማርኛ')}</span>
-      <ChevronDown />
-      <select
-        value={language}
-        aria-label={t('Interface language', 'የመተግበሪያው ቋንቋ')}
-        onChange={(e) => setLanguage(e.target.value as Language)}
-      >
-        <option value="en" lang="en">
-          English
-        </option>
-        <option value="am" lang="am">
-          አማርኛ
-        </option>
-      </select>
-    </label>
+    <Select.Root
+      value={language}
+      onValueChange={(next) => {
+        if (next === 'en' || next === 'am') setLanguage(next)
+      }}
+    >
+      <Select.Trigger className="language" aria-label={label + ' · ' + selected}>
+        <Globe2 aria-hidden />
+        <Select.Value>{selected}</Select.Value>
+        <Select.Icon asChild>
+          <ChevronDown aria-hidden />
+        </Select.Icon>
+      </Select.Trigger>
+      <Select.Portal>
+        <Select.Content
+          className="language-menu"
+          position="popper"
+          align="end"
+          sideOffset={6}
+          collisionPadding={10}
+          aria-label={label}
+        >
+          <Select.Viewport>
+            {interfaceLanguages.map(([code, name]) => (
+              <Select.Item key={code} value={code} lang={code} className="language-choice">
+                <Select.ItemText>{name}</Select.ItemText>
+                <Select.ItemIndicator>
+                  <Check aria-hidden />
+                </Select.ItemIndicator>
+              </Select.Item>
+            ))}
+          </Select.Viewport>
+        </Select.Content>
+      </Select.Portal>
+    </Select.Root>
   )
 }
 export function ConnectionStatus({ online }: { online: boolean }) {

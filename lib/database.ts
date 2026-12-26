@@ -184,7 +184,8 @@ export const bytesOf = (n: Notice) =>
 export function readableBytes(bytes: number, t: import('./types').T = (en) => en) {
   if (bytes < 1024) return bytes + t(' B', ' ባይት')
   if (bytes < 1048576) return Number((bytes / 1024).toFixed(1)) + t(' KB', ' ኪሎባይት')
-  return (bytes / 1048576).toFixed(1) + t(' MB', ' ሜጋባይት')
+  if (bytes < 1024 ** 3) return (bytes / 1048576).toFixed(1) + t(' MB', ' ሜጋባይት')
+  return (bytes / 1024 ** 3).toFixed(1) + t(' GB', ' ጊጋባይት')
 }
 export function setting(key: string) {
   try {

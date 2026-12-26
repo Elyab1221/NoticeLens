@@ -275,6 +275,8 @@ test('device storage units follow the UI language and retain fractional sizes', 
     [1024, '1 KB', '1 ኪሎባይት'],
     [1536, '1.5 KB', '1.5 ኪሎባይት'],
     [1048576, '1.0 MB', '1.0 ሜጋባይት'],
+    [1024 ** 3, '1.0 GB', '1.0 ጊጋባይት'],
+    [1.5 * 1024 ** 3, '1.5 GB', '1.5 ጊጋባይት'],
   ] as const) {
     assert.equal(readableBytes(value), en)
     assert.equal(

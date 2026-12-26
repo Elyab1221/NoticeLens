@@ -1,4 +1,4 @@
-import { launch, base, shot } from './launch.mjs'
+import { launch, base, shot, selectLanguage } from './launch.mjs'
 import assert from 'node:assert/strict'
 const b = await launch()
 const p = await b.newPage({
@@ -26,7 +26,7 @@ const ratio = async (el) =>
       b = light(s.backgroundColor)
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
   })
-const label = () => p.locator('.language select:visible').first()
+const label = () => p.locator('.language:visible').first()
 const waitLang = (lang) => p.waitForFunction((l) => document.documentElement.lang === l, lang)
 try {
   await p.goto(base)
@@ -46,10 +46,16 @@ try {
     await p.waitForTimeout(250)
     assert.ok((await ratio(primary)) >= 4.5)
     await label().focus()
+    await p.keyboard.press('Enter')
+    const options = p.getByRole('listbox').getByRole('option')
+    await options.first().waitFor()
+    assert.equal(await options.count(), 2)
+    for (const option of await options.all()) assert.ok((await ratio(option)) >= 4.5)
+    await p.locator('.language-choice[lang=en]:focus').waitFor()
     await p.keyboard.press('End')
+    await p.locator('.language-choice[lang=am]:focus').waitFor()
+    await p.keyboard.press('Enter')
     await waitLang('am')
-    for (const option of await label().locator('option').all())
-      assert.ok((await ratio(option)) >= 4.5)
     for (const width of [1280, 360]) {
       await p.setViewportSize({ width, height: 820 })
       const tabs = p.locator('.demo-tabs button')
@@ -81,7 +87,12 @@ try {
     }
     await p.setViewportSize({ width: 1280, height: 850 })
     await label().focus()
+    await p.keyboard.press('Space')
+    await options.first().waitFor()
+    await p.locator('.language-choice[lang=am]:focus').waitFor()
     await p.keyboard.press('Home')
+    await p.locator('.language-choice[lang=en]:focus').waitFor()
+    await p.keyboard.press('Enter')
     await waitLang('en')
     let release
     const hold = new Promise((resolve) => {
@@ -107,7 +118,7 @@ try {
       theme,
       'primary contrast',
       contrast.toFixed(1),
-      'native select, keyboard, spinner and tabs passed',
+      'open listbox, keyboard, spinner and tabs passed',
     )
   }
   await go('notice/example')
@@ -130,14 +141,14 @@ try {
     if (id === 'privacy') assert.match(await p.locator('.settings-info').innerText(), /Gemini/)
     await p.getByRole('link', { name: 'Back to Settings' }).click()
   }
-  await label().selectOption('am')
+  await selectLanguage(p, 'am')
   await waitLang('am')
   assert.match(await p.locator('.side-foot').innerText(), /0 ባይት/)
   assert.match(await p.locator('.settings').innerText(), /መተግበሪያውን እንደገና ይክፈቱ/)
   await go('notice/example')
   await p.locator('.doc-meta').waitFor()
   assert.match(await p.locator('.doc-meta').innerText(), /እንግሊዝኛ/)
-  await label().selectOption('en')
+  await selectLanguage(p, 'en')
   await waitLang('en')
   assert.match(await p.locator('.doc-meta').innerText(), /English/)
   assert.deepEqual(errors, [])

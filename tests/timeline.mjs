@@ -1,4 +1,4 @@
-import { base, launch, shot, choose } from './launch.mjs'
+import { base, launch, shot, choose, selectLanguage } from './launch.mjs'
 import assert from 'node:assert/strict'
 const b = await launch()
 const c = await b.newContext({ viewport: { width: 1366, height: 920 } })
@@ -33,7 +33,7 @@ try {
   await draft.fill(words)
   await btn('Save translation').click()
   await p.locator('.translated[lang=am]').waitFor()
-  await p.locator('.app-bar select').selectOption('am')
+  await selectLanguage(p, 'am')
   await p.locator('.category-select select').selectOption('dates')
   await p.locator('.timeline .date').first().waitFor()
   await shot(p, 'timeline-am')

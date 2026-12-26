@@ -89,7 +89,7 @@ function issueLabel(issue: Account['issue'], t: T) {
     case 'size':
       return t(
         'This record exceeds the 850 KB sync limit. Your device copy is safe.',
-        'መረጃው ከ850 KB ይበልጣል። ቅጂው በመሣሪያዎ ላይ ይቆያል።',
+        'መረጃው ከ850 ኪሎባይት ይበልጣል። ቅጂው በመሣሪያዎ ላይ ይቆያል።',
       )
     case 'storage':
       return t(

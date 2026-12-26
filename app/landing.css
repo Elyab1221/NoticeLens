@@ -123,39 +123,66 @@
 .language svg:last-of-type {
   width: 15px;
 }
-.language select {
-  color-scheme: inherit;
+/* The listbox lives in a portal, so give every row its own theme colors. */
+.language-menu {
+  z-index: 45;
+  min-width: min(10.5rem, calc(100vw - 20px));
+  max-height: var(--radix-select-content-available-height);
+  padding: 4px;
+  border: 1px solid var(--night-edge, #bdc9bf);
+  border-radius: 10px;
   color: var(--ink);
   background: var(--paper);
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  width: 100%;
-  font-size: 1rem;
+  box-shadow: 0 8px 24px #14261f1c;
 }
-.language select option,
+.language-choice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 12px;
+  min-height: 44px;
+  border-radius: 6px;
+  font-size: 1rem;
+  font-weight: 530;
+  user-select: none;
+  cursor: pointer;
+}
+.language-choice + .language-choice {
+  margin-top: 2px;
+}
+.language-choice,
 select option {
   color: var(--ink);
-  background-color: var(--paper);
+  background: var(--paper);
 }
-.language select option:checked,
-.language select option:hover,
-.language select option:focus {
+.language-choice[data-state='checked'] {
+  color: var(--deep);
+  background: var(--mint);
+  font-weight: 630;
+}
+.language-choice[data-highlighted] {
   color: var(--on-accent, white);
   background: var(--pine);
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+.language-choice span {
+  display: inline-flex;
 }
 @media (forced-colors: active) {
-  .language select option,
+  .language-choice,
+  .language-choice[data-state='checked'],
   select option {
     color: CanvasText;
     background: Canvas;
   }
-  .language select option:checked {
+  .language-choice[data-highlighted] {
     color: HighlightText;
     background: Highlight;
   }
 }
-.language:focus-within {
+.language:focus-visible {
   outline: 3px solid var(--pine);
   outline-offset: 2px;
 }

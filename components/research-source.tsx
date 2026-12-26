@@ -88,7 +88,7 @@ export function SourceEditor({
         fail(
           t(
             'Could not read this source. Try a saved HTML page up to 2 MB, a readable PDF or photo up to 12 MB, or paste an excerpt.',
-            'ምንጩ አልተነበበም። እስከ 2 MB የሆነ HTML፣ እስከ 12 MB የሆነ PDF ወይም ፎቶ ይምረጡ ወይም ጽሑፉን ይለጥፉ።',
+            'ምንጩ አልተነበበም። እስከ 2 ሜጋባይት የሆነ HTML፣ እስከ 12 ሜጋባይት የሆነ PDF ወይም ፎቶ ይምረጡ ወይም ጽሑፉን ይለጥፉ።',
           ),
         )
     } finally {

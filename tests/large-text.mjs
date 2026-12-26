@@ -1,4 +1,4 @@
-import { launch, base } from './launch.mjs'
+import { launch, base, selectLanguage } from './launch.mjs'
 import assert from 'node:assert/strict'
 const b = await launch()
 try {
@@ -16,7 +16,7 @@ try {
   await p.addStyleTag({ content: 'html{font-size:24px!important}' })
   for (const language of ['en', 'am']) {
     if (language === 'am') {
-      await p.locator('.app-bar select').selectOption(language)
+      await selectLanguage(p, language)
       await p.waitForFunction(() => document.documentElement.lang === 'am')
     }
     for (const width of [320, 375, 430, 768, 1280]) {

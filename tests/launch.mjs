@@ -25,3 +25,17 @@ export async function choose(page, file) {
   await page.locator('input[type=file]').setInputFiles('test-results/' + file)
   await page.getByRole('button', { name: 'Read document' }).click({ timeout: 30000 })
 }
+
+export async function selectLanguage(
+  page,
+  language,
+  trigger = page.locator('.language:visible').first(),
+) {
+  await trigger.click()
+  await page
+    .getByRole('listbox')
+    .locator('[role=option][lang=' + language + ']')
+    .click()
+  await page.locator('html[lang=' + language + ']').waitFor()
+  await page.getByRole('listbox').waitFor({ state: 'hidden' })
+}

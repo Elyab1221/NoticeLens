@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { launch, base } from './launch.mjs'
+import { launch, base, selectLanguage } from './launch.mjs'
 
 const browser = await launch()
 try {
@@ -16,7 +16,7 @@ try {
     })
     await page.goto(base)
     await page.waitForLoadState('networkidle')
-    if (mobile) await page.locator('.mast select').selectOption('am')
+    if (mobile) await selectLanguage(page, 'am')
     const trigger = page.locator('.watch-demo')
     await trigger.waitFor()
     await page.evaluate(() => document.fonts.ready)

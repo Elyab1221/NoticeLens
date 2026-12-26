@@ -173,7 +173,12 @@ function VideoDemo() {
               onPlaying={() => setBuffering(false)}
               onError={() => setFailed(true)}
             >
-              <track kind="captions" label="English" srcLang="en" src="/demo-en.vtt" />
+              <track
+                kind="captions"
+                label={t('English', 'እንግሊዝኛ')}
+                srcLang="en"
+                src="/demo-en.vtt"
+              />
               <track
                 kind="subtitles"
                 label="አማርኛ"

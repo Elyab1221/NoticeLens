@@ -1,4 +1,4 @@
-import { launch, base, choose, shot } from './launch.mjs'
+import { launch, base, choose, shot, selectLanguage } from './launch.mjs'
 import assert from 'node:assert/strict'
 
 const browser = await launch()
@@ -10,7 +10,7 @@ const p = await c.newPage()
 p.setDefaultTimeout(15000)
 const btn = (name) => p.getByRole('button', { name, exact: true }).first()
 const change = async (lang) => {
-  await p.locator('.app-bar select').selectOption(lang)
+  await selectLanguage(p, lang)
   await p.locator('html[lang=' + lang + ']').waitFor()
 }
 const open = async (route) => {

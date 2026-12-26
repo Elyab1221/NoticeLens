@@ -1,4 +1,4 @@
-import { launch, base } from './launch.mjs'
+import { launch, base, selectLanguage } from './launch.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
@@ -129,7 +129,7 @@ try {
   assert.equal(await date.inputValue(), '2030-03-15')
   await p.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' })
   for (const lang of ['en', 'am']) {
-    await p.locator('.app-bar select').selectOption(lang)
+    await selectLanguage(p, lang)
     for (const width of [320, 375, 768, 1024, 1280]) {
       await p.setViewportSize({ width, height: 820 })
       assert(

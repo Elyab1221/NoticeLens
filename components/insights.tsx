@@ -81,6 +81,13 @@ export function Findings({
 export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: string) => void }) {
   const { t, language } = useLanguage()
   const sample = n.id === 'example'
+  function displayText(original?: string) {
+    if (!sample || !original || language === n.language) return original
+    return (
+      n.translations.find((x) => x.target === language && x.original === original)?.translated ??
+      original
+    )
+  }
   const disputed = deadlineConflict(n)
   const guide = n.summary || sample ? [] : readingGuide(n, language, disputed)
   const dateFacts = orderedDateFacts(n.facts)
@@ -119,8 +126,8 @@ export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: strin
         <h2>{t('What this notice means', 'የማስታወቂያው ትርጉም')}</h2>
         {n.summary ? (
           <>
-            <p className="summary">{n.summary}</p>
-            <p>{n.explanation}</p>
+            <p className="summary">{displayText(n.summary)}</p>
+            <p>{displayText(n.explanation)}</p>
             {!sample && (
               <p className="subtle">
                 {t(
@@ -402,8 +409,8 @@ export function TranslationPanel({
         ) : n.id === 'example' ? (
           <p className="subtle">
             {t(
-              'Choose Summary or Original page for an example translation.',
-              'ለትርጉም ምሳሌ ማጠቃለያን ወይም ዋናውን ገጽ ይምረጡ።',
+              'Choose Summary, Explanation or Original page for an example translation.',
+              'ለትርጉም ምሳሌ ማጠቃለያን፣ ማብራሪያን ወይም ዋናውን ገጽ ይምረጡ።',
             )}
           </p>
         ) : null}

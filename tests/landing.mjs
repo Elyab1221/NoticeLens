@@ -1,4 +1,4 @@
-import { base, launch, shot } from './launch.mjs'
+import { base, launch, shot, selectLanguage } from './launch.mjs'
 import assert from 'node:assert/strict'
 
 const browser = await launch()
@@ -169,7 +169,7 @@ try {
   await checkAccessibility('answers')
   await mobile.locator('summary').first().tap()
   await mobile.locator('#demo-tab-overview').tap()
-  await mobile.locator('.mast select').selectOption('am')
+  await selectLanguage(mobile, 'am')
   await mobile.locator('html[lang=am]').waitFor()
   await mobile.locator('.maker-story img').evaluate((img) => img.decode())
   await shot(mobile, 'landing-amharic-phone')
@@ -181,7 +181,7 @@ try {
       await noOverflow(mobile)
     }
   }
-  await mobile.locator('.mast select').selectOption('en')
+  await selectLanguage(mobile, 'en')
   assert.deepEqual(requests, [])
   assert.deepEqual(failures, [])
   console.log(

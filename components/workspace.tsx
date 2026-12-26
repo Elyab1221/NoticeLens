@@ -131,7 +131,7 @@ export function Reader({
         <div className="reader-info">
           <a href={sample ? '#overview' : '#notices'}>
             <ArrowLeft />
-            {sample ? t('Back to Overview', 'ወደ አጠቃላይ ተመለስ') : t('My Notices', 'ማስታወቂያዎቼ')}
+            {sample ? t('Back to Overview', 'ወደ አጠቃላይ እይታ ይመለሱ') : t('My Notices', 'ማስታወቂያዎቼ')}
           </a>
           <h1>{n.title}</h1>
           <div className="doc-meta">

@@ -8,6 +8,10 @@ const lines = [
   'Applications must reach the student affairs office by 15 March 2027.',
   'A personal statement is optional.',
 ]
+const summary =
+  'The foundation offers one year of tuition support to eligible Ethiopian undergraduates.'
+const explanation =
+  'Check your enrollment and GPA first. If you qualify, take your transcript and a recommendation letter to the student affairs office by 15 March 2027.'
 export const example: Notice = {
   id: 'example',
   title: lines[1],
@@ -16,10 +20,8 @@ export const example: Notice = {
   language: 'en',
   pages: [{ text: lines.join('\n\n'), ocr: false }],
   checked: [],
-  summary:
-    'The foundation offers one year of tuition support to eligible Ethiopian undergraduates.',
-  explanation:
-    'Check your enrollment and GPA first. If you qualify, take your transcript and a recommendation letter to the student affairs office by 15 March 2027.',
+  summary,
+  explanation,
   facts: [
     { kind: 'date', page: 1, value: '15 March 2027', quote: lines[5], iso: '2027-03-15' },
     {
@@ -54,9 +56,14 @@ export const example: Notice = {
   translations: [
     {
       target: 'am',
-      original:
-        'The foundation offers one year of tuition support to eligible Ethiopian undergraduates.',
+      original: summary,
       translated: 'ፋውንዴሽኑ ብቁ ለሆኑ የኢትዮጵያ የመጀመሪያ ዲግሪ ተማሪዎች የአንድ ዓመት የትምህርት ክፍያ ድጋፍ ይሰጣል።',
+    },
+    {
+      target: 'am',
+      original: explanation,
+      translated:
+        'በመጀመሪያ የምዝገባ ሁኔታዎንና አማካይ ውጤትዎን ያረጋግጡ። መስፈርቶቹን ካሟሉ የውጤት መግለጫዎንና አንድ የምስክር ደብዳቤ እስከ 15 ማርች 2027 እ.ኤ.አ. ድረስ ለተማሪዎች ጉዳይ ቢሮ ያቅርቡ።',
     },
     {
       target: 'am',

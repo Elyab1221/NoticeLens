@@ -1,4 +1,4 @@
-import { launch, choose, base } from './launch.mjs'
+import { launch, choose, base, selectLanguage } from './launch.mjs'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
@@ -130,11 +130,11 @@ try {
   await p.locator('.reminder-switch').waitFor()
   assert.equal(await p.getByLabel('Local time').inputValue(), '09:30')
   assert.equal(await button('5 days before').getAttribute('aria-pressed'), 'true')
-  await p.locator('.app-bar select').selectOption('am')
+  await selectLanguage(p, 'am')
   await p.locator('#reminders').getByText('የቀነ ገደብ ማስታወሻዎች').waitFor()
   await widthCheck()
   await p.locator('.reminder-settings').screenshot({ path: 'test-results/reminders-amharic.png' })
-  await p.locator('.app-bar select').selectOption('en')
+  await selectLanguage(p, 'en')
   await p.locator('.reminder-switch').click()
   await p.locator('.reminder-banner').waitFor({ state: 'detached' })
   await p.reload()
@@ -168,12 +168,7 @@ try {
     'Offline reopen, catch-up, 320px Amharic, preference persistence, due day, deletion, permission denial and no uploads passed.',
   )
 } catch (err) {
-  console.log(
-    'Last view:',
-    p.url().split('#')[1],
-    (await p.locator('body').innerText()).slice(0, 430),
-  )
-  await p.screenshot({ path: 'test-results/reminder-failure.png' })
+  await p.screenshot({ path: 'test-results/reminder-failure.png', timeout: 3000 }).catch(() => {})
   throw err
 } finally {
   await browser.close()
