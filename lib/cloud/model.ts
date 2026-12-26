@@ -167,7 +167,9 @@ export function encode(link: Link, n?: Notice): Envelope {
     // An explicit allowlist prevents device paths, file bytes, credentials and
     // any future unrelated Notice properties from silently entering backups.
     const { owner: _, localVersion: __, original: ___, ...data } = n
-    body = JSON.stringify(content.parse(data))
+    // PDF coordinates are only used with the local viewer.
+    const pages = data.pages.map(({ positions: _, ...rest }) => rest)
+    body = JSON.stringify(content.parse({ ...data, pages }))
   }
   if (new TextEncoder().encode(body).byteLength > 850000) throw new SyncError('size')
   return Envelope.parse({

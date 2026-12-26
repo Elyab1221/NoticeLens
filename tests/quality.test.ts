@@ -1,0 +1,171 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readRuns } from '../lib/layout'
+import { analyzeLocal } from '../lib/analysis'
+import { criteriaFor } from '../lib/eligibility'
+import { parseDraft } from '../lib/planner'
+import { timelineFor } from '../lib/timeline'
+import { deadlinesFor } from '../lib/reminders'
+import { applicationDates } from '../lib/opportunity'
+import { support } from '../lib/evidence'
+
+const run = (str: string, x: number, y: number, width = str.length * 5) => ({
+  str,
+  transform: [10, 0, 0, 10, x, y],
+  height: 10,
+  width,
+})
+const doc = (text: string) => analyzeLocal([{ text, ocr: false }], new File([], 'notice.pdf'))
+const requirement = 'Minimum cumulative average of 85% in Mathematics, Physics, and Chemistry'
+const offer =
+  'We offer a scholarship of 5,000 ETB to outstanding Grade 11 and Grade 12 students across Ethiopia.'
+const pair = 'March 15, 2027 (Megabit 6, 2019 E.C.)'
+test('positioned PDF lines preserve columns, lists and paragraph boundaries', () => {
+  const page = readRuns([
+    run('Documents', 295, 700),
+    run('We offer a scholarship', 36, 700),
+    run('of 5,000 ETB to outstanding Grade 11 and', 36, 682),
+    run('1. Attach a recom-', 295, 680),
+    run('Grade 12 students across Ethiopia.', 36, 666),
+    run('mendation letter.', 311, 665),
+    run('1. Minimum cumulative average of', 36, 640),
+    run('2. Submit ID.', 295, 645),
+    run('85% in Mathematics, Physics, and', 52, 623),
+    run('Chemistry', 52, 607),
+    run('2. Students must be citizens.', 36, 588),
+    run('3. Bring your school ID.', 36, 574),
+  ])
+  assert.ok(page.text.includes(offer))
+  assert.ok(
+    page.text.includes(
+      '1. ' + requirement + '\n2. Students must be citizens.\n3. Bring your school ID.',
+    ),
+  )
+  assert.match(page.text, /Documents\n1\. Attach a recommendation letter\.\n2\. Submit ID\./)
+  const n = doc(page.text)
+  assert.equal(criteriaFor(n).filter((c) => c.condition.includes('85%')).length, 1)
+  assert.equal(criteriaFor(n).filter((c) => c.fact.quote === offer).length, 1)
+  assert.equal(criteriaFor(n).filter((c) => c.condition === 'Grade 12 students').length, 0)
+})
+test('preserve adjacent runs and punctuation, discard overprints, keep complete paragraphs separate', () => {
+  const p = readRuns([
+    run('Applicants', 45, 710, 50),
+    run('Applicants', 45, 710, 50),
+    run(' must have', 96, 710),
+    run(' 85', 145, 710, 16),
+    run('%', 161, 710),
+    run('in three subjects.', 45, 694),
+    run('unrelated text.', 45, 650),
+  ])
+  assert.equal(p.text, 'Applicants must have 85% in three subjects.\nunrelated text.')
+})
+test('isolated currency, orphan list markers and dangling thresholds warn users', () => {
+  for (const text of [
+    'of 5,000 ETB for students.',
+    '5,000 ETB',
+    'Minimum cumulative average of',
+    '•',
+    'Grade 12 students must have at least',
+  ]) {
+    assert.ok(doc('Scholarship notice\n' + text).warnings?.includes('layout'), text)
+  }
+})
+test('cross-category and reprinted evidence stays unique without collapsing distinct conditions', () => {
+  const rule = 'Applicants must be Ethiopian citizens.'
+  const n = doc(
+    [rule, rule, 'Applicants must be Kenyan citizens.', 'Apply online by ' + pair + '.'].join('\n'),
+  )
+  assert.equal(n.facts.filter((f) => f.quote === rule).length, 1)
+  assert.equal(criteriaFor(n).length, 2)
+  assert.equal(
+    new Set(n.facts.filter((f) => f.quote.includes('Apply')).map((f) => support(f, n))).size,
+    1,
+  )
+  assert.ok(n.warnings?.includes('layout'))
+})
+test('paired dates reach the planner, evidence and tracker as a single event', () => {
+  const n = doc(
+    'Interview April 10, 2027.\nDeadline: ' + pair + '.\nInterview date to be confirmed.',
+  )
+  assert.deepEqual(
+    timelineFor(n).map((e) => e.iso),
+    ['2027-03-15', '2027-04-10', undefined],
+  )
+  assert.deepEqual(
+    applicationDates(n).map((f) => f.iso),
+    ['2027-03-15'],
+  )
+  assert.deepEqual(
+    deadlinesFor([n], '2027-01-01').map((f) => f.iso),
+    ['2027-03-15'],
+  )
+  assert.ok(n.facts.find((f) => f.kind === 'date' && f.iso === '2027-03-15')?.quote.includes(pair))
+  const draft = parseDraft('Ethiopian Stem Scholarship 2027. Deadline: ' + pair + '...')
+  assert.equal(draft.title, 'Ethiopian Stem Scholarship 2027')
+  assert.equal(draft.date, '2027-03-15')
+})
+import { readDates, validatedDate, reconcileDates } from '../lib/calendar-dates'
+import { uniquePassages } from '../lib/evidence'
+import { compare } from '../lib/eligibility'
+test('date formats are unambiguous and dual dates agree across the short month and new year', () => {
+  for (const [raw, iso] of [
+    ['15/03/2027', '2027-03-15'],
+    ['15 March 2027', '2027-03-15'],
+    ['2027-03-15', '2027-03-15'],
+    ['March 15, 2027', '2027-03-15'],
+    ['15 March 2027 (6 Megabit 2019 E.C.)', '2027-03-15'],
+    ['April 10, 2027 (ሚያዝያ 2 ቀን 2019 ዓ.ም.)', '2027-04-10'],
+    ['11 September 2027 (Pagumen 6, 2019 E.C.)', '2027-09-11'],
+    ['Meskerem 1, 2020 E.C. (2027-09-12)', '2027-09-12'],
+  ]) {
+    const date = readDates(raw)
+    assert.equal(date.length, 1, raw)
+    assert.equal(validatedDate(date[0]), iso, raw)
+    assert.equal(date[0].original, raw)
+    assert.equal(parseDraft('Booking. Deadline: ' + raw).date, iso)
+  }
+})
+test('conflicting, incomplete, ambiguous and multiple dates are not silent choices', () => {
+  for (const [text, status] of [
+    ['15/03/2027 (Megabit 7, 2019 E.C.)', 'conflict'],
+    ['15 March 2027 (2019 E.C.)', 'ambiguous'],
+    ['Megabit 6, 2019 E.C.', 'ethiopian'],
+    ['2019 E.C.', 'ethiopian'],
+    ['ነሐሴ 5 ቀን 2018 ዓ.ም', 'ethiopian'],
+    ['03/04/2027', 'ambiguous'],
+    ['February 29, 2027', 'ambiguous'],
+    ['15 March 2027 and 10 April 2027', 'multiple'],
+    ['15 March 2027 to 10 April 2027', 'range'],
+    ['March 2–15, 2027', 'range'],
+    ['4–15 March 2027', 'range'],
+    ['Tentative 15 March 2027', 'tentative'],
+  ]) {
+    assert.equal(readDates(text)[0]?.status, status, text)
+    assert.equal(parseDraft('Rent. Deadline: ' + text).date, '', text)
+    assert.equal(deadlinesFor([doc('Deadline: ' + text)], '2026-01-01').length, 0, text)
+  }
+})
+test('percentages use the quoted subject set, not a GPA scale', () => {
+  const [c] = criteriaFor(doc(requirement))
+  assert.equal(c.condition, requirement)
+  assert.equal(compare(c, '84.5'), 'fails')
+  assert.equal(compare(c, '85'), 'meets')
+  assert.equal(compare(c, '104'), 'unknown')
+  assert.equal(compare(c, ''), 'unknown')
+})
+test('legacy matches preserve quotes and page navigation while deduplicating evidence', () => {
+  const n = doc('Apply online by ' + pair + '.')
+  const legacy = {
+    ...n,
+    facts: n.facts.map((f) =>
+      f.kind === 'date' ? { ...f, uncertain: true, iso: undefined, value: 'March 15, 2027' } : f,
+    ),
+  }
+  const restored = reconcileDates(legacy)
+  assert.equal(deadlinesFor([restored], '2027-01-01').length, 1)
+  const facts = uniquePassages(restored.facts, restored)
+  assert.equal(facts.length, 1)
+  assert.equal(facts[0].quote, n.pages[0].text)
+  assert.equal(support(facts[0], restored), 'direct')
+  assert.equal(uniquePassages([{ ...facts[0], page: 2 }, ...facts], restored).length, 2)
+})

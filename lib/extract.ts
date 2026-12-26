@@ -199,12 +199,12 @@ export async function extract(
           }
           if (length > MAX_TEXT) throw Error('length')
         }
-        const { text, heading } = readRuns(runs)
+        const { text, heading, positions } = readRuns(runs)
         if ((text.match(/[\p{L}\p{N}]/gu)?.length || 0) < 12) {
           const canvas = document.createElement('canvas')
           await draw(p, canvas, 2100)
           await scan(canvas)
-        } else add({ text, ocr: false, heading })
+        } else add({ text, ocr: false, heading, positions })
         p.cleanup()
       }
     } else await scan(await readImage(file, true))

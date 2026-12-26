@@ -1,54 +1,17 @@
+import { suspiciousLayout } from './layout'
 import type { Fact, Language, Notice, PageData } from './types'
 
-const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
-const month =
-  '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
-const eth = '(?:መስከረም|ጥቅምት|ኅዳር|ህዳር|ታኅሣሥ|ታህሳስ|ጥር|የካቲት|መጋቢት|ሚያዝያ|ግንቦት|ሰኔ|ሐምሌ|ሃምሌ|ነሐሴ|ጳጉሜ)'
-const dates = new RegExp(
-  String.raw`\b(?:\d{1,2}(?:st|nd|rd|th)?\s+MONTH|MONTH\s+\d{1,2}(?:st|nd|rd|th)?)(?:,?\s+\d{4})?\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b|ETH\s*[0-9፩-፼]+(?:\s*ቀን)?(?:\s*[0-9፩-፼]{4})?`
-    .replaceAll('MONTH', month)
-    .replace('ETH', eth),
-  'gi',
-)
+import { readDates, validatedDate } from './calendar-dates'
+export { normalizeDate, dateMatches } from './calendar-dates'
 export const compact = (s: string) => s.replace(/\s+/g, ' ').trim()
 export const detect = (text: string): Language =>
   (text.match(/[\u1200-\u137f]/g)?.length || 0) > (text.match(/[a-z]/gi)?.length || 0) ? 'am' : 'en'
-export function normalizeDate(raw: string, quote: string) {
-  if (
-    /ዓ\.?ም|ዓመተ|(?<![a-z])E\.?C\.?(?![a-z])|Ethiopian calendar|tentative|approximate|subject to change|በግምት/i.test(
-      quote,
-    )
-  )
-    return
-  let y, m, d
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-    ;[y, m, d] = raw.split('-').map(Number)
-  } else {
-    const parts = raw
-      .replace(/(\d)(st|nd|rd|th)\b/gi, '$1')
-      .replace(',', '')
-      .toLowerCase()
-      .split(/\s+/)
-    if (parts.length !== 3) return
-    y = Number(parts[2])
-    m = months.indexOf(parts[0].slice(0, 3)) + 1
-    d = Number(parts[m ? 1 : 0])
-    if (!m) m = months.indexOf(parts[1].slice(0, 3)) + 1
-  }
-  if (!m || !d || !y || y < 1900 || y > 2300) return
-  const date = new Date(Date.UTC(y, m - 1, d))
-  if (date.getUTCMonth() === m - 1 && date.getUTCDate() === d)
-    return date.toISOString().slice(0, 10)
-}
 export function splitSentences(text: string) {
   return text
     .replace(/\r/g, '')
     .split(/(?:\n+|(?<=[.!?።])\s+)/u)
     .map(compact)
     .filter((x) => x.length > 2)
-}
-export function dateMatches(quote: string) {
-  return Array.from(quote.matchAll(dates), (m) => m[0])
 }
 
 // Only recognize an organization on its own line. Preserve its spelling in
@@ -116,10 +79,14 @@ export function analyzeLocal(pages: PageData[], file: File): Notice {
     file.name
   const facts: Fact[] = []
   const warnings: string[] = []
+  if (pages.some((page) => suspiciousLayout(page.text))) warnings.push('layout')
   pages.forEach((p, index) => {
+    const seen = new Set<string>()
     for (const quote of splitSentences(p.text)) {
+      if (seen.has(quote)) continue
+      seen.add(quote)
       if (facts.length >= 150) {
-        if (!warnings.length) warnings.push('limit')
+        if (!warnings.includes('limit')) warnings.push('limit')
         break
       }
       const optional =
@@ -134,10 +101,10 @@ export function analyzeLocal(pages: PageData[], file: File): Notice {
         (p.ocr && (p.confidence ?? 0) < 65)
       const add = (kind: Fact['kind'], value = quote, extra: Partial<Fact> = {}) =>
         facts.push({ kind, page: index + 1, quote, value, uncertain, optional, ...extra })
-      const matches = dateMatches(quote)
+      const matches = readDates(quote)
       for (const date of matches.slice(0, 6)) {
-        const iso = normalizeDate(date, quote)
-        add('date', date, { iso, uncertain: uncertain || !iso || matches.length !== 1 })
+        const iso = validatedDate(date)
+        add('date', date.original, { iso, uncertain: uncertain || !iso })
       }
       if (
         !matches.length &&
@@ -146,13 +113,15 @@ export function analyzeLocal(pages: PageData[], file: File): Notice {
         )
       )
         add('unclear', quote, { uncertain: true })
-      if (
+      const eligible =
         eligibilityContext(quote) !== 'background' &&
-        /\beligib(?:le|ility)\b|\b(C?GPA|grade point average|citizens?(?:hip)?|residents?|aged|(?:minimum|maximum) age|\d{1,2} years? old|enrolled|undergraduate students?|postgraduate students?|grade \d+ students?|(?:completed|passed|finished) grade \d+)\b|እድሜ|ዕድሜ|የ?\d{1,2}ኛ ክፍልን ያጠናቀቁ|ብቁ|አማካይ ውጤት|ዜጋ|ዜጎች|የ(?:መጀመሪያ|ሁለተኛ|ድኅረ ምረቃ)(?: ዲግሪ)? ተማሪ|የ?\d{1,2}ኛ ክፍል ተማሪ/i.test(
+        (/\beligib(?:le|ility)\b|\b(C?GPA|grade point average|citizens?(?:hip)?|residents?|aged|(?:minimum|maximum) age|\d{1,2} years? old|enrolled|undergraduate students?|postgraduate students?|grade \d+ students?|(?:completed|passed|finished) grade \d+)\b|እድሜ|ዕድሜ|የ?\d{1,2}ኛ ክፍልን ያጠናቀቁ|ብቁ|አማካይ ውጤት|ዜጋ|ዜጎች|የ(?:መጀመሪያ|ሁለተኛ|ድኅረ ምረቃ)(?: ዲግሪ)? ተማሪ|የ?\d{1,2}ኛ ክፍል ተማሪ/i.test(
           quote,
-        )
-      )
-        add('eligibility')
+        ) ||
+          /\b(?:minimum|at least|cumulative|overall|weighted|aggregate|average)\b[^.!?]{0,65}\d+(?:\.\d+)?\s*%|\d+(?:\.\d+)?\s*%\s*(?:or higher|minimum|average)\b/i.test(
+            quote,
+          ))
+      if (eligible) add('eligibility')
       if (
         /\b(?:must not|shall not|not (?:eligible|accepted|permitted|allowed)|ineligible|prohibited|only one application|excluded)\b|አይፈቀድም|አይችሉም|የለባቸውም|አይቀበልም/i.test(
           quote,
@@ -171,9 +140,12 @@ export function analyzeLocal(pages: PageData[], file: File): Notice {
         )
       )
         add('instruction')
-      else if (/\b(must|required to|need to|shall|mandatory)\b|መሆን አለባቸው|ያስፈልጋል/i.test(quote))
+      else if (
+        !eligible &&
+        /\b(must|required to|need to|shall|mandatory)\b|መሆን አለባቸው|ያስፈልጋል/i.test(quote)
+      )
         add('requirement')
-      else if (uncertain && !matches.length) add('unclear')
+      else if (!eligible && uncertain && !matches.length) add('unclear')
       if (
         !facts.some((f) => f.kind === 'purpose') &&
         /invites applications|pleased to announce|scholarship is (available|open)|purpose of|የሚያመለክት/i.test(

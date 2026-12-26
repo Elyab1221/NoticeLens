@@ -6,7 +6,7 @@ import type { SaveNotice } from '@/lib/opportunity'
 import { readingGuide } from '@/lib/reading-guide'
 import { detect } from '@/lib/analysis'
 import { deadlineConflict } from '@/lib/timeline'
-import { support } from '@/lib/evidence'
+import { support, uniquePassages } from '@/lib/evidence'
 import { Button } from './ui/button'
 import { useLanguage } from './common'
 import { keyOf, sourceStatus, type Fact, type Notice } from '@/lib/types'
@@ -61,7 +61,7 @@ export function Findings({
   const { t } = useLanguage()
   return items.length ? (
     <div>
-      {items.map((f, i) => (
+      {uniquePassages(items, n).map((f, i) => (
         <FactLine key={i} fact={f} notice={n} select={select} />
       ))}
     </div>
@@ -244,9 +244,14 @@ export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: strin
           <h3>{t('Missing or unclear', 'ያልተጠቀሰ ወይም ግልጽ ያልሆነ')}</h3>
           {n.warnings?.map((m, i) => (
             <p className="subtle" key={i}>
-              {m === 'limit'
-                ? t('Finding limit reached. Check the remaining pages.', 'ቀሪዎቹን ገጾች ያረጋግጡ።')
-                : m}
+              {m === 'layout'
+                ? t(
+                    'Some lines may be incomplete or repeated. Check the original wording, especially amounts and eligibility criteria.',
+                    'አንዳንድ መስመሮች ላይሟሉ ወይም ሊደጋገሙ ይችላሉ። በተለይ መጠኖችንና የብቁነት መስፈርቶችን ከዋናው ሰነድ ያረጋግጡ።',
+                  )
+                : m === 'limit'
+                  ? t('Finding limit reached. Check the remaining pages.', 'ቀሪዎቹን ገጾች ያረጋግጡ።')
+                  : m}
             </p>
           ))}
           {!!missing.length && <Findings notice={n} select={select} items={missing} />}

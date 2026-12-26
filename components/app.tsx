@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
+import { useRoute } from './use-route'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Opportunities } from './opportunities'
 import { Planner, usePlannerDraft } from './planner'
@@ -9,6 +10,7 @@ import { DocumentUploader, NewAnalysis, useDocumentUpload } from './uploader'
 import { LanguageContext, EmptyState, ErrorState, ProcessingState } from './common'
 import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
+import { reconcileDates } from '@/lib/calendar-dates'
 import { example } from '@/lib/example'
 import type { Language, Notice, T } from '@/lib/types'
 import { saveNotice, deleteNotice, savedNotices, setting, setSetting } from '@/lib/database'
@@ -19,7 +21,7 @@ import { Settings } from './preferences'
 import { ReminderBanner, ReminderProvider } from './reminders'
 
 export function NoticeApp() {
-  const [route, setRoute] = useState('home')
+  const route = useRoute()
   const [deviceLanguage, lang] = useState<Language>('en')
   const [deviceName, setName] = useState('')
   const [online, setOnline] = useState(true)
@@ -43,7 +45,7 @@ export function NoticeApp() {
   const saved = useLiveQuery(() => savedNotices(account.uid || undefined), [account.uid])
   // Dexie may still be returning the last snapshot as an account changes.
   const items = useMemo(
-    () => (saved || []).filter((n) => !n.owner || n.owner === account.uid),
+    () => (saved || []).filter((n) => !n.owner || n.owner === account.uid).map(reconcileDates),
     [saved, account.uid],
   )
   // Keep the reader mounted until Dexie delivers the persisted version.
@@ -57,19 +59,18 @@ export function NoticeApp() {
       ? { ...example, checked: exampleChecks, opportunity: examplePlan }
       : current || (draft?.id === id ? draft : undefined)
   useEffect(() => {
-    const navigate = () => {
-      const next = location.hash.slice(1) || 'home'
-      setRoute(next)
-      if (next.startsWith('home/')) return
-      window.scrollTo(0, 0)
-      requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }))
-    }
+    if (route.startsWith('home/')) return
+    window.scrollTo(0, 0)
+    const frame = requestAnimationFrame(() =>
+      document.getElementById('main')?.focus({ preventScroll: true }),
+    )
+    return () => cancelAnimationFrame(frame)
+  }, [route])
+  useEffect(() => {
     const connection = () => setOnline(navigator.onLine)
-    navigate()
     connection()
     lang(setting('language') === 'am' ? 'am' : 'en')
     setName(setting('name'))
-    window.addEventListener('hashchange', navigate)
     window.addEventListener('online', connection)
     window.addEventListener('offline', connection)
     const checkReady = async () => {
@@ -105,7 +106,6 @@ export function NoticeApp() {
     return () => {
       navigator.serviceWorker?.removeEventListener('message', openReminder)
       navigator.serviceWorker?.removeEventListener('controllerchange', checkReady)
-      window.removeEventListener('hashchange', navigate)
       window.removeEventListener('online', connection)
       window.removeEventListener('offline', connection)
     }
@@ -116,7 +116,6 @@ export function NoticeApp() {
   useEffect(() => {
     if (!pending || draft || !onUploader) return
     // A scan can finish in another section. Only open results from an upload view.
-    if (location.hash !== '#new' && location.hash !== '#overview') return
     setDraft(pending)
     replaceDraft(undefined)
     location.hash = 'notice/' + pending.id

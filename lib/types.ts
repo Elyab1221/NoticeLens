@@ -1,6 +1,12 @@
 export type Language = 'en' | 'am'
 export type T = (english: string, amharic: string) => string
-export type PageData = { text: string; ocr: boolean; confidence?: number; heading?: string }
+export type PageData = {
+  text: string
+  ocr: boolean
+  confidence?: number
+  heading?: string
+  positions?: [offset: number, x: number, y: number][]
+}
 export type Kind =
   | 'date'
   | 'institution'

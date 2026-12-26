@@ -27,13 +27,14 @@ function explanation(c: Criterion, value: string, t: T) {
       'Check the value and use the same scale as the notice.',
       'ዋጋውን ያረጋግጡ። በማስታወቂያው ያለውን የውጤት መለኪያ ይጠቀሙ።',
     )
-  if (c.field === 'gpa')
+  if (c.field === 'gpa' || c.field === 'percent')
     return (
       value +
       (status === 'meets'
         ? t(' is at or above the published minimum of ', ' የተጠየቀውን ዝቅተኛ ውጤት ያሟላል። ዝቅተኛ ውጤት ')
         : t(' is below the published minimum of ', ' ከተጠየቀው ዝቅተኛ ውጤት ያንሳል። ዝቅተኛ ውጤት ')) +
-      c.expected
+      c.expected +
+      (c.field === 'percent' ? '%' : '')
     )
   if (c.field === 'statement')
     return status === 'meets'
@@ -54,14 +55,16 @@ function StudentField({
 }) {
   const { t } = useLanguage()
   if (c.review) return null
-  if (c.field === 'gpa' || c.field === 'grade')
+  if (c.field === 'gpa' || c.field === 'grade' || c.field === 'percent')
     return (
       <label className="field">
-        {c.field === 'gpa'
-          ? t('Your GPA on the same scale', 'የእርስዎ አማካይ ውጤት በተመሳሳይ መለኪያ')
-          : t('Your current grade', 'የአሁኑ የክፍል ደረጃዎ')}
+        {c.field === 'percent'
+          ? t('Your average for the listed subjects (%)', 'ለተጠቀሱት ትምህርቶች ያለዎት አማካይ ውጤት (%)')
+          : c.field === 'gpa'
+            ? t('Your GPA on the same scale', 'የእርስዎ አማካይ ውጤት በተመሳሳይ መለኪያ')
+            : t('Your current grade', 'የአሁኑ የክፍል ደረጃዎ')}
         <input
-          inputMode={c.field === 'gpa' ? 'decimal' : 'numeric'}
+          inputMode={c.field === 'grade' ? 'numeric' : 'decimal'}
           autoComplete="off"
           type="text"
           maxLength={8}

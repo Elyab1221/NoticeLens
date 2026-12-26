@@ -1,4 +1,5 @@
-import { compact, dateMatches, normalizeDate } from './analysis'
+import { compact } from './analysis'
+import { readingFor, validatedDate } from './calendar-dates'
 import type { Fact, Notice, T } from './types'
 
 export type ReminderPreferences = {
@@ -54,9 +55,10 @@ export function localDay(now: Date) {
 }
 
 export function isClosingDate(f: Fact) {
-  if (f.kind !== 'date' || !f.iso || f.uncertain || !f.quote.includes(f.value)) return false
-  const found = dateMatches(f.quote)
-  if (found.length !== 1 || normalizeDate(found[0], f.quote) !== f.iso) return false
+  if (f.kind !== 'date' || !f.iso || !f.quote.includes(f.value)) return false
+  const reading = readingFor(f)
+  if (!reading || validatedDate(reading) !== f.iso || (f.uncertain && reading.status !== 'paired'))
+    return false
   const q = f.quote
   if (
     /\b(no deadline|cancel(?:l)?ed|postponed|superseded|withdrawn|previous deadline|original deadline|deadline has passed|not due|no longer|provisional|unconfirmed|deadline (?:is |was )?not|opens? (?:on|by)|begins? (?:on|by)|starts? (?:on|by))\b|ተሰርዟል|ተራዝሟል/i.test(
@@ -73,7 +75,7 @@ export function isClosingDate(f: Fact) {
   return (
     /\b(apply|submit(?:ted)?|send|upload|return|deliver(?:ed)?|received?|register|complete(?:d)?|pay|file|enrol[l]?|provide|applications?|registration|accept(?:ed)?)\b/i.test(
       q,
-    ) && /\b(?:by|before|until|no later than)\b/i.test(q.split(found[0])[0])
+    ) && /\b(?:by|before|until|no later than)\b/i.test(q.split(reading.original)[0])
   )
 }
 

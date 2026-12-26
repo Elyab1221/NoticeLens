@@ -28,6 +28,7 @@ import {
   type TaskFields,
   type Frequency,
 } from '@/lib/planner'
+import { calendarLabel, readDates } from '@/lib/calendar-dates'
 import { writeTask } from '@/lib/database'
 import { extract } from '@/lib/extract'
 import { localDay, reminderTime } from '@/lib/reminders'
@@ -71,6 +72,7 @@ export function usePlannerDraft(route: string, t: T) {
           'Check the draft against the message. Relative dates use today. Missing years use the next date.',
           'ረቂቅ ነው። ዝርዝሩን ከመልዕክቱ ጋር ያረጋግጡ።',
         ),
+        review.dateSource && calendarLabel(readDates(review.dateSource)[0]?.status, t),
         !review.date &&
           t('Choose a date. No single clear date was found.', 'ግልጽ ቀን አልተገኘም። ቀን ይምረጡ።'),
         !review.time && t('09:00 is a suggested time.', '09:00 የተጠቆመ ሰዓት ነው።'),
@@ -106,7 +108,7 @@ export function usePlannerDraft(route: string, t: T) {
   function suggest(text: string) {
     const draft = parseDraft(text)
     const lead = draft.repeat === 'yearly' ? 10080 : draft.repeat === 'monthly' ? 1440 : 60
-    update({ ...draft, time: draft.time || initial.time, lead })
+    update({ ...draft, dateSource: draft.dateSource, time: draft.time || initial.time, lead })
     tip(draft)
   }
   async function scan(file: File, caption = '') {
@@ -258,6 +260,7 @@ export function Planner({
     d.clear()
     d.edit(task)
     d.update({
+      dateSource: task.dateSource,
       title: task.title,
       date: task.date,
       time: task.time,
@@ -455,6 +458,11 @@ export function Planner({
                   )}
                 </p>
               </div>
+            )}
+            {f.dateSource && (
+              <p className="subtle">
+                {t('Original date', 'ቀዳሚ ቀን')} · {f.dateSource}
+              </p>
             )}
             {d.hint && (
               <p className="plan-note" role="status">

@@ -1,3 +1,4 @@
+import { readDates, validatedDate } from './calendar-dates'
 import { z } from 'zod'
 import { compact, dateMatches, normalizeDate, splitSentences } from './analysis'
 import type { Notice } from './types'
@@ -124,15 +125,15 @@ export function researchDates(n: Notice) {
   return researchFindings(n)
     .filter((f) => f.section === 'dates')
     .flatMap(({ quote, source }) => {
-      const dates = dateMatches(quote)
-      return dates.map((original) => ({
-        original,
+      const dates = readDates(quote)
+      return dates.map((date) => ({
+        original: date.original,
         source,
         quote,
         iso:
           dates.length === 1 &&
           !/tbc|tbd|may change|expected|provisional|cancelled|postponed|ተሰርዟል/i.test(quote)
-            ? normalizeDate(original, quote)
+            ? validatedDate(date)
             : undefined,
       }))
     })

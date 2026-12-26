@@ -1,64 +1,211 @@
-// Keep PDF content-stream order (important for columns). Infer soft line wraps
-// from baselines, indent and type size, without sorting unrelated text blocks.
+// PDF.js positions are in page coordinates. Rebuild baselines independently of
+// stream order, then find columns before considering soft wraps.
 export type Run = { str: string; transform: number[]; height: number; width: number }
 type Line = { text: string; x: number; y: number; size: number; end: number }
-export function readRuns(runs: Run[]) {
-  const lines: Line[] = []
+const marker = /^(?:[•‣●▪◦–—*-]|\(?\d{1,3}[.)]|[a-z][.)])(?:\s|$)/i
+const orphan = /^(?:[•‣●▪◦–—*-]|\(?\d{1,3}[.)]|[a-z][.)])$/i
+const softEnd =
+  /(?:[,(/&]|\b(?:of|to|in|with|or|and|must|a|an|the|from|minimum|at least|for|by|on|is|are|between))$/i
+const section =
+  /^(?:eligibility|application instructions|requirements|how to apply|selection criteria|benefits|contact(?: us)?|deadlines?|required documents|ብቁነት|መስፈርቶች)[:፡]?$/i
+
+function baselines(runs: Run[]) {
+  const ordered: Line[] = []
   for (const run of runs) {
-    const str = run.str.trim()
-    if (!str) continue
-    const [x, y] = run.transform.slice(4)
-    const size = run.height || Math.hypot(...run.transform.slice(0, 2)) || 12
-    const last = lines.at(-1)
-    if (last && Math.abs(last.y - y) < size * 0.25 && x >= last.x && x - last.end < size * 3) {
-      const space = x - last.end > size * 0.08 || /^\s/.test(run.str) || /[•]$/.test(last.text)
-      last.text += (space ? ' ' : '') + str
-      last.size = Math.max(last.size, size)
-      last.end = x + run.width
-    } else lines.push({ text: str, x, y, size, end: x + run.width })
+    if (!run.str.trim()) continue
+    const [, , , , x, y] = run.transform
+    const size = Math.abs(run.height) || Math.hypot(run.transform[0], run.transform[1]) || 12
+    ordered.push({ text: run.str, x, y, end: x + run.width, size })
   }
-  const median = lines.map((r) => r.size).sort((a, b) => a - b)[Math.floor(lines.length / 2)]
-  const largest = lines.reduce<Line | undefined>((best, line) => {
-    if (
-      line.text.length < 4 ||
-      line.text.length > 140 ||
-      line.size < median * 1.28 ||
-      line.text.endsWith('!')
+  ordered.sort((a, b) => b.y - a.y || a.x - b.x)
+  const rows: Line[][] = []
+  for (const run of ordered) {
+    const row = rows.at(-1)
+    if (row && Math.abs(row[0].y - run.y) < Math.min(row[0].size, run.size) * 0.31) row.push(run)
+    else rows.push([run])
+  }
+  const lines: Line[] = []
+  for (const row of rows) {
+    let last: Line | undefined
+    for (const run of row.sort((a, b) => a.x - b.x)) {
+      const gap = last ? run.x - last.end : Infinity
+      const size = Math.max(last?.size ?? 0, run.size)
+      if (!last || gap > size * (orphan.test(last.text.trim()) ? 4 : 2.35)) {
+        last = { ...run }
+        lines.push(last)
+        continue
+      }
+      if (Math.abs(last.x - run.x) < 0.1 * size && last.text.trim() === run.text.trim()) continue
+      const space =
+        gap > size * 0.085 ||
+        /\s$/.test(last.text) ||
+        /^\s/.test(run.text) ||
+        orphan.test(last.text.trim())
+      last.text = last.text.trimEnd() + (space ? ' ' : '') + run.text.trimStart()
+      last.size = size
+      last.end = Math.max(run.end, last.end)
+    }
+  }
+  for (const line of lines) line.text = line.text.replace(/[ \t]+/g, ' ').trim()
+  return lines
+}
+
+// Require a repeated right margin, vertically overlapping blocks and a real
+// gutter. A spanning heading or footer separates independent reading regions.
+function blocks(lines: Line[], size: number): Line[][] {
+  if (lines.length < 4) return [lines]
+  const left = lines.reduce((v, l) => Math.min(v, l.x), Infinity)
+  const starts = new Map<number, number>()
+  for (const line of lines)
+    if (line.x - left > size * 8) {
+      const start = Math.round(line.x / size) * size
+      starts.set(start, (starts.get(start) || 0) + 1)
+    }
+  for (const [start, n] of [...starts].sort((a, b) => b[1] - a[1]).slice(0, 10)) {
+    if (n < 2) continue
+    const split = start - size * 0.65
+    const right = lines.filter((l) => l.x >= split)
+    const leftCol = lines.filter((l) => l.end <= split - size * 0.45)
+    if (leftCol.length < 2 || right.length < 2) continue
+    const top = Math.min(leftCol[0].y, right[0].y)
+    const bottom = Math.max(leftCol.at(-1)!.y, right.at(-1)!.y)
+    if (top - bottom < size * 0.8) continue
+    const result: Line[][] = []
+    let a: Line[] = [],
+      b: Line[] = []
+    let paired = false
+    function flush() {
+      if (
+        a.length &&
+        b.length &&
+        Math.min(a[0].y, b[0].y) >= Math.max(a.at(-1)!.y, b.at(-1)!.y) - size * 0.4
+      ) {
+        result.push(a, b)
+        if (a.length + b.length >= 4) paired = true
+      } else if (a.length || b.length) result.push([...a, ...b].sort((u, v) => v.y - u.y))
+      a = []
+      b = []
+    }
+    for (const line of lines) {
+      if (line.x >= split) b.push(line)
+      else if (line.end <= split - size * 0.45) a.push(line)
+      else {
+        flush()
+        result.push([line])
+      }
+    }
+    flush()
+    if (paired) return result
+  }
+  return [lines]
+}
+
+function continues(prev: Line, line: Line, start: Line) {
+  const size = Math.max(prev.size, line.size),
+    gap = (prev.y - line.y) / size
+  if (
+    gap < 0.45 ||
+    gap > 2.05 ||
+    Math.abs(line.size - prev.size) > size * 0.18 ||
+    marker.test(line.text)
+  )
+    return false
+  const hanging = marker.test(start.text)
+  if (
+    Math.abs(start.x - line.x) > size * (hanging ? 4.2 : 2.2) ||
+    section.test(prev.text) ||
+    section.test(line.text)
+  )
+    return false
+  if (orphan.test(prev.text)) return true
+  if (/[.!?።;]$/.test(prev.text) && !/\b(?:Mr|Dr|min|e\.g|No)\.$/i.test(prev.text)) return false
+  if (/[:፡]$/.test(prev.text))
+    return (
+      /^(?:\d|[a-z])/.test(line.text) && !/^(?:[A-Z ]+|Eligibility|Documents):$/i.test(prev.text)
     )
-      return best
-    return !best || line.size > best.size ? line : best
-  }, undefined)
+  if (
+    /[‐\u00ad-]$/.test(prev.text) ||
+    softEnd.test(prev.text) ||
+    /^\(\s*(?:\d|[\p{L}]+\s+\d)/u.test(line.text)
+  )
+    return true
+  if (/^(?:of|and|or|in|to|with|for|from|by|across|including)\b/.test(line.text)) return true
+  if (gap > 1.68) return false
+  return (
+    /^[a-z]/.test(line.text) ||
+    (/^[\u1200-\u137f]/.test(line.text) && prev.text.length > 27) ||
+    (prev.text.length > 51 && !/^(?:[A-Z][a-z]+ )?[A-Z][\w ]+:/.test(line.text))
+  )
+}
+function separator(prev: string, next: string) {
+  if (prev.endsWith('\u00ad')) return -1
+  if (/[\p{L}][‐-]$/u.test(prev) && /^[a-z]/.test(next)) {
+    // Keep common compound words, such as full-time and merit-based.
+    return /\b(?:full|part|well|non|pre|post|co|self|low|high|long|short|first|second|third|one|two|three|four|five)-$/i.test(
+      prev,
+    ) || /^(?:based|specific|related|term|time)\b/.test(next)
+      ? 0
+      : -1
+  }
+  return 1
+}
+
+export function readRuns(runs: Run[]) {
+  const lines = baselines(runs)
+  const median = lines.map((l) => l.size).sort((a, b) => a - b)[Math.floor(lines.length / 2)] || 12
+  let largest: Line | undefined
+  for (const line of lines) {
+    if (
+      line.text.length >= 4 &&
+      line.text.length <= 140 &&
+      line.size >= median * 1.28 &&
+      !line.text.endsWith('!') &&
+      (!largest || line.size > largest.size)
+    )
+      largest = line
+  }
   let heading = largest?.text
   if (largest) {
     const next = lines[lines.indexOf(largest) + 1]
     if (next && next.size > median * 1.2 && /^(for|in|of|and|at|to|20\d\d)\b/i.test(next.text))
       heading += ' ' + next.text
   }
-  const paragraphs: string[] = []
-  for (const [i, line] of lines.entries()) {
-    const prev = lines[i - 1]
-    const wrap =
-      prev &&
-      prev.y > line.y &&
-      prev.y - line.y < line.size * 1.62 &&
-      Math.abs(line.x - prev.x) < line.size * 2.2 &&
-      Math.abs(line.size - prev.size) < line.size * 0.12 &&
-      !/[.!?:።፡]$/.test(prev.text) &&
-      !/^(?:[•-]|\d+[.)])\s/.test(line.text) &&
-      (/^[a-z]/.test(line.text) || prev.text.length > 58 || prev.text.endsWith('-'))
-    if (wrap) {
-      const last = paragraphs.at(-1)!
-      paragraphs[paragraphs.length - 1] =
-        last.endsWith('-') && /^[a-z]/.test(line.text)
-          ? last.slice(0, -1) + line.text
-          : last + ' ' + line.text
-    } else paragraphs.push(line.text)
+  let text = ''
+  const positions: [number, number, number][] = []
+  for (const col of blocks(lines, median)) {
+    let start = col[0]
+    for (const [i, line] of col.entries()) {
+      if (i && continues(col[i - 1], line, start)) {
+        const sep = separator(col[i - 1].text, line.text)
+        if (sep < 0) text = text.slice(0, -1)
+        else if (sep) text += ' '
+      } else {
+        if (text) text += '\n'
+        start = line
+      }
+      positions.push([text.length, line.x, line.y])
+      text += line.text
+    }
   }
-  return {
-    text: paragraphs
-      .join('\n')
-      .replace(/[ \t]+/g, ' ')
-      .trim(),
-    heading,
+  return { text, heading, positions }
+}
+
+export function suspiciousLayout(text: string) {
+  const seen = new Set<string>()
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line) continue
+    if (
+      orphan.test(line) ||
+      /^(?:of|and|or|to|with|across|in)\s+/.test(line) ||
+      /^(?:[$€£]\s*[\d,.]+|[\d,.]+\s*(?:ETB|USD|birr|%))\.?$/i.test(line) ||
+      /(?:\b(?:minimum|maximum|at least|no more than|average of|gpa of|grade of|score of|must be)|[<>≥≤])\s*$/i.test(
+        line,
+      ) ||
+      (line.length >= 15 && seen.has(line))
+    )
+      return true
+    seen.add(line)
   }
+  return false
 }

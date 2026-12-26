@@ -53,3 +53,33 @@ c.showPage();c.save()
 (out/'invalid.pdf').write_bytes(b'not a PDF')
 (out/'broken.pdf').write_bytes(b'%PDF-1.7\ncorrupt')
 (out/'empty.jpg').write_bytes(b'')
+
+# Two-column scholarship exercise. Draw runs in alternating order and give the
+# list items a hanging indent. There are no real applicant details here.
+c=canvas.Canvas(str(out/'wrapped.pdf'),pagesize=(610,800))
+c.setFont('Helvetica-Bold',18)
+c.drawString(40,751,'Ethiopian Stem Scholarship 2027')
+c.setFont('Helvetica',11)
+for x,y,line in [
+ (40,710,'The foundation offers a scholarship'),
+ (330,710,'Application instructions'),
+ (40,691,'of 5,000 ETB to outstanding Grade 11 and'),
+ (330,689,'Apply online by March 15, 2027'),
+ (40,673,'Grade 12 students across Ethiopia.'),
+ (330,674,'(Megabit 6, 2019 E.C.).'),
+ (40,640,'Eligibility'),
+ (330,640,'Interviews will be held April 10, 2027.'),
+ (40,620,'1. Minimum cumulative average of'),
+ (56,601,'85% in Mathematics, Physics, and'),
+ (56,583,'Chemistry'),
+ (40,560,'2. Applicants must be Ethiopian citizens.'),
+ (40,535,'2. Applicants must be Ethiopian citizens.'),
+ (40,509,'3. Submit your transcript and a recom-'),
+ (56,493,'mendation letter.'),
+]: c.drawString(x,y,line)
+c.showPage()
+c.setFont('Helvetica',12)
+c.drawString(40,740,'Application results')
+c.drawString(40,713,'Students will be notified by email.')
+c.showPage()
+c.save()

@@ -1,4 +1,10 @@
-import { dateMatches, normalizeDate } from './analysis'
+import {
+  dateMatches,
+  readingFor,
+  validatedDate,
+  type DateStatus,
+  readDates,
+} from './calendar-dates'
 import { researchDates } from './research'
 import { support } from './evidence'
 import { nextDue, type Task } from './planner'
@@ -11,6 +17,7 @@ export type TimelineEvent = {
   original: string
   title: string
   iso?: string
+  calendar?: DateStatus
   notice?: Notice
   done?: boolean
   conflict?: boolean
@@ -58,14 +65,12 @@ export function timelineFor(notice: Notice) {
     )
       continue
     if (support(fact, notice) === 'missing') continue
-    const original = fact.kind === 'date' && dateMatches(quote).includes(value) ? value : ''
+    const reading = fact.kind === 'date' ? readingFor(fact) : undefined
+    const original = reading?.original || ''
     const key = [fact.page, quote, original].join('|')
     if (seen.has(key)) continue
     seen.add(key)
-    const iso =
-      original && !fact.uncertain && dateMatches(quote).length === 1
-        ? normalizeDate(original, quote)
-        : undefined
+    const iso = reading?.iso
     const closing = isClosingDate(fact)
     const kind = closing ? 'deadline' : eventKind(quote)
     entries.push({
@@ -74,7 +79,11 @@ export function timelineFor(notice: Notice) {
       notice,
       original,
       iso,
-      review: !iso || (kind === 'deadline' && !closing) || support(fact, notice) !== 'direct',
+      calendar: reading?.status,
+      review:
+        !validatedDate(reading) ||
+        (kind === 'deadline' && !closing) ||
+        support(fact, notice) !== 'direct',
       title: quote,
       fact,
     })
@@ -98,6 +107,7 @@ export function timelineFor(notice: Notice) {
       title: quote,
       iso,
       notice,
+      calendar: readDates(quote).find((d) => d.original === original)?.status,
       review: true,
       source: 'web',
       citation: { title: source.title, url: source.url },

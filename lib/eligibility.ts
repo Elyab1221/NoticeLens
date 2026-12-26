@@ -5,7 +5,7 @@ export type Criterion = {
   key: string
   fact: Fact
   condition: string
-  field: 'gpa' | 'level' | 'grade' | 'statement'
+  field: 'gpa' | 'percent' | 'level' | 'grade' | 'statement'
   expected?: string
   review: boolean
 }
@@ -57,6 +57,29 @@ export function criteriaFor(n: Notice) {
     ) => {
       const key = keyOf(f) + '|' + field + '|' + condition
       list.set(key, { key, field, fact: f, condition, expected, review: ambiguous })
+    }
+    // A range of target grades is not a single grade requirement. Preserve
+    // the whole passage instead of extracting the final grade in isolation.
+    if (/\bgrades?\s+\d{1,2}\s*(?:and|or|to|[-–,])\s*(?:grade\s*)?\d{1,2}\b/i.test(text)) {
+      add('statement', text, undefined, true)
+      continue
+    }
+    const average = text.match(
+      /\b(?:minimum|at least)\s+(?:(?:overall|cumulative|weighted|aggregate)\s+)?(?:average|percentage|score)(?:\s+(?:of|is))?[\s:≥]*(\d{1,3}(?:\.\d+)?)\s*%/i,
+    )
+    if (average) {
+      add(
+        'percent',
+        text,
+        average[1],
+        review ||
+          +average[1] > 100 ||
+          text.split('%').length !== 2 ||
+          /\b(?:each|separately|must also|and (?:be|have|hold|submit|must|require)|citizens?|gpa|aged)\b/i.test(
+            text,
+          ),
+      )
+      continue
     }
     const before = list.size
     const gpa = text.match(minimum)
@@ -139,7 +162,7 @@ export function criteriaFor(n: Notice) {
   }
   const criteria = Array.from(list.values())
   // Different published thresholds can apply to different cohorts. Never pick one silently.
-  for (const field of ['gpa', 'level', 'grade']) {
+  for (const field of ['gpa', 'level', 'grade', 'percent']) {
     const group = criteria.filter((c) => c.field === field)
     if (new Set(group.map((c) => c.expected)).size > 1) group.forEach((c) => (c.review = true))
   }
@@ -159,6 +182,12 @@ export function compare(c: Criterion, input?: string): Assessment {
   if (c.field === 'grade')
     return /^(?:[1-9]|1[0-2])$/.test(input)
       ? +input === +c.expected
+        ? 'meets'
+        : 'fails'
+      : 'unknown'
+  if (c.field === 'percent')
+    return /^\d{1,3}(?:\.\d{1,4})?$/.test(input) && +input <= 100
+      ? +input >= +c.expected
         ? 'meets'
         : 'fails'
       : 'unknown'

@@ -1,4 +1,5 @@
 'use client'
+import { calendarLabel } from '@/lib/calendar-dates'
 import { useState } from 'react'
 import { CalendarDays, ChevronRight, ExternalLink } from 'lucide-react'
 import {
@@ -31,11 +32,7 @@ export function PlannerTimeline({ notices }: { notices: Notice[] }) {
   const [more, expand] = useState(false)
   const [filter, setFilter] = useState('all')
   const all = plannerTimeline(notices, tasks, today)
-  const sorted = [
-    ...all.filter((e) => !e.done && (!e.iso || e.iso >= today)),
-    ...all.filter((e) => e.done || (e.iso && e.iso < today)).reverse(),
-  ]
-  const filtered = sorted.filter(
+  const filtered = all.filter(
     (e) =>
       filter === 'all' || e.source === filter || (filter === 'review' && (e.conflict || e.review)),
   )
@@ -133,6 +130,9 @@ function Timeline({
                   </b>
                   <span className="timeline-label">
                     {labels[e.kind]} · {dateStatus(e, today, t)}
+                    {!!calendarLabel(e.calendar, t) && (
+                      <strong> · {calendarLabel(e.calendar, t)}</strong>
+                    )}
                     {e.conflict && <strong> · {t('Possible conflict', 'ሊጋጭ ይችላል')}</strong>}
                   </span>
                   <span>{e.title}</span>
@@ -151,6 +151,9 @@ function Timeline({
             const style = 'fact date'
             return (
               <li key={i}>
+                {!e.iso && (!i || items[i - 1].iso) && (
+                  <h3 className="mt-4">{t('Needs confirmation', 'ማረጋገጫ ያስፈልጋል')}</h3>
+                )}
                 {citation ? (
                   <a
                     className={style}

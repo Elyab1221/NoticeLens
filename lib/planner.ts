@@ -1,4 +1,5 @@
-import { compact, dateMatches, normalizeDate } from './analysis'
+import { compact } from './analysis'
+import { readDates, validatedDate, normalizeDate } from './calendar-dates'
 import { localDay, reminderTime, type Reminder } from './reminders'
 import type { T } from './types'
 
@@ -10,6 +11,7 @@ export type TaskFields = {
   time: string
   repeat: Frequency
   lead: number
+  dateSource?: string
 }
 export type Task = TaskFields & { id: string; doneThrough?: string; updated: number }
 export function frequencyName(value: Frequency, t: T) {
@@ -138,7 +140,8 @@ export function parseDraft(source: string, now = new Date()) {
     /\b(?:every|next|on)\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i,
   )
   const billingDay = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+of (?:each|every) month\b/i)
-  const matches = dateMatches(text)
+  const dates = readDates(text)
+  const matches = dates.map((d) => d.original)
   const relative = text.match(/\b(today|tomorrow)\b|ዛሬ|ነገ/gi) || []
   const ambiguous =
     matches.length + relative.length + Number(!!weekday) + Number(!!billingDay) !== 1 ||
@@ -146,8 +149,14 @@ export function parseDraft(source: string, now = new Date()) {
   let date = ''
   if (!ambiguous) {
     if (matches.length) {
-      date = normalizeDate(matches[0], text) || ''
-      if (!date && /[a-z]/i.test(matches[0]) && !/\d{4}/.test(matches[0])) {
+      date = validatedDate(dates[0]) || ''
+      if (
+        !date &&
+        dates[0].status === 'ambiguous' &&
+        !dates[0].ethiopian &&
+        /[a-z]/i.test(matches[0]) &&
+        !/\d{4}/.test(matches[0])
+      ) {
         const current = normalizeDate(matches[0] + ' ' + now.getFullYear(), text)
         date =
           current && current >= localDay(now)
@@ -209,12 +218,41 @@ export function parseDraft(source: string, now = new Date()) {
           : 'once'
   const first = (text.split('\n').find((line) => line.trim()) || '').slice(0, 240)
   let title = first.replace(billingDay?.[0] || '', '').replace(weekday?.[0] || '', '')
-  for (const match of [...matches, ...relative, ...times.map((m) => m[0])])
-    title = title.replace(match, ' ')
+  for (const match of matches) {
+    const index = title.indexOf(match)
+    if (index < 0) continue
+    const before = title
+      .slice(0, index)
+      .replace(
+        /(?:\b(?:application\s+)?(?:deadline|closing date|due date)|ቀነ\s*ገደ[ብቡ])(?:\s+(?:is|on|by))?\s*[:፡–-]?\s*$/i,
+        '',
+      )
+    title = before + ' ' + title.slice(index + match.length)
+  }
+  for (const match of [...relative, ...times.map((m) => m[0])]) title = title.replace(match, ' ')
+  title = title.replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+[.:…]+$/g, '')
   title = compact(
     title
       .replace(/\b(daily|weekly|monthly|yearly|annually|every (day|week|month|year))\b/gi, ' ')
       .replace(/(?:\b(?:due|by|on|at|is|for|renew[s]?)\b|[\s,.:;–-])+$/gi, ''),
   )
-  return { title: (title || compact(first)).slice(0, 120), date, time, repeat }
+  if (dates.length > 1 || dates[0]?.status === 'range') {
+    const lead = first.split(
+      /\.\s+(?=(?:deadline|due|interview|apply|registration|opens?|closes?)\b)/i,
+    )[0]
+    if (lead !== first && !readDates(lead).length) title = lead
+    else title = title.replace(/(?:\s+(?:or|and|to|through|until)|[\s–—.-])+$/i, '').trim()
+  }
+  const dateSource = dates.some(
+    (d) => d.ethiopian || ['range', 'multiple', 'tentative'].includes(d.status),
+  )
+    ? matches.join(' · ').slice(0, 500)
+    : undefined
+  return {
+    title: (title || compact(first)).slice(0, 120),
+    date,
+    time,
+    repeat,
+    ...(dateSource ? { dateSource } : {}),
+  }
 }
