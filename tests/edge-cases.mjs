@@ -1,17 +1,10 @@
-// The owner's optional PDF and PNG stay on localhost, outside Git. In CI,
-// tests/fixtures.py produces synthetic equivalents with more line breaks.
+// Private examples use loopback or the guarded release browser.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { base, launch, selectLanguage } from './launch.mjs'
-const { FELLOWSHIP_PDF, WORKSHOP_SCAN } = process.env
-if (FELLOWSHIP_PDF || WORKSHOP_SCAN)
-  assert(['localhost', '127.0.0.1', '[::1]'].includes(new URL(base).hostname))
-const browser = await launch(process.argv[2])
-const context = await browser.newContext({
-  viewport: { width: 1440, height: 940 },
-  timezoneId: 'Africa/Addis_Ababa',
-})
-const p = await context.newPage()
+import { base, selectLanguage } from './launch.mjs'
+import { releaseBrowser } from './release-browser.mjs'
+const { FELLOWSHIP_PDF, WORKSHOP_SCAN, RELEASE_MODE } = process.env
+const { p, context, close } = await releaseBrowser(process.argv[2])
 p.setDefaultTimeout(20000)
 const btn = (name, root = p) => root.getByRole('button', { name, exact: true }).first()
 const panel = p.locator('.analysis-scroll')
@@ -22,7 +15,12 @@ const go = async (section) => {
   if (await sel.isVisible()) await sel.selectOption({ label: section })
   else await btn(section, tabs).click()
 }
-const route = (hash) => p.goto(base + '/#' + hash)
+const route = (hash) =>
+  RELEASE_MODE
+    ? p.evaluate((hash) => {
+        location.hash = hash
+      }, hash)
+    : p.goto(base + '/#' + hash)
 const errors = []
 p.on('pageerror', (e) => errors.push(e.name))
 p.on('request', (r) => {
@@ -54,7 +52,10 @@ const calendar = async (label, control) => {
     assert.doesNotMatch(text, /fellowship@|example\.org|20270715|600-word/)
     assert.equal(text.match(/BEGIN:VALARM/g)?.length, 3)
     assert.match(text, /TRIGGER;VALUE=DATE-TIME:20270807T060000Z/)
-    raw.push(text)
+    // Separate exports can cross a second when using the real device clock.
+    const stamps = text.match(/^DTSTAMP:\d{8}T\d{6}Z$/gm)
+    assert.equal(stamps?.length, 1)
+    raw.push(text.replace(stamps[0], 'DTSTAMP:checked'))
   }
   assert.equal(raw[0], raw[2])
   assert.equal(raw[0].match(/UID:.+/)?.[0], raw[1].match(/UID:.+/)?.[0])
@@ -70,7 +71,7 @@ const upload = async (file, lang) => {
 try {
   // UTC is still November 15. Use a single local day for the entire flow,
   // including the relative weekday and the OCR past-date check.
-  await context.clock.setFixedTime(new Date('2026-11-16T00:01:00+03:00'))
+  if (!RELEASE_MODE) await context.clock.setFixedTime(new Date('2026-11-16T00:01:00+03:00'))
   await upload(FELLOWSHIP_PDF || 'test-results/edge-fellowship.pdf')
   await p.locator('.reader canvas:visible').waitFor()
   await p.getByText('Rendering page…', { exact: true }).waitFor({ state: 'hidden' })
@@ -186,7 +187,11 @@ try {
   assert.equal(await due.inputValue(), '2027-02-14')
   assert.equal(await time.inputValue(), '14:30')
   await choices.first().click()
-  assert.equal(await due.inputValue(), '2026-11-20')
+  if (RELEASE_MODE) {
+    const friday = await due.inputValue()
+    assert.equal(new Date(friday + 'T12:00Z').getUTCDay(), 5)
+    assert.notEqual(friday, '2027-02-14')
+  } else assert.equal(await due.inputValue(), '2026-11-20')
   assert.equal(await time.inputValue(), '')
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await plan.screenshot({ path: 'test-results/edge-planner.png' })
@@ -220,5 +225,5 @@ try {
   await capture('failure').catch(() => {})
   throw e
 } finally {
-  await browser.close()
+  await close()
 }
