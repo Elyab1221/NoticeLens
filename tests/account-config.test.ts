@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GET } from '../app/api/account/route'
+import { GET as firebaseInit } from '../app/%5F%5F/firebase/init.json/route'
 import {
   mayRestore,
   signInIssue,
@@ -25,10 +26,13 @@ test('account bootstrap is uncached, excludes server credentials and fails close
   const before = Object.fromEntries(keys.map((k) => [k, process.env[k]]))
   const env = process.env
   const call = (site = 'app.example') => GET(new Request('https://' + site + '/api/account'))
+  const helper = (origin = 'https://app.example') =>
+    firebaseInit(new Request(origin + '/__/firebase/init.json'))
   try {
     for (const k of keys) delete env[k]
     assert.equal(await call().json(), null)
     env.NOTICELENS_EMULATORS = '1'
+    assert.equal(helper('http://127.0.0.1').status, 404)
     assert.equal(await call().json(), null)
     assert.equal((await call('127.0.0.1').json()).emulator, true)
     env.VERCEL = '1'
@@ -51,6 +55,17 @@ test('account bootstrap is uncached, excludes server credentials and fails close
     })
     env.FIREBASE_AUTH_DOMAIN = 'app.example'
     assert.equal((await call().json()).redirectDomain, 'app.example')
+    const init = helper()
+    assert.equal(init.status, 200)
+    assert.equal(init.headers.get('cache-control'), 'private, no-store')
+    assert.deepEqual(await init.json(), {
+      projectId: 'demo-students',
+      apiKey: env.FIREBASE_WEB_API_KEY,
+      appId: env.FIREBASE_APP_ID,
+      authDomain: 'app.example',
+    })
+    assert.equal(helper('https://preview.example').status, 404)
+    assert.equal(helper('http://app.example').status, 404)
     assert.equal((await call('preview.example').json()).redirectDomain, undefined)
     assert.equal(
       (await GET(new Request('http://app.example/api/account')).json()).redirectDomain,
@@ -58,6 +73,11 @@ test('account bootstrap is uncached, excludes server credentials and fails close
     )
     env.FIREBASE_STORAGE_BUCKET = 'http://invalid'
     assert.equal(await call().json(), null)
+    assert.equal(helper().status, 404)
+    delete env.FIREBASE_STORAGE_BUCKET
+    env.FIREBASE_WEB_API_KEY = env.GEMINI_API_KEY
+    assert.equal(helper().status, 404)
+    assert.equal(await helper().text(), '')
   } finally {
     for (const k of keys) {
       if (before[k] === undefined) delete env[k]
