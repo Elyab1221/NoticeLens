@@ -1,10 +1,14 @@
 'use client'
-import { dateHeading } from '@/lib/calendar-dates'
+import { sourceStatus } from '@/lib/evidence'
+import { sourceReference } from '@/lib/types'
+import { dateHeading, validGregorianDay } from '@/lib/calendar-dates'
 import { useState } from 'react'
 import { Bell, CalendarPlus } from 'lucide-react'
 import {
   deadlinesFor,
   deadlineChoice,
+  selectedDate,
+  type DateSelection,
   type DeadlineChoice,
   type AlertRule,
   type Deadline,
@@ -31,7 +35,7 @@ export function NoticeAlerts({
   saving: boolean
 }) {
   const { t, language } = useLanguage()
-  const { dates, today, prefs } = useReminders()
+  const { dates, today, prefs, receipts } = useReminders()
   const [selected, choose] = useState<{ key: string; remove?: boolean }>()
   const [issue, fail] = useState(false)
   const [pending, busy] = useState(false)
@@ -41,10 +45,10 @@ export function NoticeAlerts({
     : deadlinesFor([notice], today)
   const choices = notice.facts.flatMap((f) => {
     const choice = deadlineChoice(f, notice)
-    return choice &&
-      choice.iso >= today &&
-      !list.some((d) => d.iso === choice.iso && !d.confirmedByUser)
-      ? [choice]
+    if (!choice) return []
+    const accepted = saved ? selectedDate(choice, receipts?.get(choice.id)) : undefined
+    return accepted || choice.iso >= today || (choice.equivalent && choice.equivalent >= today)
+      ? [{ choice, accepted }]
       : []
   })
   const item = list.find((d) => d.key === selected?.key)
@@ -96,14 +100,8 @@ export function NoticeAlerts({
           )}
         </p>
       )}
-      {choices.map((choice) => (
-        <CalendarReview
-          key={choice.id}
-          {...{ choice, saved, saving, update }}
-          accepted={list.some(
-            (d) => d.confirmedByUser && d.fact.quote === choice.fact.quote && d.iso === choice.iso,
-          )}
-        />
+      {choices.map(({ choice, accepted }) => (
+        <CalendarReview key={choice.id} {...{ choice, accepted, saved, saving, update }} />
       ))}
       {list.map((d) => {
         const current = d.rule || prefs
@@ -258,29 +256,43 @@ function CalendarReview({
   update,
 }: {
   choice: DeadlineChoice
-  accepted: boolean
+  accepted?: DateSelection
   saved: boolean
   saving: boolean
   update: SaveNotice
 }) {
   const { t } = useLanguage()
-  const [open, show] = useState(false)
+  const { today } = useReminders()
+  const [dialog, show] = useState<{ mode: 'choose' | 'undo'; prior?: DateSelection }>()
+  const [custom, changeCustom] = useState('')
   const [pending, busy] = useState(false)
   const [failed, fail] = useState(false)
-  const heading = accepted
-    ? t('Undo date choice', 'የቀን ምርጫ ቀልብስ')
-    : t('Confirm deadline', 'ቀነ ገደብ ያረጋግጡ')
-  async function commit() {
-    if (pending || saving) return
+  const undo = dialog?.mode === 'undo'
+  const heading =
+    dialog?.prior || (!dialog && accepted)
+      ? t('Change date', 'ቀን ይቀይሩ')
+      : t('Confirm deadline', 'ቀነ ገደብ ያረጋግጡ')
+  const undoLabel = t('Undo date choice', 'የቀን ምርጫ ቀልብስ')
+  const { notice, fact, iso, equivalent, ethiopian } = choice
+  const valid = validGregorianDay(custom) && custom >= today
+  const disabled = pending || saving
+  const open = (mode: 'choose' | 'undo') => {
+    changeCustom('')
+    fail(false)
+    show({ mode, prior: accepted })
+  }
+  async function commit(selection?: DateSelection) {
+    if (disabled || !dialog) return
     busy(true)
     fail(false)
     try {
       if (!saved) {
-        if (!(await update(choice.notice, true))) fail(true)
+        if (!(await update(notice, true))) fail(true)
         return
       }
-      await confirmDeadline(choice, !accepted)
-      show(false)
+      if (!selection && !undo) return
+      await confirmDeadline(choice, selection, dialog.prior)
+      show(undefined)
     } catch {
       fail(true)
     } finally {
@@ -291,35 +303,36 @@ function CalendarReview({
     <div className="calendar-review">
       <strong>
         {accepted
-          ? t('Date chosen for reminders on this device', 'በዚህ መሣሪያ ለማስታወሻ የተመረጠ ቀን')
+          ? t('Date chosen for reminders on this device', 'በዚህ መሣሪያ ለማስታወሻ የተመረጠ ቀን') +
+            ' · ' +
+            dateHeading(accepted.iso, t)
           : t('Check both calendars', 'ሁለቱንም ቀን አቆጣጠሮች ያረጋግጡ')}
       </strong>
-      <p lang={choice.notice.language}>{choice.fact.quote}</p>
+      <p lang={notice.language}>{fact.quote}</p>
       {!accepted && (
         <p>
           {t(
-            'These dates could not be matched. No reminder will be created until you confirm the Gregorian date.',
-            'ቀኖቹ አልተዛመዱም። የጎርጎርዮስ ቀኑን እስኪያረጋግጡ ድረስ ማስታወሻ አይዘጋጅም።',
+            'These dates could not be matched. Choose a date before scheduling this reminder.',
+            'ቀኖቹ አልተዛመዱም። ማስታወሻ ከማዘጋጀትዎ በፊት ቀን ይምረጡ።',
           )}
         </p>
       )}
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={saving}
-        onClick={() => {
-          fail(false)
-          show(true)
-        }}
-      >
-        {heading}
-      </Button>
+      <div className="buttons">
+        <Button size="sm" variant="outline" disabled={disabled} onClick={() => open('choose')}>
+          {heading}
+        </Button>
+        {accepted && (
+          <Button size="sm" variant="ghost" disabled={disabled} onClick={() => open('undo')}>
+            {undoLabel}
+          </Button>
+        )}
+      </div>
       <Dialog
-        open={open}
-        title={heading}
+        open={!!dialog}
+        title={undo ? undoLabel : heading}
         close={t('Close', 'ዝጋ')}
         onClose={() => {
-          if (!pending) show(false)
+          if (!pending) show(undefined)
         }}
         description={
           !saved
@@ -327,39 +340,107 @@ function CalendarReview({
                 'Save this notice offline first. You can then confirm the date for this device.',
                 'መጀመሪያ ሰነዱን በመሣሪያዎ ያስቀምጡ። ከዚያ ቀኑን ማረጋገጥ ይችላሉ።',
               )
-            : accepted
+            : undo
               ? t(
                   'This stops reminders and future exports for this date. Remove earlier imports in your calendar.',
                   'የዚህ ቀን ማስታወሻና ማውረድ ይቆማል። ቀድመው የጨመሩትን ከቀን መቁጠሪያዎ ያስወግዱ።',
                 )
               : t(
-                  'Confirm with the issuer first. This choice applies only to reminders and calendar files on this device. It leaves the original notice unchanged.',
-                  'መጀመሪያ ከአውጪው ጋር ያረጋግጡ። ምርጫዎ በዚህ መሣሪያ ላይ ለማስታወሻዎችና ለቀን መቁጠሪያ ፋይሎች ብቻ ነው። ዋናው ሰነድ አይቀየርም።',
+                  'Check with the issuer. Your choice only affects reminders and calendar files on this device. The notice stays unchanged.',
+                  'ከአውጪው ጋር ያረጋግጡ። ምርጫዎ በዚህ መሣሪያ ላይ ለማስታወሻዎችና ለቀን መቁጠሪያ ፋይሎች ብቻ ነው። ዋናው ሰነድ አይቀየርም።',
                 )
         }
       >
-        <p lang={choice.notice.language}>{choice.fact.quote}</p>
+        <div className="date-source">
+          <small>
+            {sourceReference(notice, fact.page, t)} · {sourceStatus(fact, notice, t)}
+          </small>
+          <blockquote lang={notice.language}>{fact.quote}</blockquote>
+        </div>
+        {dialog?.prior && (
+          <p>
+            {t('Current reminder date', 'የአሁኑ ማስታወሻ ቀን')} · {dateHeading(dialog.prior.iso, t)}
+          </p>
+        )}
+        {saved && !undo && (
+          <div className="date-options">
+            <Button
+              variant="outline"
+              disabled={disabled || iso < today}
+              onClick={() => commit({ source: 'gregorian', iso })}
+            >
+              {t('Use Gregorian date', 'የጎርጎርዮስ ቀን ተጠቀም')} · {dateHeading(iso, t)}
+            </Button>
+            {equivalent && equivalent !== iso ? (
+              <Button
+                variant="outline"
+                disabled={disabled || equivalent < today}
+                onClick={() => commit({ source: 'ethiopian', iso: equivalent })}
+              >
+                {t('Use Ethiopian equivalent', 'የኢትዮጵያ ቀን አቻውን ይጠቀሙ')} ·{' '}
+                {dateHeading(equivalent, t)}
+              </Button>
+            ) : (
+              <small>
+                {t(
+                  'The Ethiopian date could not be converted reliably.',
+                  'የኢትዮጵያ ቀኑን በትክክል መቀየር አልተቻለም።',
+                )}
+              </small>
+            )}
+            {equivalent && (
+              <small>
+                {ethiopian} → {dateHeading(equivalent, t)}
+              </small>
+            )}
+            <label className="field">
+              {t('Custom Gregorian date', 'የግል የጎርጎርዮስ ቀን')}
+              <input
+                type="date"
+                min={today}
+                max="2300-12-31"
+                value={custom}
+                disabled={disabled}
+                aria-invalid={!!custom && !valid}
+                onChange={(e) => changeCustom(e.target.value)}
+              />
+            </label>
+            {custom && !valid && (
+              <small role="alert">
+                {t(
+                  'Choose a valid date from today through 2300.',
+                  'ከዛሬ ጀምሮ እስከ 2300 ያለ ትክክለኛ ቀን ይምረጡ።',
+                )}
+              </small>
+            )}
+            <Button
+              variant="outline"
+              disabled={!valid || disabled}
+              onClick={() => commit({ source: 'custom', iso: custom })}
+            >
+              {t('Use custom date', 'የግል ቀን ይጠቀሙ')}
+            </Button>
+          </div>
+        )}
         <div className="buttons">
-          <Button variant="outline" onClick={() => show(false)} disabled={pending}>
+          <Button variant="ghost" onClick={() => show(undefined)} disabled={pending}>
             {t('Cancel', 'ተው')}
           </Button>
-          <Button
-            onClick={commit}
-            disabled={pending || saving}
-            variant={accepted ? 'destructive' : 'default'}
-          >
-            {!saved
-              ? t('Save offline', 'ያስቀምጡ')
-              : accepted
-                ? heading
-                : t('Use Gregorian date', 'የጎርጎርዮስ ቀን ተጠቀም') + ' · ' + dateHeading(choice.iso, t)}
-          </Button>
+          {(!saved || undo) && (
+            <Button
+              disabled={disabled}
+              variant={undo ? 'destructive' : 'default'}
+              onClick={() => commit()}
+            >
+              {undo ? undoLabel : t('Save offline', 'ያስቀምጡ')}
+            </Button>
+          )}
         </div>
         {failed && (
           <p role="alert">
             {t(
               'Could not save this date. Reopen the notice and try again.',
-              'ቀኑን ማስቀመጥ አልተቻለም። ሰነዱን እንደገና ከፍተው ይሞክሩ።',
+              'ቀኑን ማስቀመጥ አልተቻለም። ሰነዱን ከፍተው ዳግም ይሞክሩ።',
             )}
           </p>
         )}

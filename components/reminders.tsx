@@ -167,6 +167,7 @@ function useSchedule(items: Notice[], loaded: boolean, online: boolean) {
     setPermission,
     active,
     next,
+    receipts,
     dates,
     today,
     dismiss,

@@ -1,6 +1,13 @@
 import { dateRole } from './date-role'
 import { compact, locate } from './passage'
-import { byDay, disputedGregorian, readingFor, validatedDate } from './calendar-dates'
+import {
+  byDay,
+  disputedGregorian,
+  ethiopianEquivalent,
+  readingFor,
+  validatedDate,
+  validGregorianDay,
+} from './calendar-dates'
 import type { Fact, Notice, T } from './types'
 
 export type ReminderPreferences = {
@@ -47,6 +54,7 @@ export type Deadline = {
   key: string
   rule?: AlertRule
   confirmedByUser?: boolean
+  dateSource?: DateSelection['source']
 }
 export const ruleId = (key: string) => 'schedule/' + key
 export function alertRule(date: Deadline, prefs: ReminderPreferences): AlertRule {
@@ -57,13 +65,14 @@ export type Reminder = (
   | (Deadline & { task?: never })
   | { task: import('./planner').Task; notice: import('./planner').Task; iso: string }
 ) & { offset: number; at: number; receipt: string }
+export type DateSelection = { source: 'gregorian' | 'ethiopian' | 'custom'; iso: string }
 export type Receipt = {
   id: string
   noticeId: string
   sent?: boolean
   dismissed?: boolean
   rule?: AlertRule
-  confirmed?: { quote: string; iso: string }
+  confirmed?: { quote: string; iso: string; source?: DateSelection['source'] }
 }
 
 // Use the clock on the device for the day boundary, including when UTC is still yesterday.
@@ -109,9 +118,47 @@ export function deadlineChoice(fact: Fact, notice: Notice) {
   const iso = disputedGregorian(fact)
   if (!iso) return
   const span = locate(notice.pages[fact.page - 1], fact.quote)!
-  return { id: ['confirmation', notice.id, fact.page, span.start].join('/'), notice, fact, iso }
+  const ethiopian = readingFor(fact)?.ethiopian
+  const equivalent = ethiopian ? ethiopianEquivalent(ethiopian) : undefined
+  return {
+    id: ['confirmation', notice.id, fact.page, span.start].join('/'),
+    notice,
+    fact,
+    iso,
+    ethiopian,
+    equivalent,
+  }
 }
 export type DeadlineChoice = NonNullable<ReturnType<typeof deadlineChoice>>
+
+export function validSelection(choice: DeadlineChoice, selected: DateSelection) {
+  if (!validGregorianDay(selected.iso)) return false
+  switch (selected.source) {
+    case 'gregorian':
+      return selected.iso === choice.iso
+    case 'ethiopian':
+      return selected.iso === choice.equivalent
+    case 'custom':
+      return true
+    default:
+      return false
+  }
+}
+
+// Legacy receipts only authorized the displayed Gregorian value. Do not
+// reinterpret an unmatched or edited receipt as a custom date.
+export function selectedDate(choice: DeadlineChoice, receipt?: Receipt): DateSelection | undefined {
+  const value = receipt?.confirmed
+  if (
+    !value ||
+    receipt?.noticeId !== choice.notice.id ||
+    receipt.id !== choice.id ||
+    value.quote !== choice.fact.quote
+  )
+    return
+  const selection = { source: value.source ?? 'gregorian', iso: value.iso }
+  if (validSelection(choice, selection)) return selection
+}
 
 export function deadlinesFor(
   items: Notice[],
@@ -125,13 +172,9 @@ export function deadlinesFor(
       if (fact.kind !== 'date') continue
       const verified = isClosingDate(fact, notice)
       const choice = verified || !receipts ? undefined : deadlineChoice(fact, notice)
-      const accepted = choice && receipts?.get(choice.id)?.confirmed
-      const confirmedByUser = !!(
-        choice &&
-        accepted?.iso === choice.iso &&
-        accepted.quote === fact.quote
-      )
-      const iso = verified ? fact.iso : confirmedByUser ? choice?.iso : undefined
+      const accepted = choice && selectedDate(choice, receipts?.get(choice.id))
+      const confirmedByUser = !!accepted
+      const iso = verified ? fact.iso : accepted?.iso
       if (!iso || iso < today) continue
       const key = notice.id + '/' + iso
       const prior = dates.get(key)
@@ -147,6 +190,7 @@ export function deadlinesFor(
           key,
           rule: receipts?.get(ruleId(key))?.rule,
           confirmedByUser,
+          ...(accepted ? { dateSource: accepted.source } : {}),
         })
     }
   }

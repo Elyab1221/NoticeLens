@@ -329,3 +329,42 @@
 #notice-alerts {
   scroll-margin-block-start: 18px;
 }
+
+.date-source {
+  padding: 12px 15px;
+  border-inline-start: 3px solid var(--pine);
+  background: var(--stone);
+  margin-bottom: 16px;
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+}
+.date-source small,
+.date-options small {
+  color: var(--muted);
+}
+.date-source blockquote {
+  margin-top: 6px;
+}
+.date-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-block: 16px;
+}
+.date-options .btn {
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+  padding: 9px 12px;
+}
+.date-options .field {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 4px;
+}
+.date-options .field input {
+  min-width: 0;
+}
+.date-options [role='alert'] {
+  color: var(--error);
+}

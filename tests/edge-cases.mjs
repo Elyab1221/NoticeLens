@@ -152,6 +152,53 @@ try {
   assert.equal(await events.filter({ hasText: 'Interview Dates' }).count(), 2)
   assert.equal(await btn('Export deadline (.ics)').count(), 1)
   const exports = await calendar('Export deadline (.ics)', 'Include title in calendar file')
+  if (FELLOWSHIP_PDF) {
+    const modal = p.getByRole('dialog')
+    const dateAction = async (label) => {
+      await btn(label, modal).click()
+      await modal.waitFor({ state: 'hidden' })
+    }
+    const verifyExport = async (label, iso, phrase) => {
+      const group = p.locator('.notice-alert-row').filter({ hasText: label })
+      await group.waitFor()
+      const [file] = await Promise.all([
+        p.waitForEvent('download'),
+        btn('Export deadline (.ics)', group).click(),
+      ])
+      const text = readFileSync(await file.path(), 'utf8').replaceAll('\r\n ', '')
+      assert.match(text, phrase)
+      assert(text.includes('DTSTART;VALUE=DATE:' + iso + '\r\n'))
+      assert.equal(text.match(/BEGIN:VEVENT/g)?.length, 1)
+      assert.equal(text.match(/BEGIN:VALARM/g)?.length, 3)
+      assert.doesNotMatch(text, /eastafrica|fellowship@|600-word/i)
+    }
+    await btn('Confirm deadline').click()
+    assert.match(await modal.locator('.date-source').innerText(), /Page 1/)
+    assert.match(
+      await modal.locator('blockquote').innerText(),
+      /July 15, 2027 \(Hamle 1, 2019 E.C.\)/,
+    )
+    assert.equal(await modal.getByLabel('Custom Gregorian date').inputValue(), '')
+    await capture('options')
+    await dateAction('Use Gregorian date · 2027-07-15')
+    await verifyExport('15 July 2027', '20270715', /Gregorian date chosen/)
+    await btn('Change date').click()
+    await dateAction('Use Ethiopian equivalent · 2027-07-08')
+    await verifyExport('8 July 2027', '20270708', /Ethiopian date converted/)
+    await btn('Change date').click()
+    await modal.getByLabel('Custom Gregorian date').fill('2027-07-10')
+    await dateAction('Use custom date')
+    await verifyExport('10 July 2027', '20270710', /Custom reminder date chosen/)
+    assert.match(
+      await events.filter({ hasText: 'Hamle 1' }).innerText(),
+      /Reminder date · 2027-07-10/,
+    )
+    await btn('Undo date choice').click()
+    await dateAction('Undo date choice')
+    await btn('Confirm deadline').waitFor()
+    assert.equal(await p.locator('.notice-alert-row').count(), 1)
+    console.log('Original PDF source, three date choices, separate ICS dates and Undo passed')
+  }
   await route('settings')
   const all = await calendar(
     'Download calendar reminders',

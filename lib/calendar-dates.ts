@@ -105,15 +105,19 @@ function gregorianISO(raw: string) {
 }
 
 let formatter: Intl.DateTimeFormat | undefined
-// Compare in UTC using ICU, including the short 13th month. Unsupported
-// calendars, incomplete dates and non-decimal digits require confirmation.
-function corresponding(iso: string, etRaw: string): boolean | undefined {
-  const name = etParts.exec(etRaw)?.[0]
-  const numbers = etRaw.match(/\d+/g)
+// Use one UTC calendar for both checking a pair and finding an exact inverse.
+// A chronological key avoids local offsets or a constant "seven years" guess.
+function ethiopianKey(raw: string) {
+  const name = etParts.exec(raw)?.[0]
+  const numbers = raw.match(/\d+/g)
   if (!name || numbers?.length !== 2 || numbers[1].length !== 4 || numbers[0].length > 2) return
   const [day, year] = numbers.map(Number)
   const month = etMonths.findIndex((re) => re.test(name)) + 1
   if (!month || day < 1 || day > (month === 13 ? 6 : 30)) return
+  return year * 10000 + month * 100 + day
+}
+
+function ethiopianAt(ms: number) {
   try {
     formatter ??= new Intl.DateTimeFormat('en-u-ca-ethiopic-nu-latn', {
       timeZone: 'UTC',
@@ -122,13 +126,43 @@ function corresponding(iso: string, etRaw: string): boolean | undefined {
       day: 'numeric',
     })
     if (formatter.resolvedOptions().calendar !== 'ethiopic') return
-    const parts = formatter.formatToParts(new Date(iso + 'T00:00:00Z'))
+    const parts = formatter.formatToParts(ms)
     const read = (part: string) => Number(parts.find((p) => p.type === part)?.value)
-    return read('year') === year && read('month') === month && read('day') === day
+    const key = read('year') * 10000 + read('month') * 100 + read('day')
+    return Number.isInteger(key) ? key : undefined
   } catch {
     return
   }
 }
+
+function corresponding(iso: string, etRaw: string): boolean | undefined {
+  const requested = ethiopianKey(etRaw)
+  const actual = ethiopianAt(Date.parse(iso + 'T00:00:00Z'))
+  if (requested !== undefined && actual !== undefined) return requested === actual
+}
+
+// The inverse is offered as a choice, never as a verified source date.
+// Binary search over supported civil days also rejects nonexistent Pagumen 6.
+export function ethiopianEquivalent(raw: string) {
+  const requested = ethiopianKey(raw)
+  if (requested === undefined) return
+  const day = 86400000
+  let start = Date.UTC(1900, 0, 1) / day
+  let end = Date.UTC(2300, 11, 31) / day
+  while (start <= end) {
+    const index = Math.floor((start + end) / 2)
+    const key = ethiopianAt(index * day)
+    if (key === undefined) return
+    if (key === requested) return new Date(index * day).toISOString().slice(0, 10)
+    if (key < requested) start = index + 1
+    else end = index - 1
+  }
+}
+
+export function validGregorianDay(iso: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && gregorianISO(iso) === iso
+}
+
 function isPair(gap: string) {
   if (gap.length >= 60) return false
   return /^(?:\s*(?:G\.?\s*C\.?|Gregorian(?: calendar)?|እ\.?ኤ\.?አ\.?)?\s*[,=/[(፣]?\s*(?:equivalent to|corresponding to|Ethiopian calendar|E\.?C\.?)?\s*)$/i.test(

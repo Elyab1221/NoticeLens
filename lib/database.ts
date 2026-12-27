@@ -7,6 +7,11 @@ import type { Delivery } from './background-reminders'
 import {
   ruleId,
   deadlineChoice,
+  deadlinesFor,
+  localDay,
+  selectedDate,
+  validSelection,
+  type DateSelection,
   type DeadlineChoice,
   reminderPreferences,
   type Reminder,
@@ -104,8 +109,12 @@ export function changeDeadlineAlert(date: Deadline, rule?: AlertRule) {
 }
 // A user's calendar choice is a device preference, never a change to
 // the quoted deadline. Reject stale dialogs or a different account.
-export function confirmDeadline(choice: DeadlineChoice, accept: boolean) {
-  const { notice, fact, iso, id } = choice
+export function confirmDeadline(
+  choice: DeadlineChoice,
+  next: DateSelection | undefined,
+  previous?: DateSelection,
+) {
+  const { notice, fact, id } = choice
   return db.transaction('rw', db.notices, db.reminders, db.delivery, async () => {
     const current = await db.notices.get(notice.id)
     const live = current && deadlineChoice(fact, restoreNotice(current))
@@ -115,26 +124,41 @@ export function confirmDeadline(choice: DeadlineChoice, accept: boolean) {
       current.localVersion !== notice.localVersion ||
       !live ||
       live.id !== id ||
-      live.iso !== iso
+      live.iso !== choice.iso
     )
       throw Error('stale')
-    if (accept) {
-      await db.reminders.put({ id, noticeId: notice.id, confirmed: { quote: fact.quote, iso } })
+    const prior = selectedDate(live, await db.reminders.get(id))
+    if (prior?.iso !== previous?.iso || prior?.source !== previous?.source) throw Error('stale')
+    if (next) {
+      if (!validSelection(live, next) || next.iso < localDay(new Date())) throw Error('date')
+      await db.reminders.put({ id, noticeId: notice.id, confirmed: { quote: fact.quote, ...next } })
     } else {
       await db.reminders.delete(id)
-      const key = notice.id + '/' + iso
-      await db.reminders.delete(ruleId(key))
-      await db.reminders
-        .where('id')
-        .startsWith(key + '/')
-        .delete()
-      await db.delivery
-        .where('id')
-        .equals('device')
-        .modify((plan) => {
-          plan.alarms = plan.alarms.filter((a) => !a.receipt.startsWith(key + '/'))
-        })
     }
+    if (!prior || prior.iso === next?.iso) return
+
+    // Removing one choice must not cancel a different deadline on the same
+    // day. Keep custom alert settings when moving a single reminder.
+    const key = notice.id + '/' + prior.iso
+    const remaining = await db.reminders.where('noticeId').equals(notice.id).toArray()
+    const receipts = new Map(remaining.map((r) => [r.id, r]))
+    if (deadlinesFor([live.notice], prior.iso, receipts).some((d) => d.key === key)) return
+    const oldRule = receipts.get(ruleId(key))
+    if (next && oldRule?.rule) {
+      const moved = ruleId(notice.id + '/' + next.iso)
+      if (!receipts.has(moved)) await db.reminders.put({ ...oldRule, id: moved })
+    }
+    await db.reminders.delete(ruleId(key))
+    await db.reminders
+      .where('id')
+      .startsWith(key + '/')
+      .delete()
+    await db.delivery
+      .where('id')
+      .equals('device')
+      .modify((plan) => {
+        plan.alarms = plan.alarms.filter((a) => !a.receipt.startsWith(key + '/'))
+      })
   })
 }
 

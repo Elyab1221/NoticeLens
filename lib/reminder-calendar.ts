@@ -69,12 +69,22 @@ export function reminderCalendar(
     const link = new URL('/#notice/' + notice.id + '/dates', origin).href
     const reading = readingFor(date.fact)
     const calendarNote = reading?.ethiopian
-      ? (date.confirmedByUser
+      ? (date.dateSource === 'custom'
           ? t(
-              'Gregorian date chosen on this device. Check the conflicting dates with the issuer.',
-              'የጎርጎርዮስ ቀን በዚህ መሣሪያ ተመርጧል። የሚጋጩትን ቀናት ከአውጪው ጋር ያረጋግጡ።',
+              'Custom reminder date chosen on this device. Check the date with the issuer.',
+              'በዚህ መሣሪያ የግል ማስታወሻ ቀን ተመርጧል። ከአውጪው ጋር ያረጋግጡ።',
             )
-          : t('Ethiopian calendar', 'የኢትዮጵያ ቀን አቆጣጠር')) +
+          : date.dateSource === 'ethiopian'
+            ? t(
+                'Ethiopian date converted for this reminder. Check the conflicting dates with the issuer.',
+                'የኢትዮጵያ ቀን ለዚህ ማስታወሻ ተቀይሯል። የሚጋጩትን ቀናት ከአውጪው ጋር ያረጋግጡ።',
+              )
+            : date.confirmedByUser
+              ? t(
+                  'Gregorian date chosen on this device. Check the conflicting dates with the issuer.',
+                  'የጎርጎርዮስ ቀን በዚህ መሣሪያ ተመርጧል። የሚጋጩትን ቀናት ከአውጪው ጋር ያረጋግጡ።',
+                )
+              : t('Ethiopian calendar', 'የኢትዮጵያ ቀን አቆጣጠር')) +
         ' · ' +
         reading.ethiopian +
         '\n'

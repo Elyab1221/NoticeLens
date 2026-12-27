@@ -224,7 +224,7 @@ svg.lucide {
 .update-notice {
   position: sticky;
   top: 0;
-  z-index: 45;
+  z-index: 35;
   background: var(--mint);
   color: var(--deep);
   justify-content: center;
