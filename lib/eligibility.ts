@@ -1,3 +1,4 @@
+import { checkGpa, parseGpaRule, type GpaRule } from './gpa'
 import { compact, eligibilityContext } from './analysis'
 import { findingId, locate } from './passage'
 import { keyOf, type Fact, type Notice, type T } from './types'
@@ -8,6 +9,7 @@ export type Criterion = {
   condition: string
   field: 'gpa' | 'percent' | 'level' | 'grade' | 'statement'
   expected?: string
+  gpa?: GpaRule
   review: boolean
 }
 export type Assessment = 'meets' | 'fails' | 'unknown'
@@ -50,23 +52,32 @@ export function criteriaFor(n: Notice) {
     if (!locate(page, text)) continue
     const context = eligibilityContext(text)
     if (context === 'background') continue
-    const review = !!(
+    const unsafe = !!(
       context === 'review' ||
       f.uncertain ||
       f.optional ||
       page.ocr ||
-      (exception.test(text) && !residenceList.test(text)) ||
       text.endsWith('?') ||
       /^(eligibility|who can apply|ብቁነት)\s*:?$/i.test(text)
     )
+    const review = unsafe || (exception.test(text) && !residenceList.test(text))
     const add = (
       field: Criterion['field'],
       condition: string,
       expected?: string,
       ambiguous = review,
+      gpa?: GpaRule,
     ) => {
       const key = keyOf(f) + '|' + field + '|' + condition
-      list.set(key, { key, field, fact: f, condition, expected, review: ambiguous })
+      list.set(key, {
+        key,
+        field,
+        fact: f,
+        condition,
+        expected,
+        review: ambiguous,
+        ...(gpa ? { gpa } : {}),
+      })
     }
     // A range of target grades is not a single grade requirement. Preserve
     // the whole passage instead of extracting the final grade in isolation.
@@ -77,7 +88,7 @@ export function criteriaFor(n: Notice) {
     const average = text.match(
       /\b(?:minimum|at least)\s+(?:(?:overall|cumulative|weighted|aggregate)\s+)?(?:average|percentage|score)(?:\s+(?:of|is))?[\s:≥]*(\d{1,3}(?:\.\d+)?)\s*%/i,
     )
-    if (average) {
+    if (average && !/\b(?:c?gpa|grade point average)\b/i.test(text)) {
       add(
         'percent',
         text,
@@ -95,19 +106,8 @@ export function criteriaFor(n: Notice) {
     const gpa = text.match(minimum)
     if (gpa && /gpa\b|grade point average|አማካይ ውጤት/i.test(text)) {
       const multiple = (text.match(/(?:c?gpa\b|አማካይ ውጤት)/gi)?.length ?? 0) > 1
-      add(
-        'gpa',
-        gpa[0],
-        gpa[1],
-        review ||
-          multiple ||
-          /\b(?:alternative|varies|at most|maximum|higher than|less than)\b|ከፍተኛ|ከ.+በታች/i.test(
-            text,
-          ) ||
-          /\d,\d|\d\.\d+\.\d/.test(text) ||
-          +gpa[1] > 100 ||
-          /[%–]|(?:\d)\s*(?:-|to)\s*\d/i.test(text),
-      )
+      const { primary, rule, invalid } = parseGpaRule(text, gpa)
+      add('gpa', gpa[0], gpa[1], unsafe || exception.test(primary) || multiple || invalid, rule)
     }
     const degree = text.match(graduate)
     if (
@@ -174,7 +174,14 @@ export function criteriaFor(n: Notice) {
   // Different published thresholds can apply to different cohorts. Never pick one silently.
   for (const field of ['gpa', 'level', 'grade', 'percent']) {
     const group = criteria.filter((c) => c.field === field)
-    if (new Set(group.map((c) => c.expected)).size > 1) group.forEach((c) => (c.review = true))
+    const thresholds = group.map((c) =>
+      c.gpa
+        ? [c.expected, c.gpa.scale, c.gpa.exam]
+            .map((v) => (v === undefined ? '' : String(Number(v))))
+            .join('/')
+        : c.expected,
+    )
+    if (new Set(thresholds).size > 1) group.forEach((c) => (c.review = true))
   }
   // Keep stored response keys and comparison thresholds stable. Display
   // the complete published condition, including the scale and alternatives.
@@ -204,13 +211,7 @@ export function compare(c: Criterion, input?: string): Assessment {
         ? 'meets'
         : 'fails'
       : 'unknown'
-  const scale = c.fact.quote.match(
-    /(?:out of|on (?:a )?|\/)\s*(\d+(?:\.\d+)?)(?:\s*(?:point|scale)\b|(?=\s|[.,;]|$))/i,
-  )
-  if (!scale && +c.expected <= 4 && +input > 5) return 'unknown'
-  if (scale && (+input > +scale[1] || +c.expected > +scale[1])) return 'unknown'
-  if (!/^\d{1,3}(\.\d{1,4})?$/.test(input) || +input > 100) return 'unknown'
-  return +input >= +c.expected ? 'meets' : 'fails'
+  return c.gpa ? checkGpa(c.gpa, c.expected, input).result : 'unknown'
 }
 
 export function assessment(n: Notice) {

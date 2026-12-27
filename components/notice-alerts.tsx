@@ -369,7 +369,10 @@ function CalendarReview({
               disabled={disabled || iso < today}
               onClick={() => commit({ source: 'gregorian', iso })}
             >
-              {t('Use Gregorian date', 'የጎርጎርዮስ ቀን ተጠቀም')} · {dateHeading(iso, t)}
+              <span>
+                {t('Use Gregorian date', 'የጎርጎርዮስ ቀን ተጠቀም')} ·{' '}
+                <time dateTime={iso}>{dateHeading(iso, t)}</time>
+              </span>
             </Button>
             {equivalent && equivalent !== iso ? (
               <Button
@@ -377,8 +380,10 @@ function CalendarReview({
                 disabled={disabled || equivalent < today}
                 onClick={() => commit({ source: 'ethiopian', iso: equivalent })}
               >
-                {t('Use Ethiopian equivalent', 'የኢትዮጵያ ቀን አቻውን ይጠቀሙ')} ·{' '}
-                {dateHeading(equivalent, t)}
+                <span>
+                  {t('Use Ethiopian equivalent', 'የኢትዮጵያ ቀን አቻውን ይጠቀሙ')} ·{' '}
+                  <time dateTime={equivalent}>{dateHeading(equivalent, t)}</time>
+                </span>
               </Button>
             ) : (
               <small>

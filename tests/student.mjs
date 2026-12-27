@@ -78,6 +78,7 @@ try {
   await p.getByLabel('Does this describe you?').selectOption('yes')
   await p.getByLabel('Your current grade').fill('12')
   await p.getByLabel('Your GPA on the same scale').fill('3.6')
+  await p.getByLabel('Verified scale maximum').fill('4')
   await p.waitForFunction(() => document.querySelectorAll('.comparison.meets').length === 3)
   await review('Amharic conditions', true)
   await btn('Save notice and answers').click()

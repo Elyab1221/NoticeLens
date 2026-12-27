@@ -1,4 +1,5 @@
 'use client'
+import { checkGpa, gpaAnswer, saveGpa, type GpaAnswer } from '@/lib/gpa'
 import { marker } from '@/lib/layout'
 import { sourceReference } from '@/lib/types'
 import { useState } from 'react'
@@ -14,7 +15,7 @@ import type { Notice, Fact, T } from '@/lib/types'
 import { withPlan, type SaveNotice } from '@/lib/opportunity'
 import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
-import { useLanguage, EmptyState } from './common'
+import { useLanguage, EmptyState, useUnsavedChanges } from './common'
 
 function explanation(c: Criterion, value: string, t: T) {
   const status = compare(c, value)
@@ -24,19 +25,67 @@ function explanation(c: Criterion, value: string, t: T) {
       'ዋናውን ጽሑፍና ልዩ ሁኔታዎችን ያረጋግጡ። ይህን መስፈርት በራስ ሰር ማነጻጸር አይቻልም።',
     )
   if (!value) return t('No information provided.', 'መረጃ አልተሰጠም።')
+  if (c.gpa && c.expected) {
+    const { score, maximum } = gpaAnswer(value)
+    const { invalidScore, invalidExam, invalidScale, incompatible } = checkGpa(
+      c.gpa,
+      c.expected,
+      value,
+    )
+    const scale = c.gpa.scale || maximum
+    if (invalidExam)
+      return t('Enter an exam percentage between 0 and 100.', 'ከ0 እስከ 100 ያለ የፈተና መቶኛ ያስገቡ።')
+    if (invalidScale && !incompatible)
+      return t(
+        'Check the maximum against the published minimum.',
+        'ከፍተኛውን መለኪያ ከዝቅተኛው ውጤት ጋር ያረጋግጡ።',
+      )
+    if (invalidScore && !incompatible)
+      return t('Enter a GPA between 0 and ' + scale + '.', 'ከ0 እስከ ' + scale + ' ያለ ውጤት ያስገቡ።')
+    if (c.gpa.exam) {
+      if (status === 'meets')
+        return t(
+          'At least one of the two published minimums is met.',
+          'ከሁለቱ የተገለጹ ዝቅተኛ ውጤቶች ቢያንስ አንዱ ተሟልቷል።',
+        )
+      if (status === 'fails')
+        return t(
+          'Both scores are below their respective minimums.',
+          'ሁለቱም ውጤቶች ከሚፈለገው ዝቅተኛ ውጤት በታች ናቸው።',
+        )
+      return t(
+        'Either score can qualify. The other score is unknown or cannot be compared.',
+        'ከሁለቱ ውጤቶች አንዱ በቂ ነው። ሌላው ውጤት አልተገለጸም ወይም ሊነጻጸር አይችልም።',
+      )
+    }
+    if (!scale) return t('A confirmed common scale is needed.', 'የተረጋገጠ የጋራ መለኪያ ያስፈልጋል።')
+    if (status !== 'unknown')
+      return (
+        score +
+        '/' +
+        scale +
+        t(
+          status === 'meets' ? ' meets the minimum of ' : ' is below the minimum of ',
+          status === 'meets' ? ' ዝቅተኛውን ውጤት ያሟላል። ' : ' ከዝቅተኛው ውጤት በታች ነው። ',
+        ) +
+        c.expected +
+        '/' +
+        scale
+      )
+  }
   if (status === 'unknown')
     return t(
       'Check the value and use the same scale as the notice.',
       'ዋጋውን ያረጋግጡ። በማስታወቂያው ያለውን የውጤት መለኪያ ይጠቀሙ።',
     )
-  if (c.field === 'gpa' || c.field === 'percent')
+  if (c.field === 'percent')
     return (
       value +
       (status === 'meets'
         ? t(' is at or above the published minimum of ', ' የተጠየቀውን ዝቅተኛ ውጤት ያሟላል። ዝቅተኛ ውጤት ')
         : t(' is below the published minimum of ', ' ከተጠየቀው ዝቅተኛ ውጤት ያንሳል። ዝቅተኛ ውጤት ')) +
       c.expected +
-      (c.field === 'percent' ? '%' : '')
+      '%'
     )
   if (c.field === 'statement')
     return status === 'meets'
@@ -45,6 +94,119 @@ function explanation(c: Criterion, value: string, t: T) {
   return status === 'meets'
     ? t('Your current level matches the stated level.', 'የአሁኑ የትምህርት ደረጃዎ ከተጠየቀው ጋር ይዛመዳል።')
     : t('Your current level differs from the stated level.', 'የአሁኑ የትምህርት ደረጃዎ ከተጠየቀው ይለያል።')
+}
+function GpaField({
+  criterion: c,
+  value,
+  change,
+}: {
+  criterion: Criterion
+  value: string
+  change: (s: string) => void
+}) {
+  const { t } = useLanguage()
+  if (!c.gpa || !c.expected) return null
+  const { scale, exam } = c.gpa
+  const answer = gpaAnswer(value)
+  const test = checkGpa(c.gpa, c.expected, value)
+  const set = (data: Partial<GpaAnswer>) => change(saveGpa({ ...answer, ...data }))
+  const unit = scale || answer.maximum
+  return (
+    <div className="gpa-fields">
+      {!scale && (
+        <p className="subtle">
+          {t(
+            'The notice gives no scale. Only enter a maximum if the issuer confirmed that both GPAs use it.',
+            'ማስታወቂያው መለኪያውን አልገለጸም። ሁለቱም ውጤቶች ተመሳሳይ መለኪያ እንደሚጠቀሙ አውጪው ካረጋገጠ ብቻ ከፍተኛውን ውጤት ያስገቡ።',
+          )}
+        </p>
+      )}
+      <div className="gpa-values">
+        <label className="field">
+          {t('Your GPA on the same scale', 'የእርስዎ አማካይ ውጤት በተመሳሳይ መለኪያ')}
+          {scale && t(' (out of ' + scale + ')', ' (ከ' + scale + ')')}
+          <input
+            inputMode="decimal"
+            type="number"
+            autoComplete="off"
+            step="any"
+            min="0"
+            max={unit && !test.invalidScale ? unit : 100}
+            placeholder={t('Optional', 'አማራጭ')}
+            value={answer.score}
+            disabled={test.incompatible}
+            aria-invalid={test.invalidScore}
+            onChange={(e) => set({ score: e.target.value })}
+          />
+        </label>
+        {!scale && (
+          <label className="field">
+            {t('Verified scale maximum', 'የተረጋገጠ ከፍተኛ መለኪያ')}
+            <input
+              type="number"
+              inputMode="decimal"
+              autoComplete="off"
+              step="any"
+              min={c.expected}
+              max="100"
+              value={answer.maximum}
+              aria-invalid={test.invalidScale}
+              onChange={(e) => set({ maximum: e.target.value })}
+            />
+          </label>
+        )}
+      </div>
+      {scale && (
+        <label className="scale-option">
+          <input
+            type="checkbox"
+            checked={test.incompatible}
+            onChange={(e) => set({ score: '', maximum: e.target.checked ? 'other' : '' })}
+          />
+          {t('My GPA uses a different scale', 'የእኔ ውጤት መለኪያ የተለየ ነው')}
+        </label>
+      )}
+      {test.incompatible && (
+        <p className="subtle">
+          {t(
+            'Different scales cannot be compared. Check with the issuer.',
+            'የተለያዩ መለኪያዎችን ማነጻጸር አይቻልም። ከአውጪው ጋር ያረጋግጡ።',
+          )}
+        </p>
+      )}
+      {exam && (
+        <>
+          <label className="field">
+            {t('Or enter your exam score (%)', 'ወይም የፈተና ውጤትዎን ያስገቡ (%)')}
+            <input
+              type="number"
+              inputMode="decimal"
+              autoComplete="off"
+              min="0"
+              max="100"
+              step="any"
+              value={answer.exam}
+              aria-invalid={test.invalidExam}
+              placeholder={t('Optional', 'አማራጭ')}
+              onChange={(e) => set({ exam: e.target.value })}
+            />
+          </label>
+          <div className="gpa-results" aria-live="polite">
+            {answer.score && (
+              <span>
+                {t('GPA', 'አማካይ ውጤት')} · {resultLabel(test.gpaResult, t)}
+              </span>
+            )}
+            {answer.exam && (
+              <span>
+                {t('Exam', 'ፈተና')} · {resultLabel(test.examResult, t)}
+              </span>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
 }
 function StudentField({
   criterion: c,
@@ -57,14 +219,13 @@ function StudentField({
 }) {
   const { t } = useLanguage()
   if (c.review) return null
-  if (c.field === 'gpa' || c.field === 'grade' || c.field === 'percent')
+  if (c.field === 'gpa') return <GpaField criterion={c} value={value} change={change} />
+  if (c.field === 'grade' || c.field === 'percent')
     return (
       <label className="field">
         {c.field === 'percent'
           ? t('Your average for the listed subjects (%)', 'ለተጠቀሱት ትምህርቶች ያለዎት አማካይ ውጤት (%)')
-          : c.field === 'gpa'
-            ? t('Your GPA on the same scale', 'የእርስዎ አማካይ ውጤት በተመሳሳይ መለኪያ')
-            : t('Your current grade', 'የአሁኑ የክፍል ደረጃዎ')}
+          : t('Your current grade', 'የአሁኑ የክፍል ደረጃዎ')}
         <input
           inputMode={c.field === 'grade' ? 'numeric' : 'decimal'}
           autoComplete="off"
@@ -117,11 +278,20 @@ export function EligibilityPanel({
   const { t } = useLanguage()
   const criteria = criteriaFor(n)
   const [draft, setDraft] = useState<ResponseItem[]>()
+  useUnsavedChanges(!!draft)
   const [confirm, setConfirm] = useState(false)
   const [success, setSuccess] = useState(false)
   const entries = new Map((draft ?? n.opportunity?.responses)?.map((i) => [i.key, i.value]))
+  const invalid = criteria.some(
+    (c) =>
+      !c.review &&
+      c.gpa &&
+      c.expected &&
+      checkGpa(c.gpa, c.expected, entries.get(c.key) || '').invalid,
+  )
   const sample = n.id === 'example'
   async function save(clear = false) {
+    if (!clear && invalid) return
     const responses = clear
       ? []
       : criteria
@@ -204,7 +374,7 @@ export function EligibilityPanel({
           </p>
           <div className="buttons mt-3">
             {criteria.some((c) => !c.review) && (
-              <Button type="submit" disabled={disabled || !draft}>
+              <Button type="submit" disabled={disabled || !draft || invalid}>
                 {!saved && !sample
                   ? t('Save notice and answers', 'ሰነዱንና መልሶቹን ያስቀምጡ')
                   : t('Save answers', 'መልሶችን ያስቀምጡ')}

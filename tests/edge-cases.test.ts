@@ -145,7 +145,9 @@ test('structural headings supply context, complete numbered packet and source-ba
   assert.equal(compare(home, 'no'), 'fails')
   const marks = criteria.find((c) => c.field === 'gpa')!
   assert(marks.condition.includes(gpa))
-  assert.equal(compare(marks, '4.0'), 'unknown')
+  assert.equal(compare(marks, '4.0'), 'meets')
+  assert.equal(compare(marks, '3.4'), 'unknown')
+  assert.equal(compare(marks, '3.4||87'), 'fails')
   assert.equal(criteriaFor(pdf(['Must reside in Kenya or submit a waiver.']))[0].review, true)
   assert.equal(criteriaFor(pdf(['Minimum GPA of 3.5/4.0']))[0].condition, 'Minimum GPA of 3.5/4.0')
 })

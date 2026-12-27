@@ -160,7 +160,7 @@ export function ethiopianEquivalent(raw: string) {
 }
 
 export function validGregorianDay(iso: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && gregorianISO(iso) === iso
+  return typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso) && gregorianISO(iso) === iso
 }
 
 function isPair(gap: string) {

@@ -33,15 +33,20 @@ test('comparisons use separate sourced conditions and voluntary answers', () => 
   assert.equal(compare(level, 'undergraduate'), 'meets')
   assert.equal(compare(citizen, 'yes'), 'meets')
   assert.equal(compare(citizen, 'no'), 'fails')
-  assert.equal(compare(gpa, '3.5'), 'meets')
-  assert.equal(compare(gpa, '3.49'), 'fails')
+  // With no published scale, both the score and a confirmed shared maximum are required.
+  assert.equal(compare(gpa, '3.5'), 'unknown')
+  assert.equal(compare(gpa, '3.49'), 'unknown')
+  assert.equal(compare(gpa, '3.5|4'), 'meets')
+  assert.equal(compare(gpa, '3.49|4'), 'fails')
   assert.equal(compare(gpa, ''), 'unknown')
   assert.equal(compare(gpa, 'NaN'), 'unknown')
   const scaled = criteriaFor(read('Minimum GPA: 3.5 out of 4.0.'))[0]
   assert.equal(compare(scaled, '5'), 'unknown')
   assert.equal(compare(scaled, '3.9'), 'meets')
   assert.equal(assessment(notice).unknown, 3)
-  const entered = withPlan(notice, { responses: [{ key: gpa.key, value: '3.9' }] })
+  const legacy = withPlan(notice, { responses: [{ key: gpa.key, value: '3.9' }] })
+  assert.equal(assessment(legacy).unknown, 3)
+  const entered = withPlan(notice, { responses: [{ key: gpa.key, value: '3.9|4' }] })
   assert.equal(assessment(entered).meets, 1)
   assert.equal(assessment(entered).unknown, 2)
   assert.equal(assessment(withPlan(entered, { responses: [] })).entered, false)
@@ -116,6 +121,10 @@ test('a combined criterion asks once per condition and completion does not imply
   )
   assert.deepEqual(
     group.map((c, i) => compare(c, i === 0 ? '3.5' : 'yes')),
+    ['unknown', 'meets'],
+  )
+  assert.deepEqual(
+    group.map((c, i) => compare(c, i === 0 ? '3.5|4' : 'yes')),
     ['meets', 'meets'],
   )
   const criteria = criteriaFor(

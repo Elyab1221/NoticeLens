@@ -22,8 +22,10 @@ test('Amharic grade, citizenship, GPA and study level use stated criteria', () =
   assert.equal(compare(list[0], 'yes'), 'meets')
   assert.equal(compare(list[1], '12'), 'meets')
   assert.equal(compare(list[1], '11'), 'fails')
-  assert.equal(compare(list[2], '3.45'), 'fails')
-  assert.equal(compare(list[2], '3.5'), 'meets')
+  assert.equal(compare(list[2], '3.45'), 'unknown')
+  assert.equal(compare(list[2], '3.5'), 'unknown')
+  assert.equal(compare(list[2], '3.45|4.0'), 'fails')
+  assert.equal(compare(list[2], '3.5|4.0'), 'meets')
   assert.equal(compare(list[2], '92'), 'unknown')
   assert.equal(
     compare(criteriaFor(read('አመልካቾች የመጀመሪያ ዲግሪ ተማሪዎች መሆን አለባቸው።'))[0], 'undergraduate'),

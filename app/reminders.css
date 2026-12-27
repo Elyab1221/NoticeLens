@@ -368,3 +368,11 @@
 .date-options [role='alert'] {
   color: var(--error);
 }
+.date-options .btn time {
+  display: inline-block;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.date-options .btn span {
+  text-wrap: balance;
+}

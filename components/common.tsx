@@ -231,3 +231,17 @@ export function SamplePaper({
     </article>
   )
 }
+
+// An update is always optional. Preserve the browser's leave confirmation
+// for in-progress editors, including when a newer release is ready.
+export function useUnsavedChanges(unsaved: boolean) {
+  useEffect(() => {
+    if (!unsaved) return
+    function leave(e: BeforeUnloadEvent) {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener('beforeunload', leave)
+    return () => window.removeEventListener('beforeunload', leave)
+  }, [unsaved])
+}

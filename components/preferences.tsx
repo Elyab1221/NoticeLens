@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { HardDrive, Download } from 'lucide-react'
-import { useLanguage, LanguageSwitcher } from './common'
+import { useLanguage, LanguageSwitcher, useUnsavedChanges } from './common'
 import { Button } from './ui/button'
 import { setSetting, bytesOf, readableBytes } from '@/lib/database'
 import { SettingsFooter } from './settings-info'
@@ -36,6 +36,7 @@ export function Settings({
 }: SettingsProps) {
   const { t, language } = useLanguage()
   const [edit, change] = useState(name)
+  useUnsavedChanges(edit !== name)
   useEffect(() => {
     change(name)
   }, [name, account.uid])

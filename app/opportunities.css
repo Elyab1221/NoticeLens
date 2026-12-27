@@ -272,3 +272,48 @@ button.check-dates,
     font-size: 1.7rem;
   }
 }
+
+.gpa-fields {
+  margin: 0.5rem 0 0.8rem;
+}
+.gpa-values {
+  display: flex;
+  gap: 0 1rem;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.gpa-values .field {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.gpa-fields .subtle,
+.gpa-results {
+  font-size: 0.89rem;
+  line-height: 1.55;
+}
+.gpa-results {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+}
+.scale-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  margin-top: -8px;
+  cursor: pointer;
+  font-size: 0.92rem;
+}
+.scale-option input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--pine);
+  flex-shrink: 0;
+}
+.gpa-fields input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+.gpa-fields input:disabled {
+  opacity: 0.65;
+}

@@ -119,7 +119,35 @@ try {
     /Minimum GPA of 3\.5\/4\.0 or equivalent 88% national exam score/,
   )
   assert.match(await gpa.innerText(), /Cannot determine/)
+  const score = gpa.getByLabel('Your GPA on the same scale')
+  const exam = gpa.getByLabel('Or enter your exam score (%)')
+  const alternate = gpa.getByLabel('My GPA uses a different scale')
+  const result = async (expected) =>
+    assert.equal(await gpa.locator('.comparison b').innerText(), expected)
+  assert.equal(await score.getAttribute('type'), 'number')
+  assert.equal(Number(await score.getAttribute('max')), 4)
+  await score.fill('4.2')
+  await result('Cannot determine')
+  assert.equal(await score.getAttribute('aria-invalid'), 'true')
+  await score.fill('3.5')
+  await result('Meets requirement')
+  await alternate.check()
+  assert(await score.isDisabled())
+  await result('Cannot determine')
+  await alternate.uncheck()
+  await score.fill('3.49')
+  await result('Cannot determine')
+  assert.match(await gpa.innerText(), /GPA · Does not meet requirement/)
+  await exam.fill('87')
+  await result('Does not meet requirement')
+  await exam.fill('88')
+  await result('Meets requirement')
   await capture('eligibility')
+  await btn('Save answers').click()
+  await panel.getByText('Answers saved', { exact: true }).waitFor()
+  console.log(
+    'Numeric GPA boundaries, different scale, exam alternative and voluntary answers passed',
+  )
   await go('Evidence')
   assert.doesNotMatch(
     await facts.allTextContents().then((a) => a.join(' ')),

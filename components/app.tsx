@@ -8,7 +8,13 @@ import { Planner, usePlannerDraft } from './planner'
 import { AppShell, Library, Overview } from './shell'
 import { Landing } from './landing'
 import { DocumentUploader, NewAnalysis, useDocumentUpload } from './uploader'
-import { LanguageContext, EmptyState, ErrorState, ProcessingState } from './common'
+import {
+  useUnsavedChanges,
+  LanguageContext,
+  EmptyState,
+  ErrorState,
+  ProcessingState,
+} from './common'
 import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
 import { reconcileSaved } from '@/lib/reconcile'
@@ -112,15 +118,7 @@ export function NoticeApp() {
     replaceDraft(undefined)
     location.hash = 'notice/' + pending.id
   }, [draft, pending, onUploader])
-  useEffect(() => {
-    if (!unsaved) return
-    function leave(e: BeforeUnloadEvent) {
-      e.preventDefault()
-      e.returnValue = true
-    }
-    window.addEventListener('beforeunload', leave)
-    return () => window.removeEventListener('beforeunload', leave)
-  }, [unsaved])
+  useUnsavedChanges(unsaved || saving)
   async function update(n: Notice, persist = false) {
     if (n.id === 'example') {
       setExampleChecks(n.checked)
