@@ -26,6 +26,7 @@ export async function releaseBrowser(engine) {
       })
     : await browser.newContext({ ...options, serviceWorkers: mode === 'clean' ? 'block' : 'allow' })
   const app = { manifestId: base + '/' }
+  if (mode) context.setDefaultNavigationTimeout(180000)
   let session
   const rejected = []
   const close = async () => {
@@ -75,12 +76,14 @@ export async function releaseBrowser(engine) {
     const first = await p.goto(base + '/#new')
     assert(!first.fromServiceWorker())
     if (installed) {
-      await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 100000 })
+      await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 300000 })
       // Load optional OCR runtime assets with a generated fixture before disconnecting.
       await p.locator('input[type=file]').setInputFiles('test-results/edge-past.png')
       await p.locator('.scan-language select').selectOption('eng')
       await p.getByRole('button', { name: 'Read document', exact: true }).click()
-      await p.locator('.reader').waitFor({ timeout: 90000 })
+      // Cold installs can still be fetching the OCR runtime or language data.
+      await p.locator('.reader, .error[role="alert"]').first().waitFor({ timeout: 780000 })
+      assert(await p.locator('.reader').isVisible(), 'OCR setup failed on the generated fixture')
       session = await context.browser().newBrowserCDPSession()
       await session.send('PWA.install', { ...app, installUrlOrBundleUrl: base + '/' })
       await session.send('PWA.changeAppUserSettings', { ...app, displayMode: 'standalone' })

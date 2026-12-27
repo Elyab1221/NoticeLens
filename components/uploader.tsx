@@ -7,7 +7,7 @@ import { fingerprint } from '@/lib/fingerprint'
 import { analyzeLocal } from '@/lib/analysis'
 import {
   MAX_TEXT,
-  extract,
+  extractWithLimits,
   imagePreview,
   renderPDF,
   validateFile,
@@ -32,7 +32,10 @@ export function useDocumentUpload(t: T, onComplete: (n: Notice) => void) {
     checking: t('Checking the file…', 'ፋይሉን በማረጋገጥ ላይ…'),
     starting: t('Reading your document…', 'ሰነዱን በማንበብ ላይ…'),
     engine: t('Starting the scan reader…', 'የምስል አንባቢውን በማስጀመር ላይ…'),
-    languages: t('Loading recognition languages…', 'የቋንቋ ፋይሎችን በመጫን ላይ…'),
+    languages: t(
+      'Loading recognition languages. The first download may take a few minutes.',
+      'የቋንቋ ፋይሎችን በመጫን ላይ። የመጀመሪያው ማውረድ ጥቂት ደቂቃዎች ሊወስድ ይችላል።',
+    ),
     ocr: t('Reading scan', 'ምስሉን በማንበብ ላይ'),
     text: t('Reading text', 'ጽሑፍ በማንበብ ላይ'),
   }
@@ -184,22 +187,13 @@ export function useDocumentUpload(t: T, onComplete: (n: Notice) => void) {
     const token = seq.current
     setError('')
     report({ stage: 'starting' })
-    const timer = setTimeout(() => {
-      if (seq.current === token) {
-        seq.current++
-        abort.abort()
-        controller.current = null
-        report(undefined)
-        fail(Error('timeout'))
-      }
-    }, 150000)
     try {
-      const pages = await extract(
+      const pages = await extractWithLimits(
         file,
         (stage, page, total, percent) => {
           if (token === seq.current) report({ stage, page, total, percent })
         },
-        abort.signal,
+        abort,
         scanLanguage,
       )
       if (token === seq.current) {
@@ -210,7 +204,6 @@ export function useDocumentUpload(t: T, onComplete: (n: Notice) => void) {
     } catch (e) {
       if (token === seq.current) fail(e)
     } finally {
-      clearTimeout(timer)
       if (token === seq.current) {
         controller.current = null
         report(undefined)

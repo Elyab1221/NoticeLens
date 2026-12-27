@@ -32,7 +32,7 @@ import {
 } from '@/lib/planner'
 import { byDay, calendarLabel, readDates } from '@/lib/calendar-dates'
 import { DuplicateTask, writeTask, setting } from '@/lib/database'
-import { extract } from '@/lib/extract'
+import { extractWithLimits } from '@/lib/extract'
 import { reminderTime, reminderPreferences } from '@/lib/reminders'
 import { taskCalendar, downloadCalendar } from '@/lib/reminder-calendar'
 import type { T } from '@/lib/types'
@@ -152,22 +152,30 @@ export function usePlannerDraft(route: string, t: T) {
     report('')
     tip(undefined)
     change(true)
-    const timeout = setTimeout(() => job.abort(), 150000)
     try {
-      const pages = await extract(
+      const pages = await extractWithLimits(
         file,
-        (_, i, total, percent) => {
-          if (controller.current === job)
+        (stage, i, total, percent) => {
+          if (controller.current !== job) return
+          if (stage === 'engine' || stage === 'languages') {
             progress(
-              t('Reading', 'በማንበብ ላይ') +
-                ' ' +
-                i +
-                '/' +
-                total +
-                (percent === undefined ? '' : ' · ' + percent + '%'),
+              t(
+                'Preparing the scan reader. The first download may take a few minutes.',
+                'የምስል አንባቢውን በማዘጋጀት ላይ። የመጀመሪያው ማውረድ ጥቂት ደቂቃዎች ሊወስድ ይችላል።',
+              ),
             )
+            return
+          }
+          progress(
+            t('Reading', 'በማንበብ ላይ') +
+              ' ' +
+              i +
+              '/' +
+              total +
+              (percent === undefined ? '' : ' · ' + percent + '%'),
+          )
         },
-        job.signal,
+        job,
       )
       if (controller.current !== job) return
       const text = [caption, ...pages.map((p) => p.text)].filter(Boolean).join('\n')
@@ -185,7 +193,6 @@ export function usePlannerDraft(route: string, t: T) {
               ),
         )
     } finally {
-      clearTimeout(timeout)
       if (controller.current === job) {
         controller.current = null
         progress('')

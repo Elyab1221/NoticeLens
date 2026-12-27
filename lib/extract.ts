@@ -114,9 +114,55 @@ async function readImage(file: File, forScan = false) {
 }
 export type ScanLanguage = 'both' | 'eng' | 'amh'
 export type ScanStage = 'text' | 'engine' | 'languages' | 'ocr'
+type Progress = (stage: ScanStage, page: number, total: number, progress?: number) => void
+
+// The first scan can fetch several MB of recognition data on a slow connection.
+// Pause the processing budget for that one setup, without giving each page or
+// progress callback another full timeout. Cancel must settle even during startup.
+export async function extractWithLimits(
+  file: File,
+  report: Progress,
+  job: AbortController,
+  language: ScanLanguage = 'both',
+) {
+  const { signal } = job
+  signal.throwIfAborted()
+  let processing = 150_000
+  const setupLimit = 10 * 60_000
+  let started = performance.now()
+  let setup = false
+  const timeout = () => job.abort(Error(setup ? 'engine' : 'timeout'))
+  let timer = setTimeout(timeout, processing)
+  const track: Progress = (stage, page, total, progress) => {
+    if (signal.aborted) return
+    const loading = stage === 'engine' || stage === 'languages'
+    if (loading !== setup) {
+      clearTimeout(timer)
+      const now = performance.now()
+      if (loading) processing = Math.max(0, processing - (now - started))
+      else started = now
+      setup = loading
+      timer = setTimeout(timeout, loading ? setupLimit : processing)
+    }
+    report(stage, page, total, progress)
+  }
+
+  let cancel: () => void
+  const stopped = new Promise<never>((_, reject) => {
+    cancel = () => reject(signal.reason)
+    signal.addEventListener('abort', cancel, { once: true })
+  })
+  try {
+    return await Promise.race([extract(file, track, signal, language), stopped])
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', cancel!)
+  }
+}
+
 export async function extract(
   file: File,
-  report: (stage: ScanStage, page: number, total: number, progress?: number) => void,
+  report: Progress,
   signal: AbortSignal,
   language: ScanLanguage = 'both',
 ) {
