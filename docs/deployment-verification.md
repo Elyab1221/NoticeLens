@@ -1,0 +1,38 @@
+# NoticeLens deployment and offline checks
+
+## What was running before the update
+
+The clean local branch `main`, GitHub and the Vercel production alias all pointed to `83b66bd61fdfe618b9c2c85e8f861dc921ce07af` on December 27, 2026. The preceding fix commit `7cd1dc9` is in its history. The CLI reported deployment `dpl_AaNv66RtA1f6uwzSmjjwqXTbxPmC` as **READY** and listed `noticelens-psi.vercel.app` as an alias. No later production build was pending.
+
+A clean Chrome session with workers blocked and a separate standalone installation both ran `page-fe9be0387489daa6.js`. The installed worker at `/sw.js` controlled the root scope. Its cache was `notice-lens-shell-c3ecb4f4-8bbb-4864-98db-97709e3a9ea7`, with 49 precached URLs. All seven checks passed with the original PDF and PNG on that release, including when the installed app had no network. The Downloads copies were named `testmultipagecomplex.pdf` and `Code_Generated_Image.png`. Their contents matched the three-page fellowship and scanned workshop examples. These tests establish the versions in the test profiles. They cannot identify the version in someone else's open window.
+
+## Why the reports could still reproduce
+
+I built `a57581a` from this repository and switched a local test origin to a newer build. The incoming worker installed the new shell and called `skipWaiting()`. The open window only refreshed its offline indicator after `controllerchange`. Ordinary navigations also preferred the cached HTML while the old worker was active. An existing tab retained the old results until a reload. There was no prompt. The same saved PDF and scan recovered offline after a reload without another upload. The browser tests exercise the original files on both sides of the change and keep their contents out of the repository.
+
+| Check | Earlier failure and cause | Observed after loading the newer bundle |
+| --- | --- | --- |
+| Wrapped contact | The previous line join stopped at “or email”. | The submission URL, address and subject appear in Requirements and Page 3 Evidence. |
+| Numbered packet | A vocabulary check omitted item 3. | All four items appear in source order, including the 600-word essay. |
+| Page headings | Labels containing trigger words became findings. | Both structural headings are absent from findings and dates. |
+| Eligibility and Overview | A residency verb was missed, a numeric match lost the GPA denominator, and metadata or earlier dates displaced the purpose and final deadline. | Residency and the complete GPA are visible. The purpose includes the benefits and audience. The Page 3 final submission at 11:59 PM EAT leads. The Page 2 age cutoff remains separate. The old build in this run put the December information session first. |
+| Scanned workshop | A review flag short-circuited the local-day comparison. | November 15, 2026 shows **Past · Check source** with the OCR warning. |
+| Bilingual Planner | Weekdays were missed and the time was detached. | The title keeps the Amharic text through “Register”. Friday and February 14 require a choice. Only February 14 carries 2:30 PM. |
+| Amharic heading | The source string bypassed the localized date formatter. | Overview and Dates show **15 ማርች 2027 እ.ኤ.አ.**. The source quotation stays in English. |
+
+## Changes in this update
+
+- **Offline updates.** `next.config.mjs`, `app/layout.tsx`, `scripts/sw.mjs`, `scripts/verify-worker.mjs` and `scripts/worker.js` bind the HTML, script and worker to a unique build. A worker installs only after all assets arrive and the HTML version matches. Navigation tries the network with a bounded fallback to the complete offline shell. The previous build's hashed assets remain available to an open reader during a transition. The app checks on registration, reconnection, a return to the foreground and periodically while visible. The [service worker lifecycle](https://web.dev/articles/service-worker-lifecycle) explains how activation affects open pages. Only owned shell caches are pruned. The updater never clears IndexedDB. `components/app-update.tsx`, `app.tsx`, `common.tsx` and `preferences.tsx` provide version checking, a deferred refresh and protection for unsaved work. A window opened before this feature shipped may need one manual reload.
+- **Date confirmation.** The old dialog and receipt validator accepted only the printed Gregorian candidate. `lib/calendar-dates.ts` now searches civil days in UTC for an exact match using the browser's Ethiopic calendar. Unsupported or invalid conversions stay unavailable. `lib/reminders.ts`, `lib/database.ts`, `lib/reminder-calendar.ts` and the reminder components keep the chosen origin, date and original quote separate. The original example offers July 15, 2027, July 8 for Hamle 1, 2019 E.C., or a custom Gregorian date. Neither candidate is selected automatically. Undo affects future exports. Imported calendar copies remain independent.
+- **Numeric self-check.** The old exception filter suppressed the whole GPA field for an “or” clause. `lib/gpa.ts`, `lib/eligibility.ts` and `components/eligibility.tsx` check explicit thresholds, scale limits and a separately quantified exam route. A score can qualify via either alternative. Both must be below their respective minimums for a negative overall result. A missing scale needs an independently confirmed shared maximum. Incompatible grading systems are never converted. Existing Yes/No and percentage checks remain separate.
+- **Account regression.** The second account in the emulator stayed signed in when a focus-triggered sync began in the same turn as sign-out confirmation. The dialog had closed before the busy check dropped the action. `components/use-account.ts` now waits for the active sync, suppresses further sync while exiting and completes sign-out even if that sync fails. `tests/cloud.mjs` reproduces the ordering and checks that the local viewer marker disappears before a different user signs in.
+
+## Repeat the tests
+
+Follow the [local setup](../README.md#verification) and generate the fixtures first. Use disposable browser profiles. Keep originals outside the project and never place profile data or test downloads in a deployment.
+
+1. Run `npm test`, `npm run typecheck`, `npm run build` and start the production server on loopback. Run `npm run test:qa`, `npm run test:install` and `npm run test:opportunities`.
+2. For a two-build test, stop the server after the first build and run `node tests/pwa-update.mjs --capture`. Build again, start the second version on port 3210 and run `npm run test:update`. This loopback test rejects mismatched HTML and a missing asset, exercises an online transition and checks an offline refresh while another window holds a draft.
+3. For the actual examples set `FELLOWSHIP_PDF` and `WORKSHOP_SCAN` to absolute paths. Run `node tests/edge-cases.mjs` on loopback. The extra date choices are checked on the original conflicting pair. The browser reads the downloaded calendar files, validates each generation timestamp and compares the other fields, including the title toggle, IDs, alarms and dates.
+4. For an authorized public release, set `BASE_URL` to `https://noticelens-psi.vercel.app` without a trailing slash. Run the same command once with `RELEASE_MODE=clean` and once with `RELEASE_MODE=installed`. The clean test blocks service workers and restricts requests to the app and reader assets. The installed test warms OCR using a generated fixture, then disables browser networking before opening the originals. Neither test sends the documents to an AI service.
+5. Run [account integration tests](accounts.md#local-verification) only against loopback Firebase emulators. Check production sign-in entry separately without choosing a real account.

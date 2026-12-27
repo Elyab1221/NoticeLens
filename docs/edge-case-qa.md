@@ -1,5 +1,7 @@
 # NoticeLens edge-case verification
 
+This report covers the earlier release through `83b66bd`. See [deployment verification](deployment-verification.md) for the stale session reproduction, new reminder options and numeric GPA comparison.
+
 I tested the original three-page fellowship PDF, workshop PNG and earlier scholarship PDF on a local server. The repeatable fixtures add different wrap points, date wording and bilingual alternatives. No original files or test profiles are in the repository.
 
 | Issue | Cause | Change and observed result |

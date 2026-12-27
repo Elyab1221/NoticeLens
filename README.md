@@ -30,7 +30,7 @@ A student can open a notice, find the line that sets a deadline, compare their d
 - **New Analysis** reads PDFs, photos and screenshots locally using PDF.js and English and Amharic OCR. Start with **Read document** and check the preview.
 - **Overview and Evidence** connect findings to the source page and highlight text in the extracted view. Evidence can be directly supported, partially supported, unclear or missing. The reading guide simplifies common supported statements in either language.
 - **Research** can check selected [public provider pages](docs/research.md), open a search you review, or compare excerpts from a saved webpage, public PDF, image or pasted text. The report cites the URL and shows differences alongside the notice.
-- **Eligibility** compares voluntary answers to the published criteria, including minimum GPA, study level and grade. Continue without answers, change them or remove them. Exceptions, unclear wording and OCR remain for review. Only the provider can decide eligibility or award an opportunity.
+- **Eligibility** checks voluntary answers against the published criteria. For a GPA, use the scale printed in the notice. If the maximum is missing, first confirm with the issuer that your transcript uses the same scale. You can enter a separately listed exam percentage without converting your GPA. If one route falls short and the other is unanswered, the overall result stays **Cannot determine**. Exceptions, unclear wording and OCR require review. Only the provider decides eligibility.
 - **Requirements and Checklist** form a roadmap. Open a source, add a note, create a personal step with a due date, complete it or reopen it. The roadmap distinguishes required steps, optional items, suggestions and personal tasks.
 - **My Opportunities** shows each saved notice with its provider when known, deadline, eligibility summary and progress. Search, filter and change stages from Saved through Submitted or Archived. Overview totals use saved data only.
 - **Planner** combines announced dates, referenced web dates and personal deadlines with your reminders. Conflicts stay visible. Follow a citation to check each source.
@@ -52,10 +52,15 @@ The master reminder switch also controls planner alerts. While closed, use opt-i
 
 Run `node tests/planner.mjs` against the production build with `BASE_URL` set to its address to exercise sharing, offline editing, recurrence, export, OCR and accessibility.
 
+## App updates
+
+When NoticeLens offers an update, save your work and select **Refresh app**. Choose **Later** to keep working. **Settings → Offline reading** shows the app version and lets you check again. If you have a release from before this prompt was added, save your work and reopen the app online. Leave site storage intact so your saved notices stay on the device.
+
 ## Deadline reminders
 
 Save a notice, then open the bell in the workspace or go to **Settings → Deadline reminders**. By default, NoticeLens reminds you three days before, one day before and on the due date at 09:00 on your device. Choose other days, add a custom lead time from 1 to 365 days and select **Save schedule**. You can switch reminders off or dismiss a single alert without cancelling the next one.
 
+- If a Gregorian deadline and an Ethiopian date disagree, open **Dates → Confirm deadline**. Review the source, check with the issuer and save the notice offline. Choose the printed Gregorian date, the converted Ethiopian date when available, or a custom Gregorian day. **Change date** and **Undo date choice** affect reminders and future calendar files on this device. Update any previously imported events in your calendar separately.
 - The bell and banner work offline. Only clear, dated closing instructions in saved notices qualify. Verify OCR results, calendars and actual cutoff times against the source. NoticeLens never converts an ambiguous date into an alarm.
 - Device alerts require permission. They hide document text and titles. A browser can suspend a tab, so the latest outstanding reminder for a still-current deadline also appears when you reopen NoticeLens.
 - On supported browsers, first **Enable device alerts**, then optionally **Enable background alerts** for delivery while the app is closed and online. This sends the push subscription endpoint and upcoming alarm times to a Vercel Workflow. The workflow sends an empty Web Push signal. The service worker checks the current local schedule and looks up the saved notice on this device. Changes made offline update locally first. Open NoticeLens online to finish synchronizing them. A missed push does not prevent in-app catch-up.
@@ -184,7 +189,7 @@ node tests/theme.mjs
 node tests/video.mjs
 ```
 
-- `test:qa` includes the [fellowship, OCR, Planner and calendar download checks](docs/edge-case-qa.md). It uses generated fixtures unless you supply the original files locally.
+- `test:qa` includes [fellowship, OCR, Planner, GPA and calendar download checks](docs/deployment-verification.md). It uses generated fixtures unless you supply original examples. See the same guide for clean and installed release checks and the two-build update test.
 - `test:opportunities` includes guest edits, a two-page Amharic document, conflicting dates, citations, large text and a Dexie v4 upgrade. `test:install` installs, closes, relaunches offline and uninstalls a test PWA.
 - `npm run test:live-research` is an optional internet check. It reads real provider pages through the local route and verifies manual selection, replacement, failure handling and offline retrieval. Provider pages can change or be unavailable.
 - `npm run test:cloud` needs the [Firebase emulators and a separate local build](docs/accounts.md#local-verification). It uses synthetic users. A production Firebase deployment needs a separate authorization and consent review.
