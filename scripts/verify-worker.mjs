@@ -1,4 +1,5 @@
 import { readFile, access } from 'node:fs/promises'
+import { builtHomePath } from './sw.mjs'
 const worker = await readFile('public/sw.js', 'utf8')
 if (
   !worker.includes('notice-lens-shell-') ||
@@ -21,7 +22,7 @@ for (const url of urls) {
   await access(url.startsWith('/_next/') ? url.replace('/_next/', '.next/') : 'public' + url)
 }
 
-const html = await readFile('.next/server/app/index.html', 'utf8')
+const html = await readFile(await builtHomePath(), 'utf8')
 const build = worker.match(/notice-lens-shell-([a-f0-9-]{36})/)?.[1]
 if (!build || !html.includes('data-build="' + build + '"'))
   throw Error('Offline shell and app versions disagree')

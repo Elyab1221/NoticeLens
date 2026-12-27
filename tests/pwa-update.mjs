@@ -4,6 +4,7 @@ import { createServer, request } from 'node:http'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname } from 'node:path'
 import assert from 'node:assert/strict'
+import { builtHomePath } from '../scripts/sw.mjs'
 import { base as target, launch, choose } from './launch.mjs'
 
 const snapshot = 'test-results/previous-shell/'
@@ -16,7 +17,7 @@ if (process.argv.includes('--capture')) {
   for (const [i, path] of urls.entries()) {
     const file =
       path === '/'
-        ? '.next/server/app/index.html'
+        ? await builtHomePath()
         : path.startsWith('/_next/')
           ? path.replace('/_next/', '.next/')
           : 'public' + path
