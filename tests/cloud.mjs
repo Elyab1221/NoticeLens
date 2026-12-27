@@ -305,10 +305,21 @@ try {
   await route(b, 'opportunities')
   await b.getByText('Start with an announcement').waitFor()
   await route(b, 'settings')
-  await logout(b)
+  // Reproduce a background refresh starting just before React can
+  // disable the confirmation. The user's confirmed sign-out must win.
+  await btn(b, 'Sign out').click()
+  const exitButton = b.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true })
+  await exitButton.evaluate((el) => {
+    window.dispatchEvent(new Event('focus'))
+    el.click()
+  })
+  await panel(b).getByText('Continue without an account').waitFor()
+  assert.equal(await b.evaluate(() => !!localStorage.getItem('nl:viewer')), false)
   await login(b, person)
   await synced(b)
-  console.log('Offline sign-out, different user isolation and re-authentication passed')
+  console.log(
+    'Offline sign-out, sync during sign-out, different user isolation and re-authentication passed',
+  )
 
   await a.getByLabel(/Bale University|Undergraduate Admission/).check()
   await selected(a)

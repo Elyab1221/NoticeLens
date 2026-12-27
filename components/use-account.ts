@@ -29,7 +29,8 @@ export function useAccount(online: boolean, settings: boolean) {
   const [last, completed] = useState<number>()
   const [erased, setErased] = useState(false)
   const [retry, refresh] = useState(0)
-  const active = useRef(false)
+  const active = useRef<Promise<unknown> | null>(null)
+  const signingOut = useRef(false)
   const leaving = useRef(false)
   const signingIn = useRef(false)
   const [accountOpen, showAccount] = useState(false)
@@ -155,26 +156,27 @@ export function useAccount(online: boolean, settings: boolean) {
   const queue = pending.map((l) => l.id + '-' + l.seq).join(',')
   const run = useCallback(
     async (decision?: Decision) => {
-      if (!cloud || !session || !online) return
+      if (!cloud || !session || !online || signingOut.current) return
       if (active.current) {
         rerun.current = true
         return
       }
-      active.current = true
       setBusy(true)
       fail(undefined)
       try {
-        const result = await reconcile(cloud, session.uid, decision)
+        const task = reconcile(cloud, session.uid, decision)
+        active.current = task
+        const result = await task
         if (result.problem) fail(result.problem)
         else completed(Date.now())
       } catch (e) {
         fail(issueOf(e))
       } finally {
-        active.current = false
-        setBusy(false)
+        active.current = null
+        if (!signingOut.current) setBusy(false)
         if (rerun.current) {
           rerun.current = false
-          refresh((x) => x + 1)
+          if (!signingOut.current) refresh((x) => x + 1)
         }
       }
     },
@@ -231,8 +233,14 @@ export function useAccount(online: boolean, settings: boolean) {
     }
   }
   async function logout() {
-    if (active.current) return false
+    if (signingOut.current) return false
+    signingOut.current = true
+    setBusy(true)
     try {
+      // Focus or the Settings timer can start a sync in the same turn as
+      // Confirm, before the button renders disabled. Keep the sign-out.
+      // Sync handles its own errors and failed uploads stay queued locally.
+      if (active.current) await active.current.catch(() => undefined)
       await cloud?.logout()
       setSetting('viewer', '')
       setViewer('')
@@ -244,23 +252,26 @@ export function useAccount(online: boolean, settings: boolean) {
     } catch {
       fail('logout')
       return false
+    } finally {
+      signingOut.current = false
+      setBusy(false)
     }
   }
   async function erase() {
-    if (!session || !cloud || !online || active.current) return false
+    if (!session || !cloud || !online || active.current || signingOut.current) return false
     setBusy(true)
-    active.current = true
     fail(undefined)
     try {
-      await eraseRemote(cloud, session.uid)
+      active.current = eraseRemote(cloud, session.uid)
+      await active.current
       setErased(true)
       return true
     } catch (e) {
       fail(issueOf(e))
       return false
     } finally {
-      active.current = false
-      setBusy(false)
+      active.current = null
+      if (!signingOut.current) setBusy(false)
     }
   }
   async function select(ids: string[], backup: boolean, prefs?: Preferences) {
