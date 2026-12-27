@@ -1,6 +1,7 @@
+import { clockExpressions, readClock } from './event-time'
 import { compact } from './analysis'
 import { readDates, validatedDate, normalizeDate } from './calendar-dates'
-import { localDay, reminderTime, type Reminder } from './reminders'
+import { adjustAlarm, localDay, reminderTime, type Receipts, type Reminder } from './reminders'
 import type { T } from './types'
 
 export const frequencies = ['once', 'daily', 'weekly', 'monthly', 'yearly'] as const
@@ -92,35 +93,69 @@ function taskEvents(task: Task, iso: string): Reminder[] {
     }))
     .filter((r) => !r.offset || r.at >= task.updated)
 }
-export function taskSchedule(tasks: Task[], now: number) {
+function plannedEvents(task: Task, iso: string, receipts?: Receipts) {
+  return taskEvents(task, iso)
+    .map((r) => adjustAlarm(r, receipts))
+    .sort((a, b) => a.at - b.at)
+}
+function firstIndex(task: Task, today: string, receipts?: Receipts) {
+  const index = nextIndex(task, today)
+  if (index && task.repeat !== 'once' && receipts) {
+    const previous = occurrence(task, index - 1)
+    if (
+      (!task.doneThrough || previous > task.doneThrough) &&
+      plannedEvents(task, previous, receipts).some(
+        (r) =>
+          r.snoozed && localDay(new Date(r.at)) >= today && !receipts.get(r.receipt)?.dismissed,
+      )
+    )
+      return index - 1
+  }
+  return index
+}
+export function taskSchedule(tasks: Task[], now: number, receipts?: Receipts) {
   const today = localDay(new Date(now))
   const due: Reminder[] = [],
     next: Reminder[] = []
   for (const task of tasks) {
-    const i = nextIndex(task, today)
-    const iso = occurrence(task, i)
-    if (!iso) continue
-    const events = taskEvents(task, iso)
+    const index = firstIndex(task, today, receipts)
+    const events = plannedEvents(task, occurrence(task, index), receipts)
     const current = events.filter((r) => r.at <= now).at(-1)
-    if (current) due.push(current)
-    const upcoming = events.find((r) => r.at > now) ?? taskEvents(task, occurrence(task, i + 1))[0]
+    const visible = (r: Reminder) => !receipts?.get(r.receipt)?.dismissed
+    if (
+      current &&
+      visible(current) &&
+      !events.some((r) => r.snoozed && r.at > now && (r.originalAt ?? 0) >= current.at)
+    )
+      due.push(current)
+    let upcoming = events.find((r) => r.at > now && visible(r))
+    if (!upcoming && task.repeat !== 'once') {
+      // Skip dismissed occurrences, but do not advance completion.
+      for (let i = index + 1; i <= index + 367 && !upcoming; i++) {
+        upcoming = plannedEvents(task, occurrence(task, i), receipts).find(visible)
+      }
+    }
     if (upcoming) next.push(upcoming)
   }
   return { due, next }
 }
-
-export function taskAlarms(tasks: Task[], now: number) {
+export function taskAlarms(tasks: Task[], now: number, receipts?: Receipts) {
   const today = localDay(new Date(now))
   const alarms = []
   for (const task of tasks) {
-    const first = nextIndex(task, today)
+    const first = firstIndex(task, today, receipts)
     for (let i = first; i < first + 367; i++) {
       const iso = occurrence(task, i)
       if (!iso) break
-      const events = taskEvents(task, iso)
+      const events = plannedEvents(task, iso, receipts)
       if (events[0].at > now + 732 * 86400000) break
       for (const { at, receipt } of events)
-        if (at >= now - 3600000) alarms.push({ at, receipt, noticeId: task.id })
+        if (
+          at >= now - 3600000 &&
+          !receipts?.get(receipt)?.dismissed &&
+          !receipts?.get(receipt)?.sent
+        )
+          alarms.push({ at, receipt, noticeId: task.id })
     }
   }
   return alarms
@@ -230,12 +265,6 @@ function dateParts(text: string, now: Date) {
   return { parts, weekly, billingDay }
 }
 
-function clockValue(match: RegExpMatchArray) {
-  const [, h, m, a, hh, mm] = match
-  const hour = a ? (Number(h) % 12) + (a.toLowerCase() === 'p' ? 12 : 0) : Number(hh)
-  return String(hour).padStart(2, '0') + ':' + (m || mm || '00')
-}
-
 // Strip only expressions that have already been captured for the draft.
 // Work on the complete message before choosing a line or enforcing title size.
 function draftTitle(text: string, expressions: string[], times: string[]) {
@@ -313,14 +342,13 @@ export function parseDraft(source: string, now = new Date()) {
     )
   const { parts, weekly, billingDay } = dateParts(text, now)
   const uncertain = /\b(cancelled|canceled|postponed|tentative|tbc|tbd)\b/i.test(text)
-  const date = parts.length === 1 && !uncertain ? parts[0].date : ''
-  const times = [
-    ...text.matchAll(
-      /\b(?:(0?[1-9]|1[0-2])(?::([0-5]\d))?\s*([ap])\.?m\b|([01]?\d|2[0-3]):([0-5]\d)\b)/gi,
-    ),
-  ]
-  const zoned = /\b(UTC|GMT|EST|PST|EAT|CET|EDT|PDT)\b/i.test(text)
-  const time = parts.length <= 1 && times.length === 1 && !zoned ? clockValue(times[0]) : ''
+  const times = clockExpressions(text)
+  const single = parts.length === 1 && !uncertain ? parts[0].date : ''
+  const sourceClock = parts.length <= 1 ? readClock(text, single) : undefined
+  const reviewTime = sourceClock === 'review'
+  const resolved = sourceClock && sourceClock !== 'review' ? sourceClock : undefined
+  const date = resolved?.day ?? single
+  const time = resolved?.time ?? ''
   const original = parts.map((p) => text.slice(p.start, p.end))
   const unmatched: string[] = []
   for (const clock of times) {
@@ -339,7 +367,11 @@ export function parseDraft(source: string, now = new Date()) {
     }
     part.start = Math.min(part.start, start)
     part.end = Math.max(part.end, end)
-    if (!zoned) part.time = clockValue(clock)
+    const clockReading = readClock(text.slice(part.start, part.end), part.date)
+    if (clockReading && clockReading !== 'review') {
+      part.time = clockReading.time
+      part.date = clockReading.day
+    } else if (clockReading === 'review') part.time = ''
   }
   const repeat: Frequency = /\b(daily|every day)\b|በየቀኑ/i.test(text)
     ? 'daily'
@@ -354,7 +386,7 @@ export function parseDraft(source: string, now = new Date()) {
   // student can choose a date without losing the source text.
   const expressions = parts.map((p) => text.slice(p.start, p.end))
   const multiple = parts.length > 1
-  const dateSource = (multiple ? expressions : original).join(' · ')
+  const dateSource = (multiple || resolved?.zone || reviewTime ? expressions : original).join(' · ')
   const title = draftTitle(text, expressions, unmatched)
   const options = parts.map((p, i) => ({
     label: expressions[i],
@@ -367,6 +399,8 @@ export function parseDraft(source: string, now = new Date()) {
     time,
     repeat,
     ...(dateSource ? { dateSource } : {}),
+    ...(reviewTime ? { reviewTime } : {}),
+    ...(resolved?.zone ? { convertedTime: true } : {}),
     ...(multiple ? { options } : {}),
   }
 }

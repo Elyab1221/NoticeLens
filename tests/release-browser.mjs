@@ -63,7 +63,7 @@ export async function releaseBrowser(engine) {
         url.origin === base &&
         !url.search &&
         (core.includes(url.pathname) ||
-          ['/api/account', '/sw.js'].includes(url.pathname) ||
+          ['/api/account', '/api/reminders', '/sw.js'].includes(url.pathname) ||
           /^\/engine\/(?:ocr\.js|(?:amh|eng)\.traineddata|tesseract-core(?:-simd|-relaxedsimd)?-lstm\.wasm\.js|(?:standard_fonts|wasm|cmaps)\/[\w.-]+)$/.test(
             url.pathname,
           ))

@@ -13,6 +13,39 @@ export function notificationPermission(): Permission {
   return 'unsupported'
 }
 
+// The site permission can change in browser controls while the original
+// request is still open. Listen for either outcome, and clean up the loser.
+export async function requestDevicePermission() {
+  const current = notificationPermission()
+  if (current !== 'default') return current
+  const prompt = Notification.requestPermission()
+  if (!navigator.permissions) return prompt
+  let watching: PermissionStatus | undefined
+  let closed = false
+  let changed: () => void
+  const update = new Promise<NotificationPermission>((resolve) => {
+    changed = () => {
+      const value = notificationPermission()
+      if (value === 'granted' || value === 'denied') resolve(value)
+    }
+    void navigator.permissions
+      .query({ name: 'notifications' })
+      .then((state) => {
+        if (closed) return
+        watching = state
+        state.addEventListener('change', changed)
+        changed()
+      })
+      .catch(() => {})
+  })
+  try {
+    return await Promise.race([prompt, update])
+  } finally {
+    closed = true
+    watching?.removeEventListener('change', changed!)
+  }
+}
+
 export async function notifyDevice(t: T, reminders?: Reminder[]) {
   const first = reminders?.[0]
   const single = reminders?.length === 1 ? first : undefined
@@ -30,7 +63,7 @@ export async function notifyDevice(t: T, reminders?: Reminder[]) {
           'You have ' + reminders.length + ' deadline reminders to review.',
           'የሚታዩ ' + reminders.length + ' የቀነ ገደብ ማስታወሻዎች አሉ።',
         )
-      : t('Notifications are working on this device.', 'ማሳወቂያዎች በዚህ መሣሪያ ላይ እየሰሩ ነው።')
+      : t('This is a NoticeLens test alert.', 'ይህ የNoticeLens የሙከራ ማሳወቂያ ነው።')
   const target = single
     ? single.task
       ? 'planner'

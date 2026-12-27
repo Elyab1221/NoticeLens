@@ -23,7 +23,12 @@ await context.addInitScript((endpoint) => {
   ServiceWorkerRegistration.prototype.showNotification = async (title, opts) =>
     window.received.push({ title, opts })
   const fake = {
-    endpoint,
+    get endpoint() {
+      return endpoint + (localStorage.getItem('rotation') || '')
+    },
+    get expirationTime() {
+      return localStorage.getItem('expired') ? Date.now() - 1000 : null
+    },
     unsubscribe: async () => {
       localStorage.removeItem('testSubscribed')
       return true
@@ -32,6 +37,7 @@ await context.addInitScript((endpoint) => {
   PushManager.prototype.subscribe = async (options) => {
     if (!options.userVisibleOnly || options.applicationServerKey.length !== 65)
       throw Error('Missing public key')
+    localStorage.removeItem('expired')
     localStorage.setItem('testSubscribed', 'true')
     return fake
   }
@@ -125,6 +131,59 @@ try {
   await ready()
   assert.equal(await page.evaluate(() => window.received.length), 0)
   assert.equal(changes.length, 3)
+  // Exercise the actual notificationclick listener and client routing without
+  // waiting for user input on an OS notification.
+  await worker.evaluate(async (target) => {
+    let result
+    const event = new Event('notificationclick')
+    event.notification = { close() {}, data: { target } }
+    event.waitUntil = (p) => {
+      result = p
+    }
+    self.dispatchEvent(event)
+    await result
+  }, actual[0].options.data.target)
+  await page.locator('.notice-alert-row').first().waitFor()
+  assert.equal(new URL(page.url()).hash, '#notice/' + id + '/dates')
+  await nav('settings/reminders')
+  await ready()
+  const rotation = page.waitForRequest(
+    (req) => req.method() === 'POST' && req.url().endsWith('/api/reminders'),
+  )
+  await page.evaluate(() => {
+    localStorage.setItem('rotation', '-rotated')
+    window.dispatchEvent(new Event('focus'))
+  })
+  await rotation
+  await page.waitForFunction(async () => {
+    const request = indexedDB.open('noticelens')
+    return new Promise((resolve) => {
+      request.onsuccess = () => {
+        const db = request.result
+        const get = db.transaction('delivery').objectStore('delivery').get('device')
+        get.onsuccess = () => {
+          db.close()
+          resolve(
+            get.result?.handle === 'test-4' &&
+              !JSON.stringify(get.result).includes('fcm.googleapis.com'),
+          )
+        }
+      }
+    })
+  })
+  assert.equal(changes[3].previous, 'test-3')
+  assert.equal(changes[3].endpoint, endpoint + '-rotated')
+  assert.deepEqual(changes[3].times, changes[2].times.slice(1))
+  await page.evaluate(() => {
+    localStorage.setItem('expired', '1')
+    window.dispatchEvent(new Event('focus'))
+  })
+  await page.getByText(/Subscription expired/).waitFor()
+  assert.deepEqual(changes[4], { action: 'cancel', handle: 'test-4' })
+  await button('Enable background alerts').click()
+  await ready()
+  assert.equal(changes[5].endpoint, endpoint + '-rotated')
+  assert.deepEqual(changes[5].times, changes[3].times)
   await context.setOffline(true)
   await page.locator('.offline-info').waitFor()
   await nav('notices')
@@ -132,16 +191,36 @@ try {
   await button('Remove permanently').click()
   await nav('settings/reminders')
   await waiting()
-  assert.equal(changes.length, 3)
+  assert.equal(changes.length, 6)
   await context.setOffline(false)
   await ready()
-  assert.deepEqual(changes[3], { action: 'cancel', handle: 'test-3' })
+  assert.deepEqual(changes[6], { action: 'cancel', handle: 'test-6' })
   await button('Turn off background alerts').click()
   await page.waitForFunction(() => !localStorage.getItem('testSubscribed'))
-  assert.equal(changes.length, 4)
+  assert.equal(changes.length, 7)
+  await button('Enable background alerts').click()
+  await ready()
+  await page.evaluate(() => localStorage.setItem('expired', '1'))
+  await worker.evaluate(async () => {
+    let done
+    const event = new Event('pushsubscriptionchange')
+    event.waitUntil = (p) => {
+      done = p
+    }
+    self.dispatchEvent(event)
+    await done
+  })
+  await page.getByText(/Subscription expired/).waitFor()
+  await button('Enable background alerts').click()
+  await ready()
+  await context.setOffline(true)
+  await page.locator('.offline-info').waitFor()
+  await button('Turn off background alerts').click()
+  await page.waitForFunction(() => !localStorage.getItem('testSubscribed'))
+  assert.equal(changes.length, 7)
   assert.deepEqual(errors, [])
   console.log(
-    'Explicit opt-in, time-only schedule, offline changes, retries, closed-page worker, duplicate prevention and cancellation passed.',
+    'Explicit opt-in, time-only schedule, offline changes, retries, closed-page worker, click routing, endpoint rotation, expiry, renewal, duplicate prevention and cancellation passed.',
   )
 } catch (error) {
   console.log(

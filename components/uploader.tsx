@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Upload, ArrowRight, ShieldCheck, FileText, BookOpen } from 'lucide-react'
 import { ErrorState, ProcessingState, useLanguage } from './common'
 import { Button } from './ui/button'
+import { fingerprint } from '@/lib/fingerprint'
 import { analyzeLocal } from '@/lib/analysis'
 import {
   MAX_TEXT,
@@ -20,6 +21,7 @@ export function useDocumentUpload(t: T, onComplete: (n: Notice) => void) {
   const [scanLanguage, setScanLanguage] = useState<ScanLanguage>('both')
   const controller = useRef<AbortController | null>(null)
   const [file, setFile] = useState<File>()
+  const [hash, setHash] = useState('')
   const [progress, report] = useState<{
     stage: 'checking' | 'starting' | ScanStage
     page?: number
@@ -135,6 +137,7 @@ export function useDocumentUpload(t: T, onComplete: (n: Notice) => void) {
     controller.current = null
     report(undefined)
     setFile(undefined)
+    setHash('')
     setScanLanguage('both')
     setPreview('')
     setError('')
@@ -153,6 +156,9 @@ export function useDocumentUpload(t: T, onComplete: (n: Notice) => void) {
       report({ stage: 'checking' })
       const kind = await validateFile(f)
       if (token !== seq.current) return
+      const digest = await fingerprint(f)
+      if (token !== seq.current) return
+      setHash(digest)
       if (kind === 'pdf') {
         const canvas = document.createElement('canvas')
         const count = await renderPDF(f, 1, canvas)
@@ -197,7 +203,7 @@ export function useDocumentUpload(t: T, onComplete: (n: Notice) => void) {
         scanLanguage,
       )
       if (token === seq.current) {
-        const notice = analyzeLocal(pages, file)
+        const notice = { ...analyzeLocal(pages, file), fingerprint: hash }
         reset()
         onComplete(notice)
       }
@@ -212,6 +218,7 @@ export function useDocumentUpload(t: T, onComplete: (n: Notice) => void) {
     }
   }
   return {
+    hash,
     pasted,
     enterText,
     readText,

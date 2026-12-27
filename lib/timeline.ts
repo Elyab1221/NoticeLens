@@ -7,11 +7,11 @@ import {
   type DateStatus,
   readDates,
 } from './calendar-dates'
-import { dateRole, type DateRole } from './date-role'
+import { dateRole, eventType, type DateRole } from './date-role'
 import { researchDates } from './research'
 import { support } from './evidence'
 import { nextDue, type Task } from './planner'
-import { isClosingDate, type Deadline } from './reminders'
+import { isClosingDate, reviewChoice, type Deadline } from './reminders'
 import type { Fact, Notice, T } from './types'
 
 export type EventKind = DateRole | 'personal'
@@ -42,7 +42,7 @@ export function overviewDates(n: Notice) {
           )
           ? 0
           : 1
-        : role === 'age' || role === 'published'
+        : role === 'age' || role === 'published' || role === 'eligibility'
           ? 3
           : 2
       return { f, rank }
@@ -52,6 +52,8 @@ export function overviewDates(n: Notice) {
 }
 export function eventLabels(t: T): Record<EventKind, string> {
   return {
+    eligibility: t('Eligibility cutoff', 'የብቃት መቁረጫ ቀን'),
+    results: t('Results notification', 'የውጤት ማሳወቂያ'),
     age: t('Age cutoff', 'የዕድሜ መቁረጫ ቀን'),
     published: t('Publication date', 'የህትመት ቀን'),
     event: t('Event date', 'የዝግጅት ቀን'),
@@ -59,9 +61,33 @@ export function eventLabels(t: T): Record<EventKind, string> {
     deadline: t('Deadline', 'ቀነ ገደብ'),
     exam: t('Examination', 'ፈተና'),
     interview: t('Interview', 'ቃለ መጠይቅ'),
+    registration: t('Registration', 'ምዝገባ'),
+    submission: t('Document submission', 'ሰነድ ማስገቢያ'),
+    orientation: t('Orientation', 'ገለጻ'),
     other: t('Important date', 'አስፈላጊ ቀን'),
     personal: t('Personal deadline', 'የግል ቀነ ገደብ'),
   }
+}
+export function reminderLabel(date: Deadline, t: T) {
+  switch (eventType(date.role, date.fact.quote)) {
+    case 'registration-deadline':
+      return t('Registration deadline', 'የምዝገባ ቀነ ገደብ')
+    case 'documents-deadline':
+      return t('Document submission deadline', 'የሰነድ ማስገቢያ ቀነ ገደብ')
+    case 'payment-deadline':
+      return t('Payment deadline', 'የክፍያ ቀነ ገደብ')
+    case 'deadline':
+      if (/\b(?:applications?|apply)\b/i.test(date.fact.quote))
+        return t('Application deadline', 'የማመልከቻ ቀነ ገደብ')
+      break
+    case 'workshop':
+      return t('Workshop', 'ወርክሾፕ')
+    case 'webinar':
+      return t('Webinar', 'የመስመር ላይ ውይይት')
+    case 'meeting':
+      return t('Meeting', 'ስብሰባ')
+  }
+  return eventLabels(t)[date.role]
 }
 export function timelineFor(notice: Notice, reminders: Deadline[] = []) {
   const entries: TimelineEvent[] = []
@@ -90,10 +116,11 @@ export function timelineFor(notice: Notice, reminders: Deadline[] = []) {
         d.confirmedByUser &&
         d.notice.id === notice.id &&
         d.fact.page === fact.page &&
-        d.fact.quote === fact.quote,
+        d.fact.quote === fact.quote &&
+        d.fact.value === fact.value,
     )
-    const iso = choice?.iso || reading?.iso
-    const closing = isClosingDate(fact, notice) || !!choice
+    const iso = choice?.sourceIso || reading?.iso
+    const closing = isClosingDate(fact, notice) || (!!choice && choice.role === 'deadline')
     const kind = closing ? 'deadline' : dateRole(quote, original)
     entries.push({
       source: 'document',
@@ -104,6 +131,7 @@ export function timelineFor(notice: Notice, reminders: Deadline[] = []) {
       calendar: reading?.status,
       confirmedByUser: !!choice,
       review:
+        !!reviewChoice(fact, notice) ||
         !validatedDate(reading) ||
         (kind === 'deadline' && !closing) ||
         support(fact, notice) !== 'direct',

@@ -1,10 +1,13 @@
 import {
   alertRule,
   localDay,
-  reminderTime,
+  eventAlertAt,
+  eventIdentity,
+  type Receipts,
   type Deadline,
   type ReminderPreferences,
 } from './reminders'
+import { reminderLabel } from './timeline'
 import type { T } from './types'
 import { byDay, readingFor } from './calendar-dates'
 
@@ -37,8 +40,8 @@ function escapeText(value: string) {
   return value.replace(/[\\;,]/g, '\\$&').replace(/\r\n|\n|\r/g, '\\n')
 }
 
-// One all-day event per civil date and notice. Absolute UTC alarms preserve
-// the chosen local time across offset changes, without implying a cutoff.
+// Keep date-only events all-day. An explicit cutoff is a separate instant
+// from the user's alarm schedule, even when the user overrides alert times.
 export function reminderCalendar(
   dates: Deadline[],
   prefs: ReminderPreferences,
@@ -46,6 +49,7 @@ export function reminderCalendar(
   origin: string,
   t: T,
   includeTitle = false,
+  receipts?: Receipts,
 ) {
   const lines = [
     'BEGIN:VCALENDAR',
@@ -56,16 +60,18 @@ export function reminderCalendar(
   const seen = new Set<string>()
   for (const date of [...dates].sort(byDay)) {
     const { notice, iso } = date
-    const uid = notice.id + '-' + iso + '@noticelens'
+    const rule = alertRule(date, prefs)
+    const identity =
+      eventIdentity(date) + '/' + (rule.enabled ? rule.days.join(',') + '-' + rule.time : 'off')
+    const uid = date.key.replaceAll('/', '-') + '@noticelens'
     if (
-      seen.has(uid) ||
+      seen.has(identity) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(iso) ||
       iso < localDay(new Date(now)) ||
       !/^[\w-]+$/.test(notice.id)
     )
       continue
-    seen.add(uid)
-    const rule = alertRule(date, prefs)
+    seen.add(identity)
     const link = new URL('/#notice/' + notice.id + '/dates', origin).href
     const reading = readingFor(date.fact)
     const calendarNote = reading?.ethiopian
@@ -90,12 +96,15 @@ export function reminderCalendar(
         '\n'
       : ''
     const name = includeTitle ? notice.title : 'NoticeLens'
-    const label = name + ' · ' + t('Application deadline', 'የማመልከቻ ቀነ ገደብ') + ' · ' + iso
+    const event = reminderLabel(date, t)
+    const label = name + ' · ' + event + ' · ' + iso
     lines.push(
       'BEGIN:VEVENT',
       'UID:' + uid,
       'DTSTAMP:' + stamp(now),
-      'DTSTART;VALUE=DATE:' + iso.replaceAll('-', ''),
+      date.clock
+        ? 'DTSTART:' + stamp(date.clock.at)
+        : 'DTSTART;VALUE=DATE:' + iso.replaceAll('-', ''),
       'CLASS:PRIVATE',
       'TRANSP:TRANSPARENT',
       'SUMMARY:' + escapeText(label),
@@ -103,17 +112,26 @@ export function reminderCalendar(
       'DESCRIPTION:' +
         escapeText(
           calendarNote +
-            t(
-              'Check the original notice for the exact cutoff.',
-              'ትክክለኛውን ሰዓት በዋናው ማስታወቂያ ላይ ያረጋግጡ።',
-            ) +
+            event +
+            ' · ' +
+            (date.clock
+              ? date.sourceIso +
+                ' · ' +
+                date.clock.raw +
+                (!date.clock.zone ? ' · ' + t('Device time', 'የመሣሪያ ሰዓት') : '')
+              : t(
+                  'No time stated. Check the original notice.',
+                  'ሰዓቱ አልተገለጸም። ዋናውን ማስታወቂያ ይመልከቱ።',
+                )) +
             '\n' +
             link,
         ),
     )
     if (rule.enabled)
       for (const offset of new Set(rule.days)) {
-        const at = reminderTime(iso, offset, rule.time)
+        const receipt = receipts?.get(date.key + '/' + offset)
+        if (receipt?.dismissed) continue
+        const at = receipt?.snoozedUntil ?? eventAlertAt(date, offset, rule)
         if (at <= now) continue
         lines.push(
           'BEGIN:VALARM',
@@ -142,7 +160,12 @@ export function downloadCalendar(data: string, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
 
-export function taskCalendar(task: import('./planner').Task, first: string, now: number) {
+export function taskCalendar(
+  task: import('./planner').Task,
+  first: string,
+  now: number,
+  alerts = true,
+) {
   const [, month, day] = task.date.split('-').map(Number)
   const lines = [
     'BEGIN:VCALENDAR',
@@ -156,6 +179,7 @@ export function taskCalendar(task: import('./planner').Task, first: string, now:
     'DURATION:PT30M',
     'CLASS:PRIVATE',
     'SUMMARY:' + escapeText(task.title),
+    'DESCRIPTION:' + escapeText(task.title + '\nNoticeLens · ' + task.time),
   ]
   if (task.repeat !== 'once') {
     // The negative month day supplies the last day of shorter months.
@@ -165,20 +189,21 @@ export function taskCalendar(task: import('./planner').Task, first: string, now:
       rule += ';BYMONTH=2;BYMONTHDAY=29,-1;BYSETPOS=1'
     lines.push(rule)
   }
-  for (const minutes of task.lead ? [task.lead, 0] : [0]) {
-    const trigger = !minutes
-      ? 'PT0S'
-      : minutes >= 1440
-        ? '-P' + minutes / 1440 + 'D'
-        : '-PT' + minutes + 'M'
-    lines.push(
-      'BEGIN:VALARM',
-      'TRIGGER:' + trigger,
-      'ACTION:DISPLAY',
-      'DESCRIPTION:' + escapeText(task.title),
-      'END:VALARM',
-    )
-  }
+  if (alerts)
+    for (const minutes of task.lead ? [task.lead, 0] : [0]) {
+      const trigger = !minutes
+        ? 'PT0S'
+        : minutes >= 1440
+          ? '-P' + minutes / 1440 + 'D'
+          : '-PT' + minutes + 'M'
+      lines.push(
+        'BEGIN:VALARM',
+        'TRIGGER:' + trigger,
+        'ACTION:DISPLAY',
+        'DESCRIPTION:' + escapeText(task.title),
+        'END:VALARM',
+      )
+    }
   lines.push('END:VEVENT', 'END:VCALENDAR')
   return lines.map(fold).join('\r\n') + '\r\n'
 }

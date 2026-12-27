@@ -1,13 +1,15 @@
+import { fingerprint, DuplicateNotice } from './fingerprint'
 import Dexie, { type Table } from 'dexie'
-import type { Task } from './planner'
+import { nextDue, type Task } from './planner'
 import type { Link, Preferences } from './cloud/model'
 import type { Notice } from './types'
 import { restoreNotice, storeOriginal, type StoredNotice } from './local-file'
 import type { Delivery } from './background-reminders'
 import {
   ruleId,
-  deadlineChoice,
-  deadlinesFor,
+  reviewChoice,
+  datesForNotice,
+  doneId,
   localDay,
   selectedDate,
   validSelection,
@@ -43,9 +45,28 @@ export async function savedTasks() {
   }
 }
 
+export class DuplicateTask extends Error {
+  constructor(public readonly existing: Task) {
+    super('duplicate-task')
+  }
+}
+function sameTask(a: Task, b: Task) {
+  const title = (value: string) => value.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
+  return (
+    a.id !== b.id &&
+    a.date === b.date &&
+    a.time === b.time &&
+    a.repeat === b.repeat &&
+    title(a.title) === title(b.title)
+  )
+}
 // Clear stale background alarms in the same transaction as a schedule change.
 export function writeTask(task: Task, action: 'save' | 'delete' | 'complete' = 'save') {
   return db.transaction('rw', db.tasks, db.reminders, db.delivery, async () => {
+    if (action === 'save') {
+      const existing = await db.tasks.filter((other) => sameTask(other, task)).first()
+      if (existing) throw new DuplicateTask(existing)
+    }
     if (action === 'delete') await db.tasks.delete(task.id)
     else await db.tasks.put(task)
     if (action !== 'complete') await db.reminders.where('noticeId').equals(task.id).delete()
@@ -77,23 +98,33 @@ export function deleteNotice(id: string, owner?: string, version?: number) {
   })
 }
 
-// One device-only preference per notice and civil date. Reuse the indexed
+function sameFact(a: Deadline['fact'], b: Deadline['fact']) {
+  return a.page === b.page && a.value === b.value && a.quote === b.quote
+}
+async function noticeReceipts(id: string) {
+  return new Map((await db.reminders.where('noticeId').equals(id).toArray()).map((r) => [r.id, r]))
+}
+// One device-only preference per notice event. Reuse the indexed
 // receipt store so deletion, sign-out and cross-tab updates stay atomic.
 export function changeDeadlineAlert(date: Deadline, rule?: AlertRule) {
   const { notice, key, iso } = date
   return db.transaction('rw', db.notices, db.reminders, db.delivery, async () => {
     const current = await db.notices.get(notice.id)
-    if (
-      !current ||
-      key !== notice.id + '/' + iso ||
-      current.owner !== notice.owner ||
-      current.localVersion !== notice.localVersion
-    )
+    if (!current || current.owner !== notice.owner || current.localVersion !== notice.localVersion)
       throw Error('stale')
+    const receipts = await noticeReceipts(notice.id)
+    const live = datesForNotice(restoreNotice(current), '', receipts).find(
+      (d) => d.key === key && d.iso === iso,
+    )
+    if (!live || !live.related.some((f) => sameFact(f, date.fact))) throw Error('stale')
     const id = ruleId(key)
     if (rule) {
       const { enabled, days, time } = reminderPreferences(JSON.stringify(rule))
-      await db.reminders.put({ id, noticeId: notice.id, rule: { enabled, days, time } })
+      await db.reminders.put({
+        id,
+        noticeId: notice.id,
+        rule: { enabled, days, time, followSource: !!rule.followSource && !!live.clock },
+      })
     } else await db.reminders.delete(id)
     await db.reminders
       .where('id')
@@ -117,7 +148,9 @@ export function confirmDeadline(
   const { notice, fact, id } = choice
   return db.transaction('rw', db.notices, db.reminders, db.delivery, async () => {
     const current = await db.notices.get(notice.id)
-    const live = current && deadlineChoice(fact, restoreNotice(current))
+    const saved = current && restoreNotice(current)
+    const original = saved?.facts.find((f) => f.kind === 'date' && sameFact(f, fact))
+    const live = saved && original && reviewChoice(original, saved)
     if (
       !current ||
       current.owner !== notice.owner ||
@@ -127,28 +160,36 @@ export function confirmDeadline(
       live.iso !== choice.iso
     )
       throw Error('stale')
-    const prior = selectedDate(live, await db.reminders.get(id))
-    if (prior?.iso !== previous?.iso || prior?.source !== previous?.source) throw Error('stale')
+    const before = await noticeReceipts(notice.id)
+    const prior = selectedDate(live, before.get(id))
+    if (
+      prior?.iso !== previous?.iso ||
+      prior?.source !== previous?.source ||
+      prior?.time !== previous?.time
+    )
+      throw Error('stale')
     if (next) {
       if (!validSelection(live, next) || next.iso < localDay(new Date())) throw Error('date')
       await db.reminders.put({ id, noticeId: notice.id, confirmed: { quote: fact.quote, ...next } })
     } else {
       await db.reminders.delete(id)
     }
-    if (!prior || prior.iso === next?.iso) return
-
-    // Removing one choice must not cancel a different deadline on the same
-    // day. Keep custom alert settings when moving a single reminder.
-    const key = notice.id + '/' + prior.iso
-    const remaining = await db.reminders.where('noticeId').equals(notice.id).toArray()
-    const receipts = new Map(remaining.map((r) => [r.id, r]))
-    if (deadlinesFor([live.notice], prior.iso, receipts).some((d) => d.key === key)) return
-    const oldRule = receipts.get(ruleId(key))
-    if (next && oldRule?.rule) {
-      const moved = ruleId(notice.id + '/' + next.iso)
-      if (!receipts.has(moved)) await db.reminders.put({ ...oldRule, id: moved })
+    if (!prior || (prior.iso === next?.iso && prior.time === next.time)) return
+    const matching = (d: Deadline) => d.related.some((f) => sameFact(f, fact))
+    const old = datesForNotice(live.notice, '', before).find(matching)
+    if (!old) return
+    const { key } = old
+    // Preserve a schedule shared by two references to the same event.
+    const after = await noticeReceipts(notice.id)
+    const dates = datesForNotice(live.notice, '', after)
+    if (dates.some((d) => d.key === key && (!matching(d) || d.related.length > 1))) return
+    const replacement = dates.find(matching)
+    const oldRule = before.get(ruleId(key))
+    if (replacement && oldRule?.rule && !replacement.rule) {
+      await db.reminders.put({ ...oldRule, id: ruleId(replacement.key) })
     }
-    await db.reminders.delete(ruleId(key))
+    await db.reminders.delete(doneId(key))
+    if (replacement?.key !== key) await db.reminders.delete(ruleId(key))
     await db.reminders
       .where('id')
       .startsWith(key + '/')
@@ -170,13 +211,80 @@ export async function reminderReceipts() {
   }
 }
 
+export type BellAction = 'dismiss' | 'done' | 'reopen' | number
+export type BellUndo = { event: Reminder; id: string; token: string; before?: Receipt }
+export function manageAlert(event: Reminder, action: BellAction, undo?: BellUndo) {
+  return db.transaction('rw', db.notices, db.tasks, db.reminders, db.delivery, async () => {
+    const { notice, task, receipt, iso } = event
+    const complete = action === 'done' || action === 'reopen'
+    const key = task ? task.id + '/' + iso : event.key
+    const id = complete ? doneId(key) : receipt
+    const before = await db.reminders.get(id)
+    const token = crypto.randomUUID()
+    if (undo && (undo.id !== id || before?.actionId !== undo.token)) throw Error('stale')
+    const base = { id, noticeId: notice.id, actionId: token }
+    const saved = task ? await db.tasks.get(task.id) : undefined
+    if (task) {
+      if (
+        !saved ||
+        saved.updated !== task.updated ||
+        (!undo && saved.doneThrough !== task.doneThrough)
+      )
+        throw Error('stale')
+      if (complete) {
+        const reopening = action === 'reopen' || !!undo
+        if (reopening ? saved.doneThrough !== iso : nextDue(saved, localDay(new Date())) !== iso)
+          throw Error('stale')
+        await db.tasks.update(task.id, { doneThrough: reopening ? before?.priorDone : iso })
+      }
+    } else {
+      const row = await db.notices.get(notice.id)
+      if (!row || row.owner !== notice.owner || row.localVersion !== notice.localVersion)
+        throw Error('stale')
+      const status = await db.reminders.get(doneId(key))
+      if (!!status?.completed !== ((!!undo && complete) || action === 'reopen'))
+        throw Error('stale')
+    }
+    if (undo) {
+      if (undo.before) await db.reminders.put(undo.before)
+      else await db.reminders.delete(id)
+    } else if (action === 'reopen') await db.reminders.delete(id)
+    else if (action === 'done')
+      await db.reminders.put({ ...base, completed: true, priorDone: saved?.doneThrough })
+    else {
+      if (before?.dismissed || (before?.snoozedUntil && before.snoozedUntil !== event.at))
+        throw Error('stale')
+      if (action === 'dismiss') await db.reminders.put({ ...before, ...base, dismissed: true })
+      else {
+        if (![10, 30, 60].includes(action)) throw Error('time')
+        const snoozedUntil = Math.max(Date.now(), event.at) + action * 60000
+        await db.reminders.put({ ...base, snoozedUntil })
+      }
+    }
+    await db.delivery
+      .where('id')
+      .equals('device')
+      .modify((plan) => {
+        plan.alarms = plan.alarms.filter((a) =>
+          complete ? !a.receipt.startsWith(key + '/') : a.receipt !== receipt,
+        )
+      })
+    return { event, id, token, before }
+  })
+}
+
 // A write transaction makes the check-and-set atomic across tabs and installed windows.
 export function markReminders(reminders: Reminder[], action: 'sent' | 'dismissed') {
   return db.transaction('rw', db.notices, db.tasks, db.reminders, async () => {
     const updated: Reminder[] = []
     for (const r of reminders) {
       const current = await db.reminders.get(r.receipt)
-      if (current?.dismissed || current?.[action]) continue
+      if (
+        current?.dismissed ||
+        current?.[action] ||
+        (current?.snoozedUntil && current.snoozedUntil !== r.at)
+      )
+        continue
       if (r.task) {
         const saved = await db.tasks.get(r.task.id)
         if (
@@ -185,7 +293,11 @@ export function markReminders(reminders: Reminder[], action: 'sent' | 'dismissed
           (saved.doneThrough && saved.doneThrough >= r.iso)
         )
           continue
-      } else if (!(await db.notices.where(':id').equals(r.notice.id).count())) continue
+      } else if (
+        !(await db.notices.where(':id').equals(r.notice.id).count()) ||
+        (await db.reminders.get(doneId(r.key)))?.completed
+      )
+        continue
       await db.reminders.put({ ...current, id: r.receipt, noticeId: r.notice.id, [action]: true })
       updated.push(r)
     }
@@ -193,6 +305,16 @@ export function markReminders(reminders: Reminder[], action: 'sent' | 'dismissed
   })
 }
 
+// A rejected browser API call is not a successful delivery.
+export function releaseAlerts(rows: Reminder[]) {
+  return db.transaction('rw', db.reminders, async () => {
+    for (const r of rows) {
+      const entry = await db.reminders.get(r.receipt)
+      if (entry?.sent && !entry.dismissed && (!entry.snoozedUntil || entry.snoozedUntil === r.at))
+        await db.reminders.update(r.receipt, { sent: false })
+    }
+  })
+}
 export async function savedNotices(uid?: string) {
   try {
     const rows = await db.notices
@@ -200,7 +322,31 @@ export async function savedNotices(uid?: string) {
       .reverse()
       .filter((n) => !n.owner || n.owner === uid)
       .toArray()
-    return rows.map(restoreNotice)
+    const notices = rows.map(restoreNotice)
+    // Index older originals one at a time, outside transactions. A missing
+    // file must never prevent reading a saved notice or its reminders.
+    for (const n of notices) {
+      if (n.fingerprint || !n.original) continue
+      try {
+        const hash = await fingerprint(n.original)
+        n.fingerprint = hash
+        await db.notices
+          .where(':id')
+          .equals(n.id)
+          .modify((live) => {
+            if (
+              !live.fingerprint &&
+              live.original &&
+              live.owner === n.owner &&
+              live.localVersion === n.localVersion
+            )
+              live.fingerprint = hash
+          })
+      } catch {
+        /* An evicted original can still have saved text. */
+      }
+    }
+    return notices
   } catch {
     return null
   }
@@ -230,6 +376,11 @@ export function setSetting(key: string, value: string) {
 }
 
 export async function saveNotice(n: Notice, alreadySaved: boolean, uid?: string) {
+  const hash = n.original
+    ? alreadySaved && n.fingerprint
+      ? n.fingerprint
+      : await fingerprint(n.original)
+    : undefined
   await storeOriginal(n.original, (original) =>
     db.transaction('rw', db.notices, db.links, async () => {
       const current = await db.notices.get(n.id)
@@ -241,7 +392,20 @@ export async function saveNotice(n: Notice, alreadySaved: boolean, uid?: string)
       )
         throw Error('stale')
       const owner = alreadySaved ? n.owner : uid
-      await db.notices.put({ ...n, original, owner, localVersion: (n.localVersion || 0) + 1 })
+      if (!current && hash) {
+        // Include a second tab saving the same upload under the same write lock.
+        const match = await db.notices
+          .filter((row) => (!row.owner || row.owner === uid) && row.fingerprint === hash)
+          .first()
+        if (match) throw new DuplicateNotice(match.id)
+      }
+      await db.notices.put({
+        ...n,
+        original,
+        fingerprint: hash,
+        owner,
+        localVersion: (n.localVersion || 0) + 1,
+      })
       if (owner) {
         const link = await db.links.get([owner, n.id])
         if (link)

@@ -17,7 +17,8 @@ function example() {
         ocr: false,
       },
     ],
-    new File(['%PDF-1.7'], 'private.pdf', { type: 'application/pdf' }),
+    // Each simulated upload is a distinct notice, even with the same filename.
+    new File(['%PDF-1.7\n%', crypto.randomUUID()], 'private.pdf', { type: 'application/pdf' }),
   )
   return {
     ...n,

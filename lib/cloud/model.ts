@@ -167,7 +167,7 @@ export function encode(link: Link, n?: Notice): Envelope {
     if (!n || link.id !== n.id || link.uid !== n.owner) throw new SyncError('invalid')
     // An explicit allowlist prevents device paths, file bytes, credentials and
     // any future unrelated Notice properties from silently entering backups.
-    const { owner: _, localVersion: __, original: ___, ...data } = n
+    const { owner: _, localVersion: __, original: ___, fingerprint: ____, ...data } = n
     // PDF coordinates are only used with the local viewer.
     const pages = data.pages.map((page) => {
       const copy = { ...page }

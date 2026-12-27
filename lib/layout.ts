@@ -190,6 +190,19 @@ function blocks(lines: Line[], size: number): Line[][] {
 // Abbreviations inside a date are not sentence boundaries. Keep a
 // parenthesized second calendar next to the date it verifies.
 export function dateContinuation(left: string, right: string) {
+  // A wrapped clock continues its date, including a PDF line break
+  // after the year or AM/PM. Do not attach an unrelated time row.
+  if (
+    /\b\d{4}(?:\s+(?:E\.?C\.?|G\.?C\.?))?[)\]]?[,;]?(\s+at)?$/i.test(left) &&
+    /^(?:at\s+|በ\s*)?(?:\d{1,2}:\d{2}|\d{1,2}\s*[ap]\.?m\b|noon\b|midnight\b)/i.test(right) &&
+    (/^(?:at\s|በ)/i.test(right) || /\bat$/i.test(left))
+  )
+    return true
+  if (
+    /(?:\d{1,2}:\d{2}|\d\s*[ap]\.?m\.?)$/i.test(left) &&
+    /^(?:EAT|UTC|GMT|East Africa(?:n)? Time|[ECMP][SD]T|CET|IST|BST)\b/i.test(right)
+  )
+    return true
   return (
     (/\b(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.$/i.test(left) &&
       /^\d{1,2}\b/.test(right)) ||

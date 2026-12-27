@@ -1,4 +1,6 @@
 'use client'
+import { ClockField } from './clock-field'
+import { displayTime, validTime } from '@/lib/event-time'
 import { PlannerTimeline } from './timeline'
 import type { Notice } from '@/lib/types'
 import { useEffect, useState, useRef } from 'react'
@@ -29,10 +31,10 @@ import {
   type Frequency,
 } from '@/lib/planner'
 import { byDay, calendarLabel, readDates } from '@/lib/calendar-dates'
-import { writeTask } from '@/lib/database'
+import { DuplicateTask, writeTask, setting } from '@/lib/database'
 import { extract } from '@/lib/extract'
-import { reminderTime } from '@/lib/reminders'
-import { taskCalendar } from '@/lib/reminder-calendar'
+import { reminderTime, reminderPreferences } from '@/lib/reminders'
+import { taskCalendar, downloadCalendar } from '@/lib/reminder-calendar'
 import type { T } from '@/lib/types'
 import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
@@ -80,7 +82,22 @@ export function usePlannerDraft(route: string, t: T) {
           review.dateSource && calendarLabel(readDates(review.dateSource)[0]?.status, t, true),
           !review.date &&
             t('Choose a date. No single clear date was found.', 'ግልጽ ቀን አልተገኘም። ቀን ይምረጡ።'),
-          !review.time && t('09:00 is a suggested time.', '09:00 የተጠቆመ ሰዓት ነው።'),
+          review.reviewTime &&
+            t(
+              'The time or time zone needs review. Enter the local time below.',
+              'ሰዓቱን ወይም የሰዓት ክልሉን ያረጋግጡ። የአካባቢ ሰዓት ያስገቡ።',
+            ),
+          review.convertedTime &&
+            t(
+              'The date and time have been converted to your device time.',
+              'ቀኑና ሰዓቱ ወደ መሣሪያዎ ሰዓት ተቀይረዋል።',
+            ),
+          !review.reviewTime &&
+            !review.time &&
+            t(
+              'No time stated. The suggested time comes from Settings.',
+              'ሰዓት አልተገለጸም። የተጠቆመው ሰዓት ከቅንብሮች ነው።',
+            ),
         ]
           .filter(Boolean)
           .join(' ')
@@ -113,11 +130,15 @@ export function usePlannerDraft(route: string, t: T) {
   function suggest(text: string) {
     const draft = parseDraft(text)
     const lead = draft.repeat === 'yearly' ? 10080 : draft.repeat === 'monthly' ? 1440 : 60
-    const { options, ...fields } = draft
     update({
-      ...fields,
+      title: draft.title,
+      date: draft.date,
+      repeat: draft.repeat,
       dateSource: draft.dateSource,
-      time: options ? '' : draft.time || initial.time,
+      time:
+        draft.options || draft.reviewTime
+          ? ''
+          : draft.time || reminderPreferences(setting('reminders')).time,
       lead,
     })
     tip(draft)
@@ -229,17 +250,6 @@ export function usePlannerDraft(route: string, t: T) {
   }
 }
 
-function download(task: Task, date: string) {
-  const blob = new Blob([taskCalendar(task, date, Date.now())], {
-    type: 'text/calendar;charset=utf-8',
-  })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = 'NoticeLens-' + date + '.ics'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 30000)
-}
 export function Planner({
   draft: d,
   items,
@@ -249,6 +259,11 @@ export function Planner({
 }) {
   const { t, language } = useLanguage()
   const { prefs, tasks, today, taskStorage } = useReminders()
+  const download = (task: Task, date: string) =>
+    downloadCalendar(
+      taskCalendar(task, date, Date.now(), prefs.enabled),
+      'NoticeLens-' + date + '.ics',
+    )
   const [removing, remove] = useState<Task>()
   const [busy, setBusy] = useState(false)
   const [replacement, replace] = useState<Task>()
@@ -292,8 +307,17 @@ export function Planner({
       if (action === 'save') d.report(t('Reminder saved on this device.', 'ማስታወሻው በመሣሪያው ተቀምጧል።'))
       if (action === 'delete') remove(undefined)
       return true
-    } catch {
+    } catch (err) {
       remove(undefined)
+      if (err instanceof DuplicateTask) {
+        d.fail(
+          t(
+            'This task already exists at that date and time. Edit it in My tasks.',
+            'ይህ ተግባር በዚህ ቀንና ሰዓት ተቀምጧል። በተግባሮቼ ውስጥ ያርትዑት።',
+          ),
+        )
+        return false
+      }
       setIssue(
         t('Could not save this change. Check your browser storage.', 'ለውጡ አልተቀመጠም። ማከማቻዎን ይፈትሹ።'),
       )
@@ -314,10 +338,10 @@ export function Planner({
         : undefined,
   }
   const first = f.date ? nextDue(candidate, today) : ''
-  const early = first && f.time && f.lead ? alertAt(first, f.time, f.lead) : null
+  const early = first && validTime(f.time) && f.lead ? alertAt(first, f.time, f.lead) : null
   function submit(exportOnly: boolean) {
     if (!candidate.title) return d.fail(t('Enter a title.', 'ርዕስ ያስገቡ።'))
-    if (!first || reminderTime(first, 0, f.time) <= Date.now()) {
+    if (!first || !validTime(f.time) || reminderTime(first, 0, f.time) <= Date.now()) {
       return d.fail(t('Choose a future due date and time.', 'ወደፊት ያለ ቀንና ሰዓት ይምረጡ።'))
     }
     const task = { ...candidate, id: d.editing?.id || 'task-' + crypto.randomUUID() }
@@ -550,15 +574,11 @@ export function Planner({
                     onChange={(e) => d.update({ date: e.target.value })}
                   />
                 </label>
-                <label className="field">
-                  {t('Due time', 'ሰዓት')}
-                  <input
-                    required
-                    type="time"
-                    value={f.time}
-                    onChange={(e) => d.update({ time: e.target.value })}
-                  />
-                </label>
+                <ClockField
+                  label={t('Due time', 'ሰዓት')}
+                  value={f.time}
+                  onChange={(time) => d.update({ time })}
+                />
                 <label className="field">
                   {t('Repeat', 'ድግግሞሽ')}
                   <select
@@ -601,11 +621,7 @@ export function Planner({
                 <p className="plan-preview">
                   <AlarmClock />
                   {early > now
-                    ? t('Early alert · ', 'ቅድመ ማሳወቂያ · ') +
-                      new Date(early).toLocaleString(locale, {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      })
+                    ? t('Early alert · ', 'ቅድመ ማሳወቂያ · ') + displayTime(early, language)
                     : t(
                         'Early alert time has passed for this date.',
                         'ለዚህ ቀን የቅድመ ማሳወቂያው ሰዓት አልፏል።',
@@ -725,7 +741,7 @@ export function Planner({
           <ReminderSettingsLink />
           <p className="subtle">
             {t(
-              'In-app alerts work offline while NoticeLens is open. For alerts when closed, enable background alerts or import the calendar file.',
+              'In-app and device alerts work while NoticeLens is open. For alerts when closed, check Background alerts in Settings or import the calendar file.',
               'NoticeLens ክፍት ሲሆን ያለ በይነመረብም ማሳወቂያ ይሰራል። ሲዘጋ ለማግኘት የዳራ ማሳወቂያን ያብሩ ወይም ፋይሉን ያስገቡ።',
             )}
           </p>

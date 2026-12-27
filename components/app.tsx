@@ -17,6 +17,7 @@ import {
 } from './common'
 import { Button } from './ui/button'
 import { Dialog } from './ui/dialog'
+import { DuplicateNotice } from '@/lib/fingerprint'
 import { reconcileSaved } from '@/lib/reconcile'
 import { example } from '@/lib/example'
 import type { Language, Notice, T } from '@/lib/types'
@@ -39,6 +40,7 @@ export function NoticeApp() {
   const [exampleChecks, setExampleChecks] = useState<string[]>([])
   const [examplePlan, setExamplePlan] = useState<Notice['opportunity']>()
   const [removing, remove] = useState<Notice>()
+  const [duplicateId, setDuplicateId] = useState('')
   const [pending, replaceDraft] = useState<Notice>()
   const [warning, warn] = useState('')
   const [saving, busy] = useState(false)
@@ -65,6 +67,15 @@ export function NoticeApp() {
     () => (saved || []).filter((n) => !n.owner || n.owner === account.uid).map(reconcileSaved),
     [saved, account.uid],
   )
+  const duplicate = duplicateId
+    ? items.find((n) => n.id === duplicateId)
+    : upload.hash
+      ? [...items, draft].find((n) => n?.fingerprint === upload.hash)
+      : undefined
+  function closeDuplicate() {
+    if (!duplicateId) upload.reset()
+    setDuplicateId('')
+  }
   // Keep the reader mounted until Dexie delivers the persisted version.
   // Clearing a draft as soon as the write resolves can reset an open section.
   useEffect(() => {
@@ -137,6 +148,10 @@ export function NoticeApp() {
       await saveNotice(n, alreadySaved, account.uid || undefined)
       return true
     } catch (error) {
+      if (error instanceof DuplicateNotice) {
+        setDuplicateId(error.existing)
+        return false
+      }
       warn(
         error instanceof Error && error.message === 'stale'
           ? t(
@@ -319,6 +334,37 @@ export function NoticeApp() {
           </AppShell>
         )}
         {account.accountOpen && <AccountDialog {...{ account, online, unsaved }} />}
+        <Dialog
+          open={!!duplicate && !!(duplicateId || onUploader)}
+          onClose={closeDuplicate}
+          title={t('This document is already here', 'ይህ ሰነድ አስቀድሞ ተከፍቷል')}
+          description={t(
+            'The file matches an existing notice. Open it to keep your progress and avoid duplicate reminders.',
+            'ፋይሉ ካለው ማስታወቂያ ጋር አንድ ነው። ሂደትዎን ለመጠበቅና ተደጋጋሚ ማስታወሻዎችን ለማስቀረት ያለውን ይክፈቱ።',
+          )}
+          close={t('Close', 'ዝጋ')}
+        >
+          {duplicate && (
+            <>
+              <p className="duplicate-title">
+                <strong>{duplicate.title}</strong>
+              </p>
+              <div className="buttons">
+                <Button
+                  onClick={() => {
+                    closeDuplicate()
+                    location.hash = 'notice/' + duplicate.id
+                  }}
+                >
+                  {t('Open existing notice', 'ያለውን ማስታወቂያ ክፈት')}
+                </Button>
+                <Button variant="outline" onClick={closeDuplicate}>
+                  {t('Cancel', 'ተው')}
+                </Button>
+              </div>
+            </>
+          )}
+        </Dialog>
         <Dialog
           open={!!pending && !!draft && onUploader}
           onClose={() => replaceDraft(undefined)}

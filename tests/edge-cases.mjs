@@ -41,17 +41,13 @@ const calendar = async (label, control) => {
     const name = FELLOWSHIP_PDF
       ? 'East Africa Innovation Fellowship 2027 (Multi-Page Notice)'
       : 'Engineering Fellowship 2027'
-    assert(
-      text.includes(
-        'SUMMARY:' + (enabled ? name : 'NoticeLens') + ' · Application deadline · 2027-08-10',
-      ),
-    )
+    assert(text.includes('SUMMARY:' + (enabled ? name : 'NoticeLens') + ' · Deadline · 2027-08-10'))
     assert.equal(text.includes(name), enabled)
     assert.equal(text.match(/BEGIN:VEVENT/g)?.length, 1)
-    assert(text.includes('CLASS:PRIVATE') && text.includes('DTSTART;VALUE=DATE:20270810'))
+    assert(text.includes('CLASS:PRIVATE') && text.includes('DTSTART:20270810T205900Z'))
     assert.doesNotMatch(text, /fellowship@|example\.org|20270715|600-word/)
     assert.equal(text.match(/BEGIN:VALARM/g)?.length, 3)
-    assert.match(text, /TRIGGER;VALUE=DATE-TIME:20270807T060000Z/)
+    assert.match(text, /TRIGGER;VALUE=DATE-TIME:20270807T205900Z/)
     // Separate exports can cross a second when using the real device clock.
     const stamps = text.match(/^DTSTAMP:\d{8}T\d{6}Z$/gm)
     assert.equal(stamps?.length, 1)
@@ -246,11 +242,11 @@ try {
     )
   await btn('Create draft').click()
   assert.equal(
-    await plan.locator('input[maxlength]').inputValue(),
+    await plan.getByRole('textbox', { name: 'Title', exact: true }).inputValue(),
     '🚨 URGENT! የ2027 የትምህርት ዕድል - Register',
   )
   const due = plan.locator('input[type=date]')
-  const time = plan.locator('input[type=time]')
+  const time = plan.getByRole('textbox', { name: 'Due time', exact: true })
   assert.equal(await due.inputValue(), '')
   assert.equal(await time.inputValue(), '')
   await plan.getByText(/Multiple dates found/).waitFor()

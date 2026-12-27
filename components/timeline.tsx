@@ -1,7 +1,7 @@
 'use client'
 import { sourceReference } from '@/lib/types'
 import { dateHeading, calendarLabel } from '@/lib/calendar-dates'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CalendarDays, ChevronRight, ExternalLink } from 'lucide-react'
 import {
   dateStatus,
@@ -20,13 +20,22 @@ export function NoticeTimeline({
   notice,
   select,
   go,
+  renderActions,
 }: {
   notice: Notice
   select: (f: Fact) => void
   go: (tab: string) => void
+  renderActions?: (fact: Fact) => ReactNode
 }) {
   const { dates } = useReminders()
-  return <Timeline items={timelineFor(notice, dates)} select={select} go={go} />
+  return (
+    <Timeline
+      items={timelineFor(notice, dates)}
+      select={select}
+      go={go}
+      renderActions={renderActions}
+    />
+  )
 }
 export function PlannerTimeline({ notices }: { notices: Notice[] }) {
   const { t } = useLanguage()
@@ -87,10 +96,12 @@ function Timeline({
   items,
   select,
   go,
+  renderActions,
 }: {
   items: TimelineEvent[]
   select?: (f: Fact) => void
   go?: (s: string) => void
+  renderActions?: (fact: Fact) => ReactNode
 }) {
   const { t } = useLanguage()
   const { today } = useReminders()
@@ -204,6 +215,7 @@ function Timeline({
                             {body}
                           </button>
                         )}
+                        {fact && renderActions?.(fact)}
                       </li>
                     )
                   })}

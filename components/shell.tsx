@@ -219,7 +219,8 @@ export function Overview({
   name: string
 }) {
   const { t } = useLanguage()
-  const { dates, tasks, today } = useReminders()
+  const { dates: allDates, tasks, today } = useReminders()
+  const dates = allDates.filter((d) => d.role === 'deadline' && !d.completed)
   const upcoming = tasks
     .map((task) => ({ task, iso: nextDue(task, today) }))
     .filter((item) => item.iso)

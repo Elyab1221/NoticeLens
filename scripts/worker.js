@@ -11,10 +11,99 @@ self.addEventListener('notificationclick', (event) => {
       const current = windows.find((w) => new URL(w.url).pathname === '/')
       if (current) {
         // A hash navigation preserves an unsaved scan and session-only API key.
-        await current.focus()
         current.postMessage({ type: 'nl:open', target: safe })
+        // Routing still works when the browser declines to raise this tab.
+        await current.focus().catch(() => {})
       } else {
         await self.clients.openWindow('/#' + safe)
+      }
+    })(),
+  )
+})
+
+// A browser may replace an existing push address while all windows are
+// closed. Rebind only previously authorized future times. Never create a
+// subscription or prompt from the worker. A missing subscription needs an
+// explicit renewal from Settings.
+function withDevicePlan(change) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('noticelens')
+    req.onupgradeneeded = () => req.transaction.abort()
+    req.onerror = () => reject(req.error)
+    req.onsuccess = () => {
+      const db = req.result
+      if (!db.objectStoreNames.contains('delivery')) {
+        db.close()
+        resolve(null)
+        return
+      }
+      const tx = db.transaction('delivery', change ? 'readwrite' : 'readonly')
+      const store = tx.objectStore('delivery')
+      const get = store.get('device')
+      get.onsuccess = () => {
+        if (change && get.result) store.put(change(get.result))
+      }
+      tx.oncomplete = () => {
+        db.close()
+        resolve(get.result)
+      }
+      tx.onabort = () => {
+        db.close()
+        reject(tx.error)
+      }
+    }
+  })
+}
+
+async function rebindPush(subscription) {
+  const plan = await withDevicePlan()
+  if (!plan?.enabled || !plan.handle || !subscription || Notification.permission !== 'granted')
+    return
+  const current = await self.registration.pushManager.getSubscription()
+  if (subscription.endpoint !== current?.endpoint) return
+  const bytes = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(subscription.endpoint),
+  )
+  const endpointId = Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join(
+    '',
+  )
+  if (endpointId === plan.endpointId) return
+  const times = plan.scheduled.filter(
+    (at) => at > Date.now() && plan.alarms.some((a) => a.at === at),
+  )
+  if (!times.length) return
+  const response = await fetch('/api/reminders', {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'content-type': 'application/json', 'x-noticelens': 'reminders' },
+    body: JSON.stringify({
+      action: 'schedule',
+      endpoint: subscription.endpoint,
+      times,
+      previous: plan.handle,
+    }),
+    signal: AbortSignal.timeout(25000),
+  })
+  if (!response.ok) return
+  const { handle } = await response.json()
+  if (typeof handle === 'string')
+    await withDevicePlan((live) =>
+      live.handle === plan.handle && live.enabled
+        ? { ...live, endpointId, handle, scheduled: times }
+        : live,
+    )
+}
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const rebind = () => rebindPush(event.newSubscription)
+        if (navigator.locks) await navigator.locks.request('nl-delivery', rebind)
+        else await rebind()
+      } finally {
+        const windows = await self.clients.matchAll({ type: 'window' })
+        for (const page of windows) page.postMessage({ type: 'nl:subscription' })
       }
     })(),
   )
@@ -41,6 +130,7 @@ function claimDueAlarms() {
       const receipts = tx.objectStore('reminders')
       const now = Date.now()
       const ids = []
+      const claims = []
       current.onsuccess = () => {
         for (const alarm of current.result?.alarms || []) {
           if (alarm.at > now + 5000 || now - alarm.at > 3600000) continue
@@ -51,8 +141,21 @@ function claimDueAlarms() {
             if (!exists.result) return
             const previous = receipts.get(alarm.receipt)
             previous.onsuccess = () => {
-              if (previous.result?.dismissed || previous.result?.sent) return
-              receipts.put({ id: alarm.receipt, noticeId: alarm.noticeId, sent: true })
+              if (
+                previous.result?.dismissed ||
+                previous.result?.sent ||
+                (previous.result?.snoozedUntil && previous.result.snoozedUntil !== alarm.at)
+              )
+                return
+              const claim = {
+                ...previous.result,
+                id: alarm.receipt,
+                noticeId: alarm.noticeId,
+                sent: true,
+                delivery: now,
+              }
+              receipts.put(claim)
+              claims.push(claim)
               ids.push(alarm.noticeId)
             }
           }
@@ -60,7 +163,34 @@ function claimDueAlarms() {
       }
       tx.oncomplete = () => {
         db.close()
-        resolve({ ids, am: current.result?.language === 'am' })
+        resolve({ ids, claims, am: current.result?.language === 'am' })
+      }
+      tx.onabort = () => {
+        db.close()
+        reject(tx.error)
+      }
+    }
+  })
+}
+
+function releaseFailedClaims(claims) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('noticelens')
+    open.onupgradeneeded = () => open.transaction.abort()
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      const tx = db.transaction('reminders', 'readwrite')
+      const store = tx.objectStore('reminders')
+      for (const claim of claims) {
+        const req = store.get(claim.id)
+        req.onsuccess = () => {
+          if (req.result?.delivery === claim.delivery) store.put({ ...req.result, sent: false })
+        }
+      }
+      tx.oncomplete = () => {
+        db.close()
+        resolve()
       }
       tx.onabort = () => {
         db.close()
@@ -77,23 +207,27 @@ self.addEventListener('push', (event) => {
       if (!due?.ids.length) return
       const { ids, am } = due
       const single = ids.length === 1 ? ids[0] : null
-      await self.registration.showNotification(
-        am ? 'NoticeLens · የቀነ ገደብ ማስታወሻ' : 'NoticeLens · Deadline reminder',
-        {
-          body: am
-            ? 'ቀነ ገደቡን ለማየት የተቀመጡ ማስታወቂያዎችዎን ይክፈቱ።'
-            : 'Open NoticeLens to check your upcoming reminders.',
-          icon: '/icon-192.png',
-          tag: 'nl-deadline-' + (single || 'group'),
-          data: {
-            target: single
-              ? single.startsWith('task-')
-                ? 'planner'
-                : 'notice/' + single + '/dates'
-              : 'reminders',
+      try {
+        await self.registration.showNotification(
+          am ? 'NoticeLens · የቀነ ገደብ ማስታወሻ' : 'NoticeLens · Deadline reminder',
+          {
+            body: am
+              ? 'ቀነ ገደቡን ለማየት የተቀመጡ ማስታወቂያዎችዎን ይክፈቱ።'
+              : 'Open NoticeLens to check your upcoming reminders.',
+            icon: '/icon-192.png',
+            tag: 'nl-deadline-' + (single || 'group'),
+            data: {
+              target: single
+                ? single.startsWith('task-')
+                  ? 'planner'
+                  : 'notice/' + single + '/dates'
+                : 'reminders',
+            },
           },
-        },
-      )
+        )
+      } catch {
+        await releaseFailedClaims(due.claims)
+      }
     })(),
   )
 })

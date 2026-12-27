@@ -160,7 +160,7 @@ try {
   await p.evaluate(() => localStorage.setItem('testPermission', 'denied'))
   await date(15, '11:00')
   await nav('settings')
-  await p.getByText(/Notifications are blocked/).waitFor()
+  await p.getByText(/Notifications are blocked\. Allow them/).waitFor()
   assert.equal(await p.evaluate(() => window.asked), 0)
   assert.equal(uploads, 0)
   assert.deepEqual(errors, [])

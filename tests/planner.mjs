@@ -13,7 +13,7 @@ p.setDefaultTimeout(18000)
 const errors = []
 p.on('pageerror', (e) => errors.push(e.message))
 const btn = (name) => p.getByRole('button', { name, exact: true })
-const title = p.locator('.plan-form input[maxlength]')
+const title = p.locator('.plan-form').getByRole('textbox', { name: 'Title', exact: true })
 const date = p.locator('.plan-form input[type=date]')
 const row = p.locator('.plan-row')
 const capture = async (name) => {
@@ -36,7 +36,13 @@ try {
   await btn('Create draft').click()
   assert.equal(await title.inputValue(), 'Internet bill')
   assert.equal(await date.inputValue(), '2030-01-31')
-  assert.equal(await p.locator('.plan-form input[type=time]').inputValue(), '18:00')
+  assert.equal(
+    await p
+      .locator('.plan-form')
+      .getByRole('textbox', { name: 'Due time', exact: true })
+      .inputValue(),
+    '18:00',
+  )
   await btn('Save reminder').click()
   await row.waitFor()
   await capture('desktop')

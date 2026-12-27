@@ -280,8 +280,11 @@ export function Reader({
                     {t('Reminders and calendar', 'ማስታወሻዎችና የቀን መቁጠሪያ')}
                   </Button>
                 )}
-                <NoticeTimeline {...basic} go={go} />
-                {!sample && <NoticeAlerts notice={n} {...{ saved, update, saving }} />}
+                {sample ? (
+                  <NoticeTimeline {...basic} go={go} />
+                ) : (
+                  <NoticeAlerts {...basic} {...{ saved, update, saving, go }} />
+                )}
               </section>
             )}
             {tab === 'prepare' && (

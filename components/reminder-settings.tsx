@@ -1,22 +1,26 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { ClockField } from './clock-field'
+import { displayTime, validTime } from '@/lib/event-time'
 import { Bell, CalendarPlus, Check, Plus, Send, X } from 'lucide-react'
 import { useReminders } from './reminders'
 import { BackgroundAlerts } from './background-alerts'
 import { useLanguage } from './common'
 import { Button } from './ui/button'
-import { notificationPermission, notifyDevice } from '@/lib/device-alerts'
+import { notificationPermission, notifyDevice, requestDevicePermission } from '@/lib/device-alerts'
 import { downloadCalendar, reminderCalendar } from '@/lib/reminder-calendar'
 import type { AlertRule } from '@/lib/reminders'
 
 export function ScheduleForm({
   value,
+  sourceTime,
   onSave,
   onCancel,
   disabled = false,
 }: {
   value?: AlertRule
+  sourceTime?: string
   onSave?: (r: AlertRule) => void
   onCancel?: () => void
   disabled?: boolean
@@ -24,6 +28,7 @@ export function ScheduleForm({
   const { t } = useLanguage()
   const { prefs: global, save } = useReminders()
   const prefs = value || global
+  const leadId = useId()
   const [custom, setCustom] = useState('')
   const [days, setDays] = useState(prefs.days)
   const [time, setTime] = useState(prefs.time)
@@ -52,14 +57,16 @@ export function ScheduleForm({
       className="schedule-form"
       onSubmit={(e) => {
         e.preventDefault()
-        if (custom) {
-          addCustom()
-          return
-        }
-        if (!days.length || !time) return
         if (disabled) return
-        if (onSave) onSave({ days, time, enabled: true })
-        else save({ ...global, days, time })
+        if (!validTime(time))
+          return setIssue(t('Enter a time from 00:00 to 23:59.', 'ከ00:00 እስከ 23:59 ያለ ሰዓት ያስገቡ።'))
+        if (custom && (!/^\d{1,3}$/.test(custom) || +custom < 1 || +custom > 365))
+          return addCustom()
+        const offsets = custom ? [...new Set([...days, +custom])].sort((a, b) => b - a) : days
+        if (!offsets.length) return
+        if (onSave)
+          onSave({ days: offsets, time, enabled: true, followSource: sourceTime === time })
+        else save({ ...global, days: offsets, time })
       }}
     >
       <fieldset>
@@ -82,25 +89,22 @@ export function ScheduleForm({
         </div>
       </fieldset>
       <div className="schedule-fields">
-        <label className="field">
-          {t('Local time', 'በመሣሪያዎ ሰዓት')}
-          <input
-            type="time"
-            value={time}
-            required
-            onChange={(e) => {
-              setTime(e.target.value)
-              setIssue('')
-            }}
-          />
-        </label>
+        <ClockField
+          label={t('Local time', 'የአካባቢ ሰዓት')}
+          value={time}
+          onChange={(v) => {
+            setTime(v)
+            setIssue('')
+          }}
+          disabled={disabled}
+        />
         <div>
-          <label className="field" htmlFor="lead-days">
+          <label className="field" htmlFor={leadId}>
             {t('Custom days before', 'ስንት ቀናት በፊት')}
           </label>
           <div className="custom-days">
             <input
-              id="lead-days"
+              id={leadId}
               type="text"
               inputMode="numeric"
               maxLength={3}
@@ -118,7 +122,13 @@ export function ScheduleForm({
           </div>
         </div>
       </div>
-      {(issue || !days.length) && (
+      {sourceTime && (
+        <small className="subtle">
+          {t('Event time on this device', 'በዚህ መሣሪያ የዝግጅቱ ሰዓት')} · {sourceTime}.{' '}
+          {t('Changing the alert keeps the event time intact.', 'ማስታወሻውን መቀየር የዝግጅቱን ሰዓት አይቀይርም።')}
+        </small>
+      )}
+      {(issue || (!days.length && !custom)) && (
         <p role="alert">
           {issue ||
             t(
@@ -127,9 +137,12 @@ export function ScheduleForm({
             )}
         </p>
       )}
-      {(dirty || onSave) && (
+      {(dirty || onSave || !!custom) && (
         <div className="buttons">
-          <Button type="submit" disabled={disabled || !days.length || !time || !!custom}>
+          <Button
+            type="submit"
+            disabled={disabled || (!days.length && !custom) || !validTime(time)}
+          >
             {onSave ? t('Save reminder', 'ማስታወሻውን ያስቀምጡ') : t('Save schedule', 'መርሐ ግብሩን ያስቀምጡ')}
           </Button>
           <Button
@@ -155,14 +168,15 @@ function DeviceControls() {
   const { t } = useLanguage()
   const { prefs, save, permission, setPermission, error } = useReminders()
   const [busy, wait] = useState(false)
-  const [feedback, inform] = useState('')
+  const [notice, report] = useState<{ message: string; forPermission: typeof permission }>()
+  const inform = (message: string) => report({ message, forPermission: permission })
+  const feedback = notice?.forPermission === permission ? notice.message : ''
   const enabled = prefs.browser && permission === 'granted'
   async function enable() {
     wait(true)
     inform('')
     try {
-      const result =
-        notificationPermission() === 'granted' ? 'granted' : await Notification.requestPermission()
+      const result = await requestDevicePermission()
       setPermission(result)
       if (result === 'granted') save({ ...prefs, browser: true })
       else if (result === 'default')
@@ -242,7 +256,10 @@ function DeviceControls() {
         </div>
       )}
       <p role="status">
-        {feedback ||
+        {(permission === 'default' &&
+          busy &&
+          t('Choose Allow or Block in your browser.', 'በአሳሽዎ ፍቀድ ወይም አግድ ይምረጡ።')) ||
+          feedback ||
           (error === 'device' &&
             t('A device alert failed. Try a test.', 'ማሳወቂያ አልተላከም። ሙከራ ያድርጉ።'))}
       </p>
@@ -252,12 +269,12 @@ function DeviceControls() {
 
 export function ReminderSettings() {
   const { t, language } = useLanguage()
-  const { prefs, save, next, dates, error } = useReminders()
+  const { prefs, save, next, dates, error, receipts } = useReminders()
   const [calendarInfo, report] = useState('')
   const first = next[0]
   const [titles, include] = useState(false)
   function download() {
-    const ics = reminderCalendar(dates, prefs, Date.now(), location.origin, t, titles)
+    const ics = reminderCalendar(dates, prefs, Date.now(), location.origin, t, titles, receipts)
     if (!ics) {
       report(t('No future reminders to export.', 'መጪ ማስታወሻ የለም።'))
       return
@@ -291,7 +308,7 @@ export function ReminderSettings() {
       </div>
       <p>
         {t(
-          'This switch controls all alerts. The schedule below applies to saved notices. Planner tasks have their own times. Reopen the app to catch up offline.',
+          'This switch controls all alerts. Saved notices use the stated time when available, otherwise the time below. Planner tasks have their own times. Reopen the app to catch up offline.',
           'ይህ ማብሪያ ሁሉንም ማሳወቂያዎች ይቆጣጠራል። የታችኛው መርሐግብር ለማስታወቂያዎች ነው። የዕቅድ ተግባራት የራሳቸው ሰዓት አላቸው። ከመስመር ውጭ እያሉ ያመለጡዎትን ማስታወሻዎች ለማየት መተግበሪያውን እንደገና ይክፈቱ።',
         )}
       </p>
@@ -309,22 +326,18 @@ export function ReminderSettings() {
           <p className="schedule-note" role="status">
             <Bell />
             {first
-              ? t('Next reminder · ', 'ቀጣይ ማስታወሻ · ') +
-                new Date(first.at).toLocaleString(
-                  language === 'am' ? 'am-ET-u-ca-gregory' : 'en-GB',
-                  { dateStyle: 'medium', timeStyle: 'short' },
-                )
+              ? t('Next reminder · ', 'ቀጣይ ማስታወሻ · ') + displayTime(first.at, language)
               : t('No upcoming reminders scheduled.', 'መጪ ማስታወሻ አልተያዘም።')}
           </p>
           <DeviceControls />
-          <BackgroundAlerts />
         </>
       )}
+      <BackgroundAlerts />
       <div className="reminder-option">
         <h3>{t('Calendar alerts · offline', 'የቀን መቁጠሪያ ማሳወቂያዎች · ያለ በይነመረብ')}</h3>
         <p>
           {t(
-            'One event per notice deadline. Alerts follow your device schedule. Removed reminders export without alerts. Export personal tasks in Planner. Replace earlier imports after changes.',
+            'One event per deadline or scheduled notice event. Alerts follow your device schedule. Removed reminders export without alerts. Export personal tasks in Planner. Replace earlier imports after changes.',
             'ለእያንዳንዱ ቀነ ገደብ አንድ ክስተት ይዘጋጃል። ማሳወቂያዎች የመሣሪያዎን መርሐ ግብር ይከተላሉ። የተወገዱ ማስታወሻዎች ያለ ማንቂያ ይላካሉ። የግል ዕቅዶችን ከዕቅድ ያውርዱ። ለውጥ ሲኖር የቀድሞውን ይተኩ።',
           )}
         </p>

@@ -1,5 +1,5 @@
 import { db } from './database'
-import { alertRule, reminderTime, type Deadline, type ReminderPreferences } from './reminders'
+import { noticeAlarms, type Receipts, type Deadline, type ReminderPreferences } from './reminders'
 import type { Language } from './types'
 
 export type Alarm = { at: number; noticeId: string; receipt: string }
@@ -9,21 +9,25 @@ export type Delivery = {
   alarms: Alarm[]
   scheduled: number[]
   handle?: string
+  endpointId?: string
+  enabled?: boolean
 }
 export type SyncState = 'off' | 'syncing' | 'ready' | 'waiting' | 'error' | 'expired' | 'limit'
 
-export function alarmPlan(dates: Deadline[], prefs: ReminderPreferences, now: number) {
-  const alarms: Alarm[] = []
-  for (const date of dates) {
-    const rule = alertRule(date, prefs)
-    if (!rule.enabled) continue
-    for (const offset of rule.days) {
-      const at = reminderTime(date.iso, offset, rule.time)
-      if (at >= now - 3600000)
-        alarms.push({ at, noticeId: date.notice.id, receipt: date.key + '/' + offset })
-    }
-  }
-  return alarms.sort((a, b) => a.at - b.at)
+export function alarmPlan(
+  dates: Deadline[],
+  prefs: ReminderPreferences,
+  now: number,
+  receipts?: Receipts,
+): Alarm[] {
+  return noticeAlarms(dates, prefs, receipts)
+    .filter(
+      (r) =>
+        r.at >= now - 3600000 &&
+        !receipts?.get(r.receipt)?.dismissed &&
+        !receipts?.get(r.receipt)?.sent,
+    )
+    .map(({ at, receipt, notice }) => ({ at, receipt, noticeId: notice.id }))
 }
 
 async function request(body: unknown) {
@@ -38,6 +42,18 @@ async function request(body: unknown) {
   return response.json()
 }
 
+export function expired(subscription: PushSubscription | null, now = Date.now()) {
+  return (
+    !subscription || (subscription.expirationTime != null && subscription.expirationTime <= now)
+  )
+}
+// The browser owns the subscription. Keep only a fingerprint for rotation
+// detection, so identical times are rescheduled when the address changes.
+async function endpointId(endpoint: string) {
+  const bytes = new TextEncoder().encode(endpoint)
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('')
+}
 // Serialize schedule replacements, including across tabs. A late response must
 // leave its cancellation handle available to the next replacement.
 let tail: Promise<unknown> = Promise.resolve()
@@ -55,6 +71,8 @@ export function syncDelivery(
       id: 'device',
       scheduled: old?.scheduled || [],
       handle: old?.handle,
+      endpointId: old?.endpointId,
+      enabled,
       alarms: enabled ? alarms : [],
       language,
     }
@@ -67,33 +85,55 @@ export function syncDelivery(
     const times: number[] = []
     for (const at of future) {
       if (times.length === 366 || at > now + 2 * 366 * 86400000) break
+      if (times.length && at - times[times.length - 1] < 60000) continue
       if (times.length >= 24 && at - times[times.length - 24] < 3600000) continue
       times.push(at)
     }
     const result = times.length < future.length ? 'limit' : 'ready'
     const previous = plan.scheduled.filter((t) => t > now)
     const handle = previous.length ? plan.handle : undefined
-    if (!enabled || !times.length) {
+    const reg = await navigator.serviceWorker?.getRegistration()
+    const subscription = await reg?.pushManager?.getSubscription()
+    if (!current()) return 'off'
+    // Disable local delivery and revoke the browser address even if the
+    // signed server cancellation must wait for the next connection.
+    if (!enabled) {
+      try {
+        await subscription?.unsubscribe()
+      } catch {
+        if (!navigator.onLine) return 'waiting'
+        throw Error('Unable to unsubscribe')
+      }
       if (handle) {
         if (!navigator.onLine) return 'waiting'
         await request({ action: 'cancel', handle })
       }
-      if (!enabled) {
-        const registration = await navigator.serviceWorker?.getRegistration()
-        const subscription = await registration?.pushManager?.getSubscription()
-        await subscription?.unsubscribe()
-        await db.delivery.delete('device')
-        return 'off'
+      await db.delivery.delete('device')
+      return 'off'
+    }
+    if (!subscription || expired(subscription, now)) {
+      if (handle && navigator.onLine) {
+        await request({ action: 'cancel', handle })
+        await db.delivery.update('device', {
+          scheduled: [],
+          handle: undefined,
+          endpointId: undefined,
+        })
       }
-      await db.delivery.put({ ...plan, scheduled: [], handle: undefined })
+      return 'expired'
+    }
+    const address = await endpointId(subscription.endpoint)
+    if (!current()) return 'off'
+    if (!times.length) {
+      if (handle) {
+        if (!navigator.onLine) return 'waiting'
+        await request({ action: 'cancel', handle })
+      }
+      await db.delivery.update('device', { scheduled: [], handle: undefined, endpointId: address })
       return result
     }
-    if (!navigator.onLine) return times.join() === previous.join() ? result : 'waiting'
-    const reg = await navigator.serviceWorker?.getRegistration()
-    const subscription = await reg?.pushManager?.getSubscription()
-    if (!subscription) return 'expired'
-    if (handle && times.join() === previous.join()) return result
-    if (!current()) return 'off'
+    if (handle && address === plan.endpointId && times.join() === previous.join()) return result
+    if (!navigator.onLine) return 'waiting'
     const updated = await request({
       action: 'schedule',
       endpoint: subscription.endpoint,
@@ -101,7 +141,11 @@ export function syncDelivery(
       previous: handle,
     })
     if (typeof updated.handle !== 'string') throw Error('Missing schedule')
-    await db.delivery.put({ ...plan, scheduled: times, handle: updated.handle })
+    await db.delivery.update('device', {
+      scheduled: times,
+      handle: updated.handle,
+      endpointId: address,
+    })
     return result
   }
   const perform = async (): Promise<SyncState> =>

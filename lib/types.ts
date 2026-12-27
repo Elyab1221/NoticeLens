@@ -43,6 +43,7 @@ export type Notice = {
   id: string
   owner?: string
   localVersion?: number
+  fingerprint?: string
   title: string
   created: number
   updated?: number
