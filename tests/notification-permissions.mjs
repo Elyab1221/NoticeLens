@@ -16,6 +16,7 @@ async function check(state) {
   const c = await profile(state === 'unsupported')
   const p = c.pages()[0]
   p.setDefaultTimeout(12000)
+  p.setDefaultNavigationTimeout(60000)
   const errors = []
   p.on('pageerror', (e) => errors.push(e.name))
   p.on('request', (r) => {
@@ -32,7 +33,7 @@ async function check(state) {
         Reflect.deleteProperty(window, 'Notification')
       })
     await p.goto(base + '/#settings/reminders')
-    await p.waitForFunction(() => !!navigator.serviceWorker.controller)
+    await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 150000 })
     await bg.waitFor()
     if (state === 'unsupported') {
       await device.getByText(/unavailable here/).waitFor()

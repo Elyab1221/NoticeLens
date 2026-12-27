@@ -17,7 +17,7 @@ export function BackgroundAlerts() {
   const active = prefs.background
   const [check, refresh] = useState(0)
   const [capability, setCapability] = useState<
-    'checking' | 'unavailable' | 'failed' | 'ready' | 'unsupported'
+    'checking' | 'preparing' | 'delayed' | 'unavailable' | 'failed' | 'ready' | 'unsupported'
   >('checking')
   useEffect(() => {
     if (!online) return
@@ -28,6 +28,7 @@ export function BackgroundAlerts() {
     let current = true
     const controller = new AbortController()
     const timer = window.setTimeout(() => controller.abort(), 9000)
+    let installTimer: number | undefined
     setCapability('checking')
     configure(undefined)
     async function load() {
@@ -40,6 +41,14 @@ export function BackgroundAlerts() {
           setCapability('unavailable')
           return
         }
+        // The API is reachable. A first visit can take much longer than the
+        // request deadline while the browser prepares the offline application.
+        // Keep listening for readiness even after showing the slow-setup hint.
+        window.clearTimeout(timer)
+        setCapability('preparing')
+        installTimer = window.setTimeout(() => {
+          if (current) setCapability('delayed')
+        }, 45000)
         const reg = await Promise.race([
           navigator.serviceWorker.ready,
           new Promise<never>((_, reject) => {
@@ -58,12 +67,14 @@ export function BackgroundAlerts() {
         if (current) setCapability('failed')
       } finally {
         window.clearTimeout(timer)
+        window.clearTimeout(installTimer)
       }
     }
     void load()
     return () => {
       current = false
       window.clearTimeout(timer)
+      window.clearTimeout(installTimer)
       controller.abort()
     }
   }, [online, check])
@@ -131,12 +142,22 @@ export function BackgroundAlerts() {
                 )
               : capability === 'checking'
                 ? t('Checking background service…', 'የዳራ አገልግሎት በማረጋገጥ ላይ…')
-                : !allowed
+                : capability === 'preparing'
                   ? t(
-                      'Enable device alerts above and allow notifications first.',
-                      'በመጀመሪያ ከላይ የመሣሪያ ማሳወቂያዎችን ያብሩና ፈቃድ ይስጡ።',
+                      'Preparing background alerts in this browser…',
+                      'በዚህ አሳሽ የዳራ ማሳወቂያዎችን በማዘጋጀት ላይ…',
                     )
-                  : ''
+                  : capability === 'delayed'
+                    ? t(
+                        'Browser setup is taking longer than usual. If it stalls, reload NoticeLens.',
+                        'አሳሹ ለመዘጋጀት ከወትሮው የበለጠ ጊዜ እየወሰደ ነው። ካልተጠናቀቀ NoticeLensን እንደገና ይክፈቱ።',
+                      )
+                    : !allowed
+                      ? t(
+                          'Enable device alerts above and allow notifications first.',
+                          'በመጀመሪያ ከላይ የመሣሪያ ማሳወቂያዎችን ያብሩና ፈቃድ ይስጡ።',
+                        )
+                      : ''
   const feedback = error
     ? t(
         'Could not subscribe. Keep device alerts on and try again.',

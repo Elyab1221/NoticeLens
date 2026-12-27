@@ -63,15 +63,35 @@ const waiting = () => page.getByText(/Waiting for a connection to update/).waitF
 const now = Date.parse('2027-03-10T10:00:00+03:00')
 const tomorrow = Date.parse('2027-03-12T10:30:00+03:00')
 try {
+  await context.clock.install({ time: new Date(now) })
   await context.clock.setFixedTime(new Date(now))
   await page.goto(base + '/#new')
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 150000 })
   const worker = context.serviceWorkers()[0]
   await choose(page, 'scholarship.pdf')
   await button('Save offline').click()
   await page.locator('.doc-meta .saved').waitFor()
   const id = new URL(page.url()).hash.split('/')[1]
+  // A slow first install must not masquerade as a failed scheduler request.
+  // Hold only readiness, then release the actual registration without a reload.
+  await page.evaluate(() => {
+    const sw = navigator.serviceWorker
+    const active = sw.ready
+    const delayed = new Promise((resolve) => {
+      window.finishInstall = () => {
+        delete sw.ready
+        resolve(active)
+      }
+    })
+    Object.defineProperty(sw, 'ready', { configurable: true, value: delayed })
+  })
   await nav('settings/reminders')
+  await page.getByText(/Preparing background alerts in this browser/).waitFor()
+  await page.clock.fastForward(46000)
+  await page.getByText(/Browser setup is taking longer/).waitFor()
+  assert.equal(changes.length, 0)
+  await page.evaluate(() => window.finishInstall())
+  await page.getByText(/Enable device alerts above/).waitFor()
   await button('Enable device alerts').click()
   await button('Enable background alerts').waitFor()
   assert.equal(changes.length, 0)
