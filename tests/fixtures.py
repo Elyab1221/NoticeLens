@@ -83,3 +83,39 @@ c.drawString(40,740,'Application results')
 c.drawString(40,713,'Students will be notified by email.')
 c.showPage()
 c.save()
+
+# Multi-page fellowship with the same application and age day. Split an item
+# and a URL as well as the instruction before its contact address.
+c=canvas.Canvas(str(out/'edge-fellowship.pdf'), pagesize=(620,820))
+for page, content in enumerate([
+ ['Engineering Fellowship 2027', 'Sponsor: Community Foundation', '1. Program Summary:',
+  'This 12-month fellowship funds university tuition, laptop equipment, and mentorship',
+  'for high-achieving secondary graduates entering engineering or computer science.',
+  '2. Key Timeline (Check Carefully):', 'Published: 12 January 2027.',
+  'Orientation meeting: April 10, 2027.'],
+ ['Page 2: Eligibility & Academic Requirements', 'Applicants must satisfy ALL of the following criteria:',
+  '- Must be under 22 years old on August 10, 2027.',
+  '- Minimum GPA of 3.5/4.0 or equivalent 88% national exam score.',
+  '- Must reside in Ethiopia, Kenya, or Rwanda at the time of application.',
+  'Required Application Packet:', '1. Certified academic transcripts.',
+  '2. School ID or passport.',
+  '3. One 600-word essay describing a local community',
+  'problem you want to solve.', '4. Proof of household income (optional).'],
+ ['Page 3: Final Deadline, Submission & Disclaimers',
+  'Final Submission Deadline: August 10, 2027 at 11:59 PM EAT.',
+  'Interview Dates: September 2, 2027 to September 5, 2027.', 'How to Submit:',
+  'Upload all documents to https://eastafricainnovation.example.org/',
+  'apply or email', "fellowship@eastafricainnovation.example.org with subject 'EAIF 2027 Application'.",
+  'Late or incomplete submissions will be automatically disqualified.']
+]):
+ for i,line in enumerate(content):
+  c.setFont('Helvetica-Bold' if not i else 'Helvetica', (15 if page==0 else 13) if not i else 11)
+  c.drawString(55,780-i*20,line)
+ c.showPage()
+c.save()
+photo=Image.new('RGB',(1480,820),'#fbfaf5')
+draw=ImageDraw.Draw(photo)
+for i,line in enumerate(['School Coding Grant 2027','Workshop Date: November 15, 2026',
+                         'Open to Grade 11 students.', 'Bring your school ID.']):
+ draw.text((75,75+110*i),line,'black',font=ImageFont.truetype('C:/Windows/Fonts/arial.ttf',46))
+photo.save(out/'edge-past.png')

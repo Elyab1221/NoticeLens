@@ -76,6 +76,7 @@ try {
   await success.locator('#add-account-button').waitFor()
   await success.waitForLoadState('load')
   await success.getByText(email, { exact: true }).click()
+  if (!success.isClosed()) await success.waitForEvent('close')
   await dialog.getByText(email).waitFor()
   assert.equal(new URL(p.url()).hash, '#overview')
   await button(dialog, 'Sign out').click()
@@ -113,6 +114,8 @@ try {
       hasTouch: true,
     })
     await embedded.goto(base)
+    // The server-rendered menu is visible before the app can handle clicks.
+    await embedded.waitForFunction(() => !!navigator.serviceWorker.controller)
     await button(embedded, 'Open menu').click()
     await button(embedded, 'Sign in').click()
     const d = embedded.getByRole('dialog')

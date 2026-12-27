@@ -307,3 +307,20 @@ export function disputedGregorian(f: Pick<import('./types').Fact, 'quote' | 'val
     return
   return gregorianISO(d.gregorian)
 }
+
+// Format only a resolved Gregorian day for display. Keep dual-calendar
+// text, uncertainty, original quotations and stored reminder keys intact.
+const amDate = new Intl.DateTimeFormat('am-ET-u-ca-gregory', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+export function dateHeading(value: string, t: T) {
+  if (t('en', 'am') !== 'am') return value
+  const [reading] = readDates(value)
+  const iso = validatedDate(reading)
+  if (!iso || !reading.gregorian) return value
+  const label = amDate.format(new Date(iso + 'T00:00:00Z')) + ' እ.ኤ.አ.'
+  return value.replace(reading.gregorian, label)
+}

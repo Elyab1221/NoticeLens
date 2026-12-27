@@ -66,20 +66,25 @@ export function usePlannerDraft(route: string, t: T) {
   const [editing, edit] = useState<Task>()
   const [source, setSource] = useState('')
   const [review, tip] = useState<ReturnType<typeof parseDraft>>()
-  const hint = review
-    ? [
-        t(
-          'Check the draft against the message. Relative dates use today. Missing years use the next date.',
-          'ረቂቅ ነው። ዝርዝሩን ከመልዕክቱ ጋር ያረጋግጡ።',
-        ),
-        review.dateSource && calendarLabel(readDates(review.dateSource)[0]?.status, t, true),
-        !review.date &&
-          t('Choose a date. No single clear date was found.', 'ግልጽ ቀን አልተገኘም። ቀን ይምረጡ።'),
-        !review.time && t('09:00 is a suggested time.', '09:00 የተጠቆመ ሰዓት ነው።'),
-      ]
-        .filter(Boolean)
-        .join(' ')
-    : ''
+  const hint = review?.options
+    ? t(
+        'Multiple dates found. Choose one or enter a date and time below.',
+        'ብዙ ቀናት ተገኝተዋል። አንዱን ይምረጡ ወይም ቀንና ሰዓት ከታች ያስገቡ።',
+      )
+    : review
+      ? [
+          t(
+            'Check the draft against the message. Relative dates use today. Missing years use the next date.',
+            'ረቂቅ ነው። ዝርዝሩን ከመልዕክቱ ጋር ያረጋግጡ።',
+          ),
+          review.dateSource && calendarLabel(readDates(review.dateSource)[0]?.status, t, true),
+          !review.date &&
+            t('Choose a date. No single clear date was found.', 'ግልጽ ቀን አልተገኘም። ቀን ይምረጡ።'),
+          !review.time && t('09:00 is a suggested time.', '09:00 የተጠቆመ ሰዓት ነው።'),
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : ''
   const [error, fail] = useState('')
   const [status, progress] = useState('')
   const [dirty, change] = useState(false)
@@ -108,7 +113,13 @@ export function usePlannerDraft(route: string, t: T) {
   function suggest(text: string) {
     const draft = parseDraft(text)
     const lead = draft.repeat === 'yearly' ? 10080 : draft.repeat === 'monthly' ? 1440 : 60
-    update({ ...draft, dateSource: draft.dateSource, time: draft.time || initial.time, lead })
+    const { options, ...fields } = draft
+    update({
+      ...fields,
+      dateSource: draft.dateSource,
+      time: options ? '' : draft.time || initial.time,
+      lead,
+    })
     tip(draft)
   }
   async function scan(file: File, caption = '') {
@@ -196,6 +207,7 @@ export function usePlannerDraft(route: string, t: T) {
     source,
     setSource,
     hint,
+    options: review?.options,
     error,
     fail,
     status,
@@ -490,6 +502,31 @@ export function Planner({
               </p>
             )}
             <fieldset disabled={!!d.status || busy}>
+              {d.options?.some((o) => o.date && o.date >= today) && (
+                <div
+                  className="buttons plan-choices"
+                  role="group"
+                  aria-label={t('Choose a date', 'ቀን ይምረጡ')}
+                >
+                  {d.options.map(({ date, time, label }, i) => {
+                    if (!date || date < today) return null
+                    const selected = f.date === date && (!time || f.time === time)
+                    return (
+                      <Button
+                        key={i}
+                        type="button"
+                        variant={selected ? 'default' : 'outline'}
+                        aria-pressed={selected}
+                        onClick={() => d.update({ date, time })}
+                      >
+                        {selected && <Check />}
+                        {label}
+                        {!/\d{4}/.test(label) && ' · ' + fmt(date)}
+                      </Button>
+                    )
+                  })}
+                </div>
+              )}
               <label className="field">
                 {t('Title', 'ርዕስ')}
                 <input

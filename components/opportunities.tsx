@@ -1,4 +1,5 @@
 'use client'
+import { dateHeading } from '@/lib/calendar-dates'
 import { dateLocale, categoryName } from '@/lib/types'
 import { deadlineConflict } from '@/lib/timeline'
 import { useState } from 'react'
@@ -124,8 +125,10 @@ function OpportunityRow({
           <CalendarDays />
           {disputed
             ? t('Possible conflict · Compare deadlines', 'ቀናቱ ይለያያሉ · ያነጻጽሩ') +
-              (dates.length ? ' · ' + dates.map((f) => f.value).join(' / ') : '')
-            : dates[0]?.value || t('No confirmed deadline', 'የተረጋገጠ ቀነ ገደብ የለም')}
+              (dates.length ? ' · ' + dates.map((f) => dateHeading(f.value, t)).join(' / ') : '')
+            : dates[0]
+              ? dateHeading(dates[0].value, t)
+              : t('No confirmed deadline', 'የተረጋገጠ ቀነ ገደብ የለም')}
         </a>
         <a href={base + '/eligibility'}>
           {t('Eligibility', 'ብቁነት')} ·{' '}

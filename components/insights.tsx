@@ -5,9 +5,10 @@ import { useState } from 'react'
 import { SectionTranslation } from './section-translation'
 import type { SaveNotice } from '@/lib/opportunity'
 import { readingGuide } from '@/lib/reading-guide'
-import { orderedDateFacts } from '@/lib/calendar-dates'
-import { detect } from '@/lib/analysis'
-import { deadlineConflict } from '@/lib/timeline'
+import { dateHeading } from '@/lib/calendar-dates'
+import { sectionKind } from '@/lib/layout'
+import { detect, metadataLine, splitSentences } from '@/lib/analysis'
+import { deadlineConflict, overviewDates } from '@/lib/timeline'
 import { support, uniquePassages } from '@/lib/evidence'
 import { passageId } from '@/lib/passage'
 import { Button } from './ui/button'
@@ -36,7 +37,7 @@ export function FactLine({ fact: f, notice: n, select }: Props & { fact: Fact })
         {date && (
           <b>
             <CalendarDays />
-            {f.value}
+            {dateHeading(f.value, t)}
           </b>
         )}
         <span lang={n.language}>{f.kind === 'term' ? f.value : f.quote}</span>
@@ -90,18 +91,23 @@ export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: strin
   }
   const disputed = deadlineConflict(n)
   const guide = n.summary || sample ? [] : readingGuide(n, language, disputed)
-  const dateFacts = orderedDateFacts(n.facts)
+  const dateFacts = overviewDates(n)
   const main = n.facts.filter(
     (f) => f.kind === 'institution' || f.kind === 'purpose' || f.kind === 'audience',
   )
   const missing = uniquePassages(n.facts, n).filter((f) => f.uncertain || f.kind === 'unclear')
   const first = n.pages.findIndex((p) => p.text.length > 0)
-  const opening = n.pages[first]?.text
-    .trim()
-    .split(/\n+/)
-    .find((x) => x.trim() !== n.title && x.trim().length >= 5)
-    ?.trim()
-    .slice(0, 430)
+  const opening =
+    !main.length &&
+    !guide.length &&
+    splitSentences(n.pages[first]?.text || '').find(
+      (line) =>
+        line !== n.title &&
+        line.length >= 5 &&
+        !sectionKind(line) &&
+        !metadataLine(line) &&
+        line.length <= 600,
+    )
   const unreadable = n.pages.flatMap((p, i) => (p.text ? [] : [i + 1]))
   // Never let opening prose or document examples push a condition out of view.
   const requirements = uniquePassages(
@@ -139,6 +145,7 @@ export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: strin
           </>
         ) : (
           <>
+            {!!main.length && <Findings notice={n} select={select} items={main} />}
             {!!guide.length && (
               <ul className="reading-guide">
                 {guide.map(({ fact, text }) => (
@@ -154,7 +161,7 @@ export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: strin
                 ))}
               </ul>
             )}
-            {opening && !main.length && !guide.length && (
+            {opening && (
               <button
                 className="excerpt"
                 lang={n.language}
@@ -189,7 +196,7 @@ export function OverviewPanel({ notice: n, select, go }: Props & { go: (s: strin
             </Button>
           </div>
         )}
-        {!!main.length && <Findings notice={n} select={select} items={main} />}
+        {!!n.summary && !!main.length && <Findings notice={n} select={select} items={main} />}
       </section>
       {!!unreadable.length && (
         <div className="caution">

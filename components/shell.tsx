@@ -1,4 +1,5 @@
 'use client'
+import { dateHeading } from '@/lib/calendar-dates'
 import { dateLocale, categoryName } from '@/lib/types'
 import { sourceReference } from '@/lib/types'
 import {
@@ -191,7 +192,7 @@ export function DeadlineItem({ fact, notice, iso, confirmedByUser }: Omit<Deadli
     <a className="deadline" href={'#notice/' + notice.id + '/dates/' + notice.facts.indexOf(fact)}>
       <CalendarDays />
       <div>
-        <b>{confirmedByUser ? iso : fact.value}</b>
+        <b>{dateHeading(confirmedByUser ? iso : fact.value, t)}</b>
         {confirmedByUser && (
           <small>{t('Reminder date chosen on this device', 'ለማስታወሻ በዚህ መሣሪያ የተመረጠ ቀን')}</small>
         )}

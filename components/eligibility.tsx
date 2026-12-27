@@ -1,4 +1,5 @@
 'use client'
+import { marker } from '@/lib/layout'
 import { sourceReference } from '@/lib/types'
 import { useState } from 'react'
 import { CheckCircle2, CircleHelp, CircleMinus, Quote } from 'lucide-react'
@@ -163,7 +164,7 @@ export function EligibilityPanel({
             return (
               <fieldset className="criterion" key={c.key}>
                 <legend>
-                  <span>{i + 1}.</span> {c.condition}
+                  <span>{i + 1}.</span> {c.condition.replace(marker, '')}
                 </legend>
                 <button type="button" className="citation" onClick={() => select(c.fact)}>
                   <Quote />

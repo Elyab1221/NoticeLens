@@ -1,3 +1,4 @@
+import { dateRole } from './date-role'
 import { compact, locate } from './passage'
 import { byDay, disputedGregorian, readingFor, validatedDate } from './calendar-dates'
 import type { Fact, Notice, T } from './types'
@@ -94,17 +95,7 @@ function closingPassage(f: Fact, notice: Notice) {
     )
   )
     return false
-  if (
-    /\b(deadline|closing date|last (?:date|day)|cut[- ]?off|due (?:date|on|by|at)|closes?|no later than)\b|\bdue\s*[:–-]?\s*(?=\d|[A-Z][a-z]{2,8} \d)|ቀነ\s*ገደ[ብቡ]|የመጨረሻ|እስከ|ይዘጋል/i.test(
-      q,
-    )
-  )
-    return true
-  return (
-    /\b(apply|submit(?:ted)?|send|upload|return|deliver(?:ed)?|received?|register|complete(?:d)?|pay|file|enrol[l]?|provide|applications?|registration|accept(?:ed)?)\b/i.test(
-      q,
-    ) && /\b(?:by|before|until|no later than)\b/i.test(q.split(reading.original)[0])
-  )
+  return dateRole(q, reading.original) === 'deadline'
 }
 
 // The wording, source match, OCR quality and calendar are checked here

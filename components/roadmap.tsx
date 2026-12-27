@@ -1,4 +1,5 @@
 'use client'
+import { dateHeading } from '@/lib/calendar-dates'
 import { sourceReference } from '@/lib/types'
 import { useState } from 'react'
 import { CalendarDays, NotebookPen, Plus, Quote } from 'lucide-react'
@@ -225,7 +226,7 @@ export function ActionChecklist(
         >
           <CalendarDays />
           {!disputed && dates.length === 1
-            ? t('Deadline', 'ቀነ ገደብ') + ' · ' + dates[0].value
+            ? t('Deadline', 'ቀነ ገደብ') + ' · ' + dateHeading(dates[0].value, t)
             : t('Multiple deadlines · Check dates', 'ብዙ ቀነ ገደቦች አሉ። ቀናትን ያረጋግጡ')}
         </button>
       )}
@@ -264,7 +265,7 @@ export function ActionChecklist(
             </label>
             {s.due && (
               <p className="task-due">
-                {t('Due', 'ቀነ ገደብ')} · {s.due}
+                {t('Due', 'ቀነ ገደብ')} · {dateHeading(s.due, t)}
               </p>
             )}
             {s.note && (

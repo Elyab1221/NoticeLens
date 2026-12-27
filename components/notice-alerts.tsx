@@ -1,4 +1,5 @@
 'use client'
+import { dateHeading } from '@/lib/calendar-dates'
 import { useState } from 'react'
 import { Bell, CalendarPlus } from 'lucide-react'
 import {
@@ -106,10 +107,10 @@ export function NoticeAlerts({
       ))}
       {list.map((d) => {
         const current = d.rule || prefs
-        const date = new Date(d.iso + 'T12:00:00').toLocaleDateString(
-          language === 'am' ? 'am-ET-u-ca-gregory' : 'en-GB',
-          { dateStyle: 'long' },
-        )
+        const date =
+          language === 'am'
+            ? dateHeading(d.iso, t)
+            : new Date(d.iso + 'T12:00:00').toLocaleDateString('en-GB', { dateStyle: 'long' })
         return (
           <div className="notice-alert-row" key={d.key} role="group" aria-label={date}>
             <strong>{date}</strong>
@@ -174,7 +175,7 @@ export function NoticeAlerts({
         close={t('Close', 'ዝጋ')}
         title={selected?.remove ? t('Remove reminder?', 'ማስታወሻ ይወገድ?') : item ? label(item) : ''}
         description={
-          (item?.iso || '') +
+          dateHeading(item?.iso || '', t) +
           ' · ' +
           (selected?.remove
             ? t(
@@ -351,7 +352,7 @@ function CalendarReview({
               ? t('Save offline', 'ያስቀምጡ')
               : accepted
                 ? heading
-                : t('Use Gregorian date', 'የጎርጎርዮስ ቀን ተጠቀም') + ' · ' + choice.iso}
+                : t('Use Gregorian date', 'የጎርጎርዮስ ቀን ተጠቀም') + ' · ' + dateHeading(choice.iso, t)}
           </Button>
         </div>
         {failed && (

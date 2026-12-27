@@ -41,6 +41,8 @@ try {
   await login.click()
   await p.locator('#add-account-button').waitFor()
   assert.equal(new URL(p.url()).origin, 'http://127.0.0.1:9099')
+  // The emulator paints its controls before the account form listeners are ready.
+  await p.waitForLoadState('load')
   await p.locator('#add-account-button button').click()
   await p.locator('#email-input').fill(testUser)
   await p.locator('#display-name-input').fill('Test student')

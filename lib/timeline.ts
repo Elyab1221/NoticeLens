@@ -1,18 +1,20 @@
 import {
   byDay,
   dateMatches,
+  orderedDateFacts,
   readingFor,
   validatedDate,
   type DateStatus,
   readDates,
 } from './calendar-dates'
+import { dateRole, type DateRole } from './date-role'
 import { researchDates } from './research'
 import { support } from './evidence'
 import { nextDue, type Task } from './planner'
 import { isClosingDate, type Deadline } from './reminders'
 import type { Fact, Notice, T } from './types'
 
-export type EventKind = 'opens' | 'deadline' | 'exam' | 'interview' | 'other' | 'personal'
+export type EventKind = DateRole | 'personal'
 export type TimelineEvent = {
   kind: EventKind
   original: string
@@ -28,20 +30,31 @@ export type TimelineEvent = {
   citation?: { title: string; url: string }
   fact?: Fact
 }
-export function eventKind(text: string): EventKind {
-  if (
-    /deadline|closes?\b|due\b|last (day|date)|closing date|apply by|submit.*\bby\b|ቀነ\s*ገደ[ብቡ]|የመጨረሻ|እስከ|ይዘጋል/i.test(
-      text,
-    )
-  )
-    return 'deadline'
-  if (/interview|ቃለ መጠይቅ|ቃለመጠይቅ/i.test(text)) return 'interview'
-  if (/\bexam(?:ination)?s?\b|entrance test|ፈተና/i.test(text)) return 'exam'
-  if (/\b(open(?:s|ing)?|begin(?:s|ning)?|starts?)\b|ይጀምራል|ይከፈታል/i.test(text)) return 'opens'
-  return 'other'
+// Only the compact overview promotes final submission. Full timelines
+// must remain chronological, including non-deadline and review-only dates.
+export function overviewDates(n: Notice) {
+  return orderedDateFacts(n.facts)
+    .map((f) => {
+      const role = dateRole(f.quote, f.value)
+      const rank = isClosingDate(f, n)
+        ? /\bfinal (?:application |submission |registration )?(?:deadline|closing date|cut[- ]?off)\b/i.test(
+            f.quote,
+          )
+          ? 0
+          : 1
+        : role === 'age' || role === 'published'
+          ? 3
+          : 2
+      return { f, rank }
+    })
+    .sort((a, b) => a.rank - b.rank)
+    .map((row) => row.f)
 }
 export function eventLabels(t: T): Record<EventKind, string> {
   return {
+    age: t('Age cutoff', 'የዕድሜ መቁረጫ ቀን'),
+    published: t('Publication date', 'የህትመት ቀን'),
+    event: t('Event date', 'የዝግጅት ቀን'),
     opens: t('Opening date', 'መክፈቻ ቀን'),
     deadline: t('Deadline', 'ቀነ ገደብ'),
     exam: t('Examination', 'ፈተና'),
@@ -81,7 +94,7 @@ export function timelineFor(notice: Notice, reminders: Deadline[] = []) {
     )
     const iso = choice?.iso || reading?.iso
     const closing = isClosingDate(fact, notice) || !!choice
-    const kind = closing ? 'deadline' : eventKind(quote)
+    const kind = closing ? 'deadline' : dateRole(quote, original)
     entries.push({
       source: 'document',
       kind,
@@ -112,7 +125,7 @@ export function timelineFor(notice: Notice, reminders: Deadline[] = []) {
   }
   for (const { source, quote, original, iso } of researchDates(notice)) {
     entries.push({
-      kind: eventKind(quote),
+      kind: dateRole(quote, original),
       original,
       title: quote,
       iso,
@@ -159,7 +172,9 @@ export function plannerTimeline(
 }
 export function dateStatus(e: TimelineEvent, today: string, t: T) {
   if (e.done) return t('Completed', 'ተጠናቅቋል')
-  if (!e.iso || e.review) return t('Check source', 'ምንጩን ያረጋግጡ')
-  if (e.iso === today) return t('Today', 'ዛሬ')
-  return e.iso < today ? t('Past', 'ያለፈ') : t('Upcoming', 'መጪ')
+  const check = t('Check source', 'ምንጩን ያረጋግጡ')
+  if (!e.iso) return check
+  if (e.iso < today) return t('Past', 'ያለፈ') + (e.review ? ' · ' + check : '')
+  if (e.review) return check
+  return e.iso === today ? t('Today', 'ዛሬ') : t('Upcoming', 'መጪ')
 }

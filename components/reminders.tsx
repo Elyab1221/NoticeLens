@@ -1,5 +1,6 @@
 'use client'
 
+import { dateHeading } from '@/lib/calendar-dates'
 import { sourceReference } from '@/lib/types'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Bell, BellOff, CalendarClock, ChevronRight, Settings2, X } from 'lucide-react'
@@ -327,7 +328,7 @@ function ReminderCenter() {
               r.iso + ' · ' + r.task.time
             ) : (
               <>
-                {t('Deadline', 'ቀነ ገደብ')} · {r.fact.value} ·{' '}
+                {t('Deadline', 'ቀነ ገደብ')} · {dateHeading(r.fact.value, t)} ·{' '}
                 {sourceReference(r.notice, r.fact.page, t)}
               </>
             )}

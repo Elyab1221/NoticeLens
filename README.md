@@ -184,6 +184,7 @@ node tests/theme.mjs
 node tests/video.mjs
 ```
 
+- `test:qa` includes the [fellowship, OCR, Planner and calendar download checks](docs/edge-case-qa.md). It uses generated fixtures unless you supply the original files locally.
 - `test:opportunities` includes guest edits, a two-page Amharic document, conflicting dates, citations, large text and a Dexie v4 upgrade. `test:install` installs, closes, relaunches offline and uninstalls a test PWA.
 - `npm run test:live-research` is an optional internet check. It reads real provider pages through the local route and verifies manual selection, replacement, failure handling and offline retrieval. Provider pages can change or be unavailable.
 - `npm run test:cloud` needs the [Firebase emulators and a separate local build](docs/accounts.md#local-verification). It uses synthetic users. A production Firebase deployment needs a separate authorization and consent review.

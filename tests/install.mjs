@@ -1,14 +1,64 @@
 import { chromium } from 'playwright-core'
-import { base, exe, choose } from './launch.mjs'
+import { base as target, exe, choose } from './launch.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
+import { createServer, request } from 'node:http'
+
+// Give the local test app its own disposable origin. Once the app is
+// installed we close this listener too, including service-worker connections.
+// No changes to the developer's network or running Next server are needed.
+const upstream = new URL(target)
+const local =
+  upstream.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(upstream.hostname)
+const gateway = local
+  ? createServer((req, res) => {
+      const forward = request(
+        upstream,
+        { method: req.method, path: req.url, headers: { ...req.headers, host: upstream.host } },
+        (reply) => {
+          res.writeHead(reply.statusCode, reply.headers)
+          reply.pipe(res)
+        },
+      )
+      forward.on('error', () => res.destroy())
+      req.pipe(forward)
+    })
+  : null
+if (gateway) await new Promise((resolve) => gateway.listen(0, '127.0.0.1', resolve))
+const base = gateway ? 'http://127.0.0.1:' + gateway.address().port : target
+async function disconnect() {
+  if (!gateway?.listening) return
+  await new Promise((resolve) => {
+    gateway.close(resolve)
+    gateway.closeAllConnections()
+  })
+  await assert.rejects(fetch(base, { cache: 'no-store' }), /fetch failed/)
+}
+async function checkOffline(win) {
+  const state = await win.evaluate(async () => {
+    const connected = await fetch('/api/offline-probe?' + Date.now(), { cache: 'no-store' }).then(
+      () => true,
+      () => false,
+    )
+    return {
+      online: navigator.onLine,
+      connected,
+      worker: !!navigator.serviceWorker.controller,
+      standalone: matchMedia('(display-mode: standalone)').matches,
+    }
+  })
+  assert.deepEqual(state, { online: false, connected: false, worker: true, standalone: true })
+}
 const profile = mkdtempSync('test-results/pwa-')
-const context = await chromium.launchPersistentContext(profile, {
-  executablePath: exe,
-  headless: true,
-  timezoneId: 'Africa/Addis_Ababa',
-  args: ['--disable-os-integration', '--disable-features=WebAppEnableShortcutMenuIcons'],
-})
+const launch = (offline) =>
+  chromium.launchPersistentContext(profile, {
+    offline,
+    executablePath: exe,
+    headless: true,
+    timezoneId: 'Africa/Addis_Ababa',
+    args: ['--disable-os-integration', '--disable-features=WebAppEnableShortcutMenuIcons'],
+  })
+let context = await launch(false)
 let installed = false
 let browserSession
 const app = { manifestId: base + '/' }
@@ -42,10 +92,14 @@ try {
   await first.close()
   await p.goto('about:blank')
   await context.setOffline(true)
+  await disconnect()
+  await context.close()
+  context = await launch(true)
+  browserSession = await context.browser().newBrowserCDPSession()
   await context.clock.setFixedTime(new Date('2027-03-14T12:00:00+03:00'))
   const next = await open()
-  assert(await next.evaluate(() => matchMedia('(display-mode: standalone)').matches))
-  console.log('Standalone app window verified')
+  await checkOffline(next)
+  console.log('Standalone app window verified after a full offline browser restart')
   await next.locator('.reminder-banner').getByText('Due tomorrow').waitFor({ timeout: 10000 })
   await next.locator('.reminder-bell').click()
   await next.locator('.reminder-list a').first().click()
@@ -61,6 +115,7 @@ try {
   await next.waitForSelector('.task.done')
   await next.close()
   const reopened = await open()
+  await checkOffline(reopened)
   assert.equal(await reopened.locator('.reminder-banner').count(), 0)
   await reopened.locator('nav a[href="#opportunities"]').click()
   await reopened.getByLabel('Search opportunities').fill('Scholarship')
@@ -82,4 +137,5 @@ try {
       .send('PWA.uninstall', app)
       .catch((e) => console.log(e.message.slice(0, 80)))
   await context.close().catch(() => {})
+  if (gateway?.listening) gateway.close()
 }

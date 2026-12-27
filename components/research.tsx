@@ -1,4 +1,5 @@
 'use client'
+import { dateHeading } from '@/lib/calendar-dates'
 import { dateLocale } from '@/lib/types'
 import { useState } from 'react'
 import { ExternalLink, BookPlus, Search, Globe } from 'lucide-react'
@@ -214,7 +215,7 @@ export function Research({
                 <strong>{t('Possible deadline conflict', 'የቀነ ገደብ ልዩነት')}</strong>
                 {conflicts.map((e, i) => (
                   <p key={i}>
-                    {e.original} ·{' '}
+                    {dateHeading(e.original, t)} ·{' '}
                     {e.citation ? e.citation.title : t('Uploaded notice', 'የተጫነ ሰነድ')}
                   </p>
                 ))}

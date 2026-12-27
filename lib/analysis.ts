@@ -1,4 +1,11 @@
-import { dateContinuation, suspiciousLayout, textContinuation, section, marker } from './layout'
+import {
+  dateContinuation,
+  suspiciousLayout,
+  textContinuation,
+  sectionKind,
+  contactBreak,
+  marker,
+} from './layout'
 import type { Fact, Language, Notice, PageData } from './types'
 
 import { readDates, validatedDate } from './calendar-dates'
@@ -7,10 +14,22 @@ import { compact } from './passage'
 export { compact } from './passage'
 export const detect = (text: string): Language =>
   (text.match(/[\u1200-\u137f]/g)?.length || 0) > (text.match(/[a-z]/gi)?.length || 0) ? 'am' : 'en'
-export function splitSentences(text: string, wrapped = false) {
+// Old PDF records can still have a newline before a complete address.
+// Do not undo a paragraph break or cross a column in the original layout.
+function adjacentLine(positions: PageData['positions'], offset: number) {
+  if (!positions?.length) return true
+  const i = positions.findIndex(([start]) => start === offset)
+  if (i < 1) return false
+  const [, x, y] = positions[i],
+    [, prevX, prevY] = positions[i - 1]
+  return Math.abs(x - prevX) <= 26 && prevY > y && prevY - y <= 24
+}
+export function splitSentences(text: string, wrapped = false, positions?: PageData['positions']) {
   const parts = text.replace(/\r\n?/g, '\n').split(/(\n+|(?<=[.!?።])\s+)/u)
   const lines: string[] = []
+  let offset = 0
   for (let i = 0; i < parts.length; i += 2) {
+    if (i) offset += parts[i - 2].length + parts[i - 1].length
     const line = compact(parts[i])
     if (!line) continue
     const last = lines.at(-1)
@@ -20,6 +39,13 @@ export function splitSentences(text: string, wrapped = false) {
       last.length < 1200 &&
       !/\n\s*\n/.test(gap) &&
       (dateContinuation(last, line) ||
+        (gap.includes('\n') &&
+          (contactBreak(last, line) === 1 ||
+            (/^(?:(?:final )?(?:application |submission |registration )?deadline|closing date|due date|ቀነ\s*ገደ[ብቡ])\s*[:፡]$/i.test(
+              last,
+            ) &&
+              readDates(line).some((d) => line.startsWith(d.original)))) &&
+          adjacentLine(positions, offset)) ||
         /^(?:\(?\d{1,3}|[a-z])\.$/i.test(last) ||
         (wrapped && gap.includes('\n') && textContinuation(last, line)))
     )
@@ -46,12 +72,7 @@ export function isInstitutionHeading(line: string) {
 // A mention of a population or previous scholarship class is not a condition.
 // Use the same safeguards on newly extracted pages and older saved notices.
 export function eligibilityContext(text: string) {
-  if (
-    /^(?:eligibility(?: (?:criteria|requirements))?|who can apply|ብቁነት|የብቁነት መስፈርቶች)\s*[:?፡]?$/i.test(
-      text,
-    )
-  )
-    return 'background'
+  if (sectionKind(text)) return 'background'
   const history =
     /\b(?:last year|past recipients|previous (?:year|class|scholars?|recipients?|students?|applicants?)|attended (?:our|the) (?:event|ceremony)|received (?:support|funding|scholarships?)|information session|orientation (?:meeting|session)|used to (?:require|be))\b|ባለፈው ዓመት|በቀድሞው ዙር/i.test(
       text,
@@ -89,33 +110,38 @@ export function deadlineReference(quote: string) {
   )
 }
 
+export function metadataLine(quote: string) {
+  return /^(?:sponsor(?:ed by)?|organized by|contact|e-?mail|published|issued by|application fee|phone|website|address)\s*[:፡]/i.test(
+    quote,
+  )
+}
+
 export function localFindings(pages: PageData[], pageLines: string[][]) {
   const facts: Fact[] = []
   const warnings: string[] = []
   if (pages.some((page) => suspiciousLayout(page.text))) warnings.push('layout')
   pages.forEach((p, index) => {
     const seen = new Set<string>()
-    let underEligibility = false
+    let section: ReturnType<typeof sectionKind>
     let purposeNext = false
     for (const quote of pageLines[index]) {
-      if (
-        /^(?:eligibility(?: (?:criteria|requirements))?|who can apply|ብቁነት|የብቁነት መስፈርቶች)\s*[:?፡]?$/i.test(
-          quote,
-        )
-      ) {
-        underEligibility = true
+      const heading = sectionKind(quote)
+      if (heading) {
+        section = heading
+        purposeNext = heading === 'overview'
+        continue
+      }
+      if (/^\d{1,3}\s*(?:of|\/)\s*\d{1,3}$/i.test(quote)) continue
+      const listed = marker.test(quote)
+      if (!listed && quote.length < 65 && /[:፡]$/.test(quote)) {
+        section = undefined
         purposeNext = false
-        continue
       }
-      if (/^(?:overview|summary|purpose|አጠቃላይ እይታ|ዓላማ)[:፡]?$/i.test(quote)) {
-        purposeNext = true
-        underEligibility = false
-        continue
-      }
-      const purpose = purposeNext && !section.test(quote) && !marker.test(quote)
-      purposeNext = false
-      if (section.test(quote) || (!marker.test(quote) && quote.length < 65 && /[:፡]$/.test(quote)))
-        underEligibility = false
+      const underEligibility = section === 'eligibility'
+      const packetItem =
+        section === 'documents' && listed && /[\p{L}]{2}/u.test(quote.replace(marker, ''))
+      const purpose = purposeNext && !listed && !metadataLine(quote)
+      if (!metadataLine(quote)) purposeNext = false
       if (seen.has(quote)) continue
       seen.add(quote)
       if (facts.length >= 150) {
@@ -149,20 +175,17 @@ export function localFindings(pages: PageData[], pageLines: string[][]) {
       )
         add('unclear', quote, { uncertain: true })
       const eligible =
+        !packetItem &&
         eligibilityContext(quote) !== 'background' &&
-        ((underEligibility && marker.test(quote) && !matches.length) ||
-          /\beligib(?:le|ility)\b|\b(C?GPA|grade point average|citizens?(?:hip)?|residents?|aged|(?:minimum|maximum) age|\d{1,2} years? old|enrolled|undergraduate students?|postgraduate students?|grade \d+ students?|(?:completed|passed|finished) grade \d+)\b|እድሜ|ዕድሜ|የ?\d{1,2}ኛ ክፍልን ያጠናቀቁ|ብቁ|አማካይ ውጤት|ዜጋ|ዜጎች|የ(?:መጀመሪያ|ሁለተኛ|ድኅረ ምረቃ)(?: ዲግሪ)? ተማሪ|የ?\d{1,2}ኛ ክፍል ተማሪ/i.test(
+        ((underEligibility && listed && !matches.length && !optional) ||
+          /\beligib(?:le|ility)\b|\b(C?GPA|grade point average|citizens?(?:hip)?|residents?|residency|(?:resides?|residing) in|aged|(?:minimum|maximum) age|\d{1,2} years? old|enrolled|undergraduate students?|postgraduate students?|grade \d+ students?|(?:completed|passed|finished) grade \d+)\b|እድሜ|ዕድሜ|የ?\d{1,2}ኛ ክፍልን ያጠናቀቁ|ብቁ|አማካይ ውጤት|ዜጋ|ዜጎች|የ(?:መጀመሪያ|ሁለተኛ|ድኅረ ምረቃ)(?: ዲግሪ)? ተማሪ|የ?\d{1,2}ኛ ክፍል ተማሪ/i.test(
             quote,
           ) ||
           /\b(?:minimum|at least|cumulative|overall|weighted|aggregate|average)\b[^.!?]{0,65}\d+(?:\.\d+)?\s*%|\d+(?:\.\d+)?\s*%\s*(?:or higher|minimum|average)\b/i.test(
             quote,
           ))
       if (eligible) add('eligibility')
-      else if (
-        underEligibility &&
-        !section.test(quote) &&
-        !warnings.includes('eligibility-review')
-      ) {
+      else if (underEligibility && !optional && !warnings.includes('eligibility-review')) {
         warnings.push('eligibility-review')
       }
       if (
@@ -172,13 +195,16 @@ export function localFindings(pages: PageData[], pageLines: string[][]) {
       )
         add('restriction', quote, { uncertain: p.ocr, optional: false })
       if (
+        packetItem ||
+        (/\bessays?\b/i.test(quote) &&
+          (listed || /\b(?:write|submit|include|attach|upload|provide|required)\b/i.test(quote))) ||
         /\b(transcripts?|certificates?|cover letter|curriculum vitae|concept note|recommendation letters?|letters? of recommendations?|copies? of|proof of|identity card|passport|personal statement|school ID|student ID|birth record|résumé|CV|motivation letter)\b|የውጤት መግለጫ|መታወቂያ|የምስክር ወረቀት|የምስክር ደብዳቤ|የግል መግለጫ/i.test(
           quote,
         )
       )
         add('document')
       else if (
-        /\b(submit|register|send|apply (?:via|at|by|through|online)|bring|deliver|complete (?:a|the)|upload|collect|attend|fill (?:in|out))\b|ያቅርቡ|ያስገቡ|ይመዝገቡ|ማቅረብ|ይላኩ|ይሙሉ|ይዘው ይምጡ/i.test(
+        /^(?:please )?e-?mail\s+[^@\s]+@|\b(submit|register|send|apply (?:via|at|by|through|online)|bring|deliver|complete (?:a|the)|upload|collect|attend|fill (?:in|out))\b|ያቅርቡ|ያስገቡ|ይመዝገቡ|ማቅረብ|ይላኩ|ይሙሉ|ይዘው ይምጡ/i.test(
           quote,
         )
       )
@@ -198,11 +224,18 @@ export function localFindings(pages: PageData[], pageLines: string[][]) {
       if (
         !facts.some((f) => f.kind === 'purpose') &&
         (purpose ||
-          /invites applications|pleased to announce|scholarship is (available|open)|purpose of|የሚያመለክት/i.test(
+          /invites applications|pleased to announce|scholarship is (available|open)|purpose of|\b(?:fellowship|grant|scholarship|program(?:me)?|award)\s+(?:funds|supports|covers|offers|provides|aims to|is designed to)\b|የሚያመለክት/i.test(
             quote,
           ))
       )
         add('purpose')
+      if (
+        !facts.some((f) => f.kind === 'audience') &&
+        /^(?:open to|intended for|target audience\s*:|who (?:can|should) apply\s*:)\s*\p{L}/iu.test(
+          quote,
+        )
+      )
+        add('audience')
       if (/\bGPA\b/.test(quote) && !facts.some((f) => f.kind === 'term'))
         add('term', 'GPA', { note: 'Grade point average' })
     }
@@ -213,7 +246,9 @@ export function localFindings(pages: PageData[], pageLines: string[][]) {
 export function analyzeLocal(pages: PageData[], file?: File): Notice {
   const text = pages.map((p) => p.text).join('\n')
   const lang = detect(text)
-  const pageLines = pages.map((p) => splitSentences(p.text, !file || p.ocr || !p.positions?.length))
+  const pageLines = pages.map((p) =>
+    splitSentences(p.text, !file || p.ocr || !p.positions?.length, p.positions),
+  )
   const lines = pageLines.flat()
   const title =
     pages[0]?.heading ||

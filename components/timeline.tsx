@@ -1,6 +1,6 @@
 'use client'
 import { sourceReference } from '@/lib/types'
-import { calendarLabel } from '@/lib/calendar-dates'
+import { dateHeading, calendarLabel } from '@/lib/calendar-dates'
 import { useState } from 'react'
 import { CalendarDays, ChevronRight, ExternalLink } from 'lucide-react'
 import {
@@ -135,7 +135,7 @@ function Timeline({
                         <span className="fact-main">
                           <b>
                             <CalendarDays />
-                            {e.original || t('Date unspecified', 'ቀን አልተገለጸም')}
+                            {dateHeading(e.original, t) || t('Date unspecified', 'ቀን አልተገለጸም')}
                           </b>
                           <span className="timeline-label">
                             {labels[e.kind]} · {dateStatus(e, today, t)}
@@ -144,9 +144,9 @@ function Timeline({
                             )}
                             {e.conflict && <strong> · {t('Possible conflict', 'ሊጋጭ ይችላል')}</strong>}
                           </span>
-                          {e.confirmedByUser && (
+                          {e.confirmedByUser && e.iso && (
                             <strong>
-                              {t('Reminder date', 'የማስታወሻ ቀን')} · {e.iso}
+                              {t('Reminder date', 'የማስታወሻ ቀን')} · {dateHeading(e.iso, t)}
                             </strong>
                           )}
                           <span>{e.title}</span>

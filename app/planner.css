@@ -153,6 +153,13 @@
 .plan-form fieldset > .buttons {
   margin-top: 18px;
 }
+.plan-choices {
+  margin-bottom: 16px;
+}
+.plan-choices .btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .plan-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));

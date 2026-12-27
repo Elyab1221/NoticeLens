@@ -30,6 +30,11 @@ const enrollment = /\bfull[- ]time\b/i
 const exception =
   /\b(?:unless|except|not|no|neither|either|or|waiv\w*|equivalent|if|depending|may|former|preference|preferred|recommended|optional|conditional|usually|but)\b|ወይም|በስተቀር|አይደለ|አይችሉ|ካልሆነ|ቅድሚያ|ከሆነ|በቀር|ይመረጣል/i
 
+// A list of places is one residency question. Keep alternatives between
+// different conditions, waivers and exceptions in manual review.
+const residenceList =
+  /^(?:[-•*] |\d+[.)] )?(?:[Aa]pplicants? )?[Mm]ust (?:reside in|be (?:a resident|residents) of) (?:[A-Z][\p{L}'’-]+(?: [A-Z][\p{L}'’-]+){0,3}, )*[A-Z][\p{L}'’-]+(?: [A-Z][\p{L}'’-]+){0,3},? or [A-Z][\p{L}'’-]+(?: [A-Z][\p{L}'’-]+){0,3}(?: at the time of application)?\.?$/u
+
 // Match the full published sentence, never a model's paraphrase or the student's question.
 // Conditions without a safe comparison stay visible for manual review.
 export function criteriaFor(n: Notice) {
@@ -50,7 +55,7 @@ export function criteriaFor(n: Notice) {
       f.uncertain ||
       f.optional ||
       page.ocr ||
-      exception.test(text) ||
+      (exception.test(text) && !residenceList.test(text)) ||
       text.endsWith('?') ||
       /^(eligibility|who can apply|ብቁነት)\s*:?$/i.test(text)
     )
@@ -171,6 +176,9 @@ export function criteriaFor(n: Notice) {
     const group = criteria.filter((c) => c.field === field)
     if (new Set(group.map((c) => c.expected)).size > 1) group.forEach((c) => (c.review = true))
   }
+  // Keep stored response keys and comparison thresholds stable. Display
+  // the complete published condition, including the scale and alternatives.
+  for (const c of criteria) if (c.field === 'gpa') c.condition = compact(c.fact.quote)
   return criteria
 }
 export function compare(c: Criterion, input?: string): Assessment {

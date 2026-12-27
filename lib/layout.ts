@@ -6,8 +6,81 @@ export const marker = /^(?:[•‣●▪◦–—*-]|\(?\d{1,3}[.)]|[a-z][.)]
 const orphan = /^(?:[•‣●▪◦–—*-]|\(?\d{1,3}[.)]|[a-z][.)])$/i
 const softEnd =
   /(?:[,(/&]|\b(?:of|to|in|with|or|and|must|a|an|the|from|minimum|at least|for|by|on|is|are|between))$/i
-export const section =
-  /^(?:overview|eligibility(?: criteria| requirements)?|who can apply|application instructions|requirements|how to apply|selection criteria|benefits|contact(?: us)?|important dates|deadlines?|required documents|documents to prepare|ብቁነት|የብቁነት መስፈርቶች|መስፈርቶች|አስፈላጊ ቀናት)[:?፡]?$/i
+// Only a complete, stand-alone label is structural. A sentence such as
+// "Deadline: 15 March 2027" or "Eligibility requires ..." still carries facts.
+export function sectionKind(line: string) {
+  if (line.length > 160) return
+  const label = line
+    .replace(marker, '')
+    .replace(/^(?:page|section)\s+\d+(?:\s*(?:of|\/)\s*\d+)?\s*(?:[:.|·–—-]\s*|$)/i, '')
+    .replace(/\s*[:?፡]?\s*$/, '')
+    .replace(
+      /\s+\((?:(?:please )?(?:read|check|review|see)\b[^()\d]{0,40}|continued|overview)\)$/i,
+      '',
+    )
+    .trim()
+  if (!label) return line.trim() && !marker.test(line) ? 'other' : undefined
+  if (/^(?:overview|(?:program(?:me)? |opportunity )?summary|purpose|አጠቃላይ እይታ|ዓላማ)$/i.test(label))
+    return 'overview'
+  if (
+    /^(?:(?:required |supporting )?(?:application |document )?(?:documents?|packet|attachments|materials|checklist|document packet)|documents (?:to (?:prepare|submit)|required)|የሚያስፈልጉ ሰነዶች)$/i.test(
+      label,
+    )
+  )
+    return 'documents'
+  if (
+    /^(?:applicants? must (?:meet|satisfy) (?:all (?:of )?)?the following (?:criteria|requirements)|who can apply|ብቁነት|የብቁነት መስፈርቶች)$/i.test(
+      label,
+    )
+  )
+    return 'eligibility'
+  const topics = label.split(/\s*(?:[&,/]| and )\s*/i)
+  if (
+    !topics.every((topic) =>
+      /^(?:(?:applicant |program |academic )?eligibility(?: criteria| requirements)?|(?:academic |application )?requirements|(?:required |supporting )?documents|(?:application |submission )?instructions|how to (?:apply|submit)|selection criteria|benefits|contact(?: us)?|(?:important |key )?dates|(?:key )?timeline|(?:final )?(?:application |submission |registration )?deadlines?|submission|disclaimers?|መስፈርቶች|አስፈላጊ ቀናት)$/i.test(
+        topic,
+      ),
+    )
+  )
+    return
+  return topics.some((t) => /\beligibility\b|^academic requirements$/i.test(t))
+    ? 'eligibility'
+    : 'other'
+}
+
+// The boundary before a complete contact takes a space. A boundary *in*
+// an address takes none, including literal hyphens in domains and paths.
+export function contactBreak(left: string, right: string) {
+  const tail = left.slice(left.lastIndexOf(' ') + 1)
+  const head = right.match(/^\S+/)?.[0] || ''
+  const address = /^[\w.+%-]+@[\w-]+(?:\.[\w-]+)+[.,;:]?$/
+  const web = /^(?:https?:\/\/|www\.)/i
+  if (
+    /\b(?:e-?mail|contact|to|at|via|visit|link|website|portal|or|address)\s*[:–-]?$/i.test(left) &&
+    (address.test(head) || web.test(head))
+  )
+    return 1
+  if (!tail || !head) return
+  if (head.startsWith('@') && address.test(tail + head)) return 0
+  if (!web.test(tail) && !tail.includes('@')) return
+  if (!/^[\w./?#%&=+~-]+[,;:)]?$/.test(head)) return
+  if (/^[./?#&=]/.test(head) || /[@/?#%&=_~-]$/.test(tail)) return 0
+  // A full stop after a complete address can end a sentence.
+  const domain = tail
+    .replace(/^https?:\/\//i, '')
+    .split('@')
+    .at(-1)!
+    .split('/')[0]
+  if (
+    tail.endsWith('.') &&
+    (/^[a-z]{2,8}[/?#]/.test(head) ||
+      (!domain.slice(0, -1).includes('.') && /^[a-z]{2,8}\b/.test(head)) ||
+      (/^(?:org|edu|gov|net|com|ac|co|io|[a-z]{2})(?:[.;,]|$)/.test(head) &&
+        !/\.[a-z]{2,3}\.$/.test(domain)))
+  )
+    return 0
+  if (!domain.includes('.') && /^[\w-]+\.[\w-]+/.test(head)) return 0
+}
 
 // PDF producers often emit the decimal, thousands separator and percent
 // sign as their own glyph runs, sometimes with extra character spacing.
@@ -53,7 +126,8 @@ function baselines(runs: Run[]) {
         orphan.test(last.text.trim())
       const left = last.text.trimEnd()
       const right = run.text.trimStart()
-      const attached = gap < size * 0.55 && numericJoin(left, right)
+      const attached =
+        gap < size * 0.55 && (numericJoin(left, right) || contactBreak(left, right) === 0)
       last.text = left + (space && !attached ? ' ' : '') + right
       last.size = size
       last.end = Math.max(run.end, last.end)
@@ -127,17 +201,24 @@ export function dateContinuation(left: string, right: string) {
 // Without coordinates (pastes and OCR), allow only strong linguistic
 // continuations within a paragraph. Preserve all original source whitespace.
 export function textContinuation(left: string, right: string) {
-  if (marker.test(right) || section.test(right) || section.test(left)) return false
-  if (orphan.test(left)) return true
+  if (marker.test(right) || sectionKind(right) || sectionKind(left)) return false
+  if (orphan.test(left) || contactBreak(left, right) === 1) return true
   if (/[.!?።;]$/.test(left)) return false
   return (
+    (marker.test(left) && left.length > 24 && /^[a-z]/.test(right)) ||
     softEnd.test(left) ||
     /^(?:of|and|or|in|to|with|for|from|by|across|including)\b/.test(right) ||
     (/\b(?:grade|gpa|average|score|minimum|maximum|at least)$/i.test(left) && /^\d/.test(right))
   )
 }
 
-function continues(prev: Line, line: Line, start: Line, leading: number) {
+function continues(
+  prev: Line,
+  line: Line,
+  start: Line,
+  leading: number,
+  contact: ReturnType<typeof contactBreak>,
+) {
   const size = Math.max(prev.size, line.size),
     gap = (prev.y - line.y) / size
   if (
@@ -150,10 +231,15 @@ function continues(prev: Line, line: Line, start: Line, leading: number) {
   const hanging = marker.test(start.text)
   if (
     Math.abs(start.x - line.x) > size * (hanging ? 4.2 : 2.2) ||
-    section.test(prev.text) ||
-    section.test(line.text)
+    sectionKind(prev.text) ||
+    sectionKind(line.text)
   )
     return false
+  const itemWrap =
+    hanging &&
+    !/[.!?።;:]$/.test(prev.text) &&
+    (prev.text.length > 24 || line.x > start.x + size * 0.5) &&
+    /^[a-z]/.test(line.text)
   // Accommodate widely spaced body text only with a repeated baseline
   // interval in this column and positive evidence of a continuation.
   if (
@@ -161,6 +247,8 @@ function continues(prev: Line, line: Line, start: Line, leading: number) {
     (!leading ||
       Math.abs(leading - gap) > 0.21 ||
       !(
+        contact !== undefined ||
+        itemWrap ||
         textContinuation(prev.text, line.text) ||
         dateContinuation(prev.text, line.text) ||
         numericJoin(prev.text, line.text) ||
@@ -169,6 +257,8 @@ function continues(prev: Line, line: Line, start: Line, leading: number) {
   )
     return false
   if (
+    contact !== undefined ||
+    itemWrap ||
     orphan.test(prev.text) ||
     dateContinuation(prev.text, line.text) ||
     numericJoin(prev.text, line.text)
@@ -242,14 +332,21 @@ export function readRuns(runs: Run[]) {
       .sort((a, b) => a - b)
     const leading = gaps.length >= 2 ? gaps[Math.floor((gaps.length - 1) / 2)] : 0
     let start = col[0]
+    let paragraph = text.length
     for (const [i, line] of col.entries()) {
-      if (i && continues(col[i - 1], line, start, leading)) {
-        const sep = separator(col[i - 1].text, line.text)
+      // A long address may already span two physical lines. Consult only
+      // the current paragraph, still checking the geometry of each line.
+      const contact = i
+        ? contactBreak(text.slice(Math.max(paragraph, text.length - 512)), line.text)
+        : undefined
+      if (i && continues(col[i - 1], line, start, leading, contact)) {
+        const sep = contact ?? separator(col[i - 1].text, line.text)
         if (sep < 0) text = text.slice(0, -1)
         else if (sep) text += ' '
       } else {
         if (text) text += '\n'
         start = line
+        paragraph = text.length
       }
       positions.push([text.length, line.x, line.y])
       text += line.text

@@ -131,15 +131,114 @@ const dateLabel =
 const chatTime =
   /^(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4},?\s+)?\d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]m)?(?:,?\s+\d{1,2}[./-]\d{1,2}[./-]\d{2,4})?$/i
 
+const weekdayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const amWeekdays = ['እሁድ', 'ሰኞ', 'ማክሰኞ', 'ረቡዕ', 'ሐሙስ', 'ዓርብ', 'ቅዳሜ']
+const dayWords =
+  /(?<![\p{L}\p{N}])(?:(?:(every|next|on)\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)|(?:በየ|በ|የሚቀጥለው\s+)?(እሁድ|ሰኞ|ማክሰኞ|ረቡ[ዕእ]|[ሐሃሀ]ሙስ|[ዓአ]ርብ|ቅዳሜ)|today|tomorrow|ዛሬ|ነገ)(?![\p{L}\p{N}])/giu
+type DatePart = { start: number; end: number; date: string; time: string }
+const dayFrom = (now: Date, delta: number) =>
+  localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + delta, 12))
+
+function explicitDay(raw: string, now: Date) {
+  const d = readDates(raw)[0]
+  const exact = validatedDate(d)
+  if (exact) return exact
+  if (d?.status !== 'ambiguous' || d.ethiopian || !/[a-z]/i.test(raw) || /\d{4}/.test(raw))
+    return ''
+  const current = normalizeDate(raw + ' ' + now.getFullYear(), raw)
+  return current && current >= localDay(now)
+    ? current
+    : normalizeDate(raw + ' ' + (now.getFullYear() + 1), raw) || ''
+}
+
+// Work from character spans so that each clock stays with the date it
+// qualifies. The editable title is derived separately from the same spans.
+function dateParts(text: string, now: Date) {
+  const dates = readDates(text)
+  const parts: DatePart[] = []
+  let cursor = 0
+  for (const d of dates) {
+    const start = text.indexOf(d.original, cursor)
+    if (start < 0) continue
+    cursor = start + d.original.length
+    const prev = parts.at(-1)
+    if (
+      prev &&
+      d.status === 'range' &&
+      /^\s*(?:to|until|through|[-–—]|እስከ)\s*$/i.test(text.slice(prev.end, start))
+    ) {
+      prev.end = cursor
+      continue
+    }
+    parts.push({
+      start,
+      end: cursor,
+      date: d.status === 'range' || d.status === 'tentative' ? '' : explicitDay(d.original, now),
+      time: '',
+    })
+  }
+  let weekly = false
+  for (const match of text.matchAll(dayWords)) {
+    const start = match.index,
+      end = start + match[0].length
+    if (parts.some((p) => start >= p.start && end <= p.end)) continue
+    const [, modifier, english, am] = match
+    const weekday = english
+      ? weekdayNames.indexOf(english.toLowerCase())
+      : am
+        ? amWeekdays.indexOf(am.replace('አርብ', 'ዓርብ').replace('ረቡእ', 'ረቡዕ').replace(/^[ሀሃ]/, 'ሐ'))
+        : -1
+    const next = /^next$|የሚቀጥለው/i.test(modifier || match[0])
+    weekly ||= /^every$|^በየ/i.test(modifier || match[0])
+    // A matching weekday attached to an explicit date is a single date.
+    const following = parts.find(
+      (p) => p.start >= end && /^[\s,፣]*$/.test(text.slice(end, p.start)),
+    )
+    if (
+      weekday >= 0 &&
+      following?.date &&
+      new Date(following.date + 'T12:00').getDay() === weekday
+    ) {
+      following.start = start
+      continue
+    }
+    const delta =
+      weekday < 0
+        ? Number(/tomorrow|ነገ/i.test(match[0]))
+        : (weekday - now.getDay() + 7) % 7 || (next ? 7 : 0)
+    parts.push({ start, end, date: dayFrom(now, delta), time: '' })
+  }
+  const billingDay = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+of (?:each|every) month\b/i)
+  if (billingDay) {
+    const day = Number(billingDay[1])
+    let date = ''
+    for (let i = 0; i < 3 && day >= 1 && day <= 31; i++) {
+      const value = new Date(now.getFullYear(), now.getMonth() + i, day, 12)
+      if (value.getDate() === day && localDay(value) >= localDay(now)) {
+        date = localDay(value)
+        break
+      }
+    }
+    parts.push({
+      start: billingDay.index!,
+      end: billingDay.index! + billingDay[0].length,
+      date,
+      time: '',
+    })
+  }
+  parts.sort((a, b) => a.start - b.start)
+  return { parts, weekly, billingDay }
+}
+
+function clockValue(match: RegExpMatchArray) {
+  const [, h, m, a, hh, mm] = match
+  const hour = a ? (Number(h) % 12) + (a.toLowerCase() === 'p' ? 12 : 0) : Number(hh)
+  return String(hour).padStart(2, '0') + ':' + (m || mm || '00')
+}
+
 // Strip only expressions that have already been captured for the draft.
 // Work on the complete message before choosing a line or enforcing title size.
-function draftTitle(
-  text: string,
-  expressions: string[],
-  times: string[],
-  repeating: string[],
-  relative: string[],
-) {
+function draftTitle(text: string, expressions: string[], times: string[]) {
   const clean = (line: string) =>
     compact(
       line
@@ -147,7 +246,7 @@ function draftTitle(
         .replace(/\b(daily|weekly|monthly|yearly|annually|every (day|week|month|year))\b/gi, ' ')
         .replace(/^[\s.።:;,|•…–—)\]-]+/u, '')
         .replace(
-          /(?:\b(?:due|by|on|at|is|for|renew[s]?|and|or|through|until|to)\b|[\s,.:;|•…።–—([-])+$/gi,
+          /(?:\b(?:due|by|on|at|before|is|for|renew[s]?|and|or|through|until|to)\b|[\s,.:;|•…።–—([-])+$/gi,
           '',
         ),
     )
@@ -158,10 +257,18 @@ function draftTitle(
     const index = rest.indexOf(value)
     if (index < 0) continue
     const left = rest.slice(0, index)
-    const before = left.trimEnd().replace(dateLabel, '')
-    const hasLabel = before !== left.trimEnd()
-    if (hasLabel) labelled = true
+    const prefix = left.trimEnd().replace(dateLabel, '')
+    if (prefix !== left.trimEnd()) labelled = true
+    const before = prefix.replace(
+      /(?:\b(?:on|at|before|by|until|or|and|due)|(?:^|\s)(?:እስከ|ወይም|እና|በ))\s*$/i,
+      '',
+    )
     const after = rest.slice(index + value.length)
+    if (clean(stripped + before) && /^\s*(?:[.!?።](?:\s|$)|[.!?።]{2,})/.test(after)) {
+      stripped += before
+      rest = ''
+      break
+    }
     // When a label follows a real title, the remainder is metadata or
     // instructions. Do not append it to the name of the reminder.
     if (labelled && clean(before) && !stripped.trim()) {
@@ -173,8 +280,7 @@ function draftTitle(
     rest = after
   }
   let title = stripped + rest
-  for (const part of [...relative, ...times, ...repeating])
-    if (part) title = title.replace(part, ' ')
+  for (const part of times) if (part) title = title.replace(part, ' ')
   const lines = title.split(/\r?\n/).map(clean).filter(Boolean)
   let candidate = lines[0] || ''
   if (expressions.length && (labelled || expressions.length > 1)) {
@@ -205,80 +311,39 @@ export function parseDraft(source: string, now = new Date()) {
       /^\d{1,2}[./-]\d{1,2}[./-]\d{2,4},? \d{1,2}:\d{2}(?:\s?[ap]m)?\s+-\s+[^:\n]+:\s*/gim,
       '',
     )
-  const weekday = text.match(
-    /\b(?:every|next|on)\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i,
-  )
-  const billingDay = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+of (?:each|every) month\b/i)
-  const dates = readDates(text)
-  const matches = dates.map((d) => d.original)
-  const relative = text.match(/\b(today|tomorrow)\b|ዛሬ|ነገ/gi) || []
-  const ambiguous =
-    matches.length + relative.length + Number(!!weekday) + Number(!!billingDay) !== 1 ||
-    /\b(cancelled|canceled|postponed|tentative|tbc|tbd)\b/i.test(text)
-  let date = ''
-  if (!ambiguous) {
-    if (matches.length) {
-      date = validatedDate(dates[0]) || ''
-      if (
-        !date &&
-        dates[0].status === 'ambiguous' &&
-        !dates[0].ethiopian &&
-        /[a-z]/i.test(matches[0]) &&
-        !/\d{4}/.test(matches[0])
-      ) {
-        const current = normalizeDate(matches[0] + ' ' + now.getFullYear(), text)
-        date =
-          current && current >= localDay(now)
-            ? current
-            : normalizeDate(matches[0] + ' ' + (now.getFullYear() + 1), text) || ''
-      }
-    } else if (billingDay) {
-      const day = Number(billingDay[1])
-      if (day >= 1 && day <= 31) {
-        for (let i = 0; i < 3; i++) {
-          const value = new Date(now.getFullYear(), now.getMonth() + i, day, 12)
-          if (value.getDate() === day && localDay(value) >= localDay(now)) {
-            date = localDay(value)
-            break
-          }
-        }
-      }
-    } else if (weekday) {
-      const day = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].indexOf(
-        weekday[1].slice(0, 3).toLowerCase(),
-      )
-      const delta = (day - now.getDay() + 7) % 7
-      date = localDay(
-        new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate() + (delta || (/^next/i.test(weekday[0]) ? 7 : 0)),
-          12,
-        ),
-      )
-    } else
-      date = localDay(
-        new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate() + (/tomorrow|ነገ/i.test(relative[0] || '') ? 1 : 0),
-        ),
-      )
-  }
+  const { parts, weekly, billingDay } = dateParts(text, now)
+  const uncertain = /\b(cancelled|canceled|postponed|tentative|tbc|tbd)\b/i.test(text)
+  const date = parts.length === 1 && !uncertain ? parts[0].date : ''
   const times = [
     ...text.matchAll(
       /\b(?:(0?[1-9]|1[0-2])(?::([0-5]\d))?\s*([ap])\.?m\b|([01]?\d|2[0-3]):([0-5]\d)\b)/gi,
     ),
   ]
-  let time = ''
-  if (times.length === 1 && !/\b(UTC|GMT|EST|PST|EAT|CET|EDT|PDT)\b/i.test(text)) {
-    const [, h, m, a, hh, mm] = times[0]
-    const hour = a ? (Number(h) % 12) + (a.toLowerCase() === 'p' ? 12 : 0) : Number(hh)
-    time = String(hour).padStart(2, '0') + ':' + (m || mm || '00')
+  const zoned = /\b(UTC|GMT|EST|PST|EAT|CET|EDT|PDT)\b/i.test(text)
+  const time = parts.length <= 1 && times.length === 1 && !zoned ? clockValue(times[0]) : ''
+  const original = parts.map((p) => text.slice(p.start, p.end))
+  const unmatched: string[] = []
+  for (const clock of times) {
+    const start = clock.index,
+      end = start + clock[0].length
+    const before = parts.find(
+      (p) => p.end <= start && /^[ \t,፣]*(?:at|በ|ሰዓት)?[ \t]*$/i.test(text.slice(p.end, start)),
+    )
+    const after = parts.find(
+      (p) => p.start >= end && /^[ \t,፣]*(?:on|በ)?[ \t]*$/i.test(text.slice(end, p.start)),
+    )
+    const part = before || after
+    if (!part) {
+      unmatched.push(clock[0])
+      continue
+    }
+    part.start = Math.min(part.start, start)
+    part.end = Math.max(part.end, end)
+    if (!zoned) part.time = clockValue(clock)
   }
   const repeat: Frequency = /\b(daily|every day)\b|በየቀኑ/i.test(text)
     ? 'daily'
-    : /^every/i.test(weekday?.[0] || '') || /\b(weekly|every week)\b|በየሳምንቱ/i.test(text)
+    : weekly || /\b(weekly|every week)\b|በየሳምንቱ/i.test(text)
       ? 'weekly'
       : billingDay || /\b(monthly|every month)\b|በየወሩ/i.test(text)
         ? 'monthly'
@@ -287,28 +352,21 @@ export function parseDraft(source: string, now = new Date()) {
           : 'once'
   // Keep the original expression even for a failed conversion, so the
   // student can choose a date without losing the source text.
-  const range = dates[0]?.status === 'range'
-  const expressions = range
-    ? [
-        text.slice(
-          text.indexOf(matches[0]),
-          text.lastIndexOf(matches[matches.length - 1]) + matches[matches.length - 1].length,
-        ),
-      ]
-    : matches
-  const dateSource = expressions.join(' · ')
-  const title = draftTitle(
-    text,
-    expressions,
-    times.map((m) => m[0]),
-    [billingDay?.[0] || '', weekday?.[0] || ''],
-    relative,
-  )
+  const expressions = parts.map((p) => text.slice(p.start, p.end))
+  const multiple = parts.length > 1
+  const dateSource = (multiple ? expressions : original).join(' · ')
+  const title = draftTitle(text, expressions, unmatched)
+  const options = parts.map((p, i) => ({
+    label: expressions[i],
+    date: uncertain ? '' : p.date,
+    time: p.time,
+  }))
   return {
     title,
     date,
     time,
     repeat,
     ...(dateSource ? { dateSource } : {}),
+    ...(multiple ? { options } : {}),
   }
 }
