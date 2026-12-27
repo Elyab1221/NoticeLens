@@ -308,7 +308,11 @@ try {
   // Reproduce a background refresh starting just before React can
   // disable the confirmation. The user's confirmed sign-out must win.
   await btn(b, 'Sign out').click()
-  const exitButton = b.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true })
+  const exitButton = b.getByRole('dialog').getByRole('button', {
+    name: 'Confirm',
+    exact: true,
+    disabled: false,
+  })
   await exitButton.evaluate((el) => {
     window.dispatchEvent(new Event('focus'))
     el.click()
@@ -362,6 +366,8 @@ try {
   await route(a, 'opportunities')
   await a.getByText('School Announcement', { exact: true }).waitFor()
   assert.equal(await row(a).count(), 0)
+  // Finish both sessions before checking the retained data in an empty profile.
+  await Promise.all([a.context().close(), b.context().close()])
   const clean = await device()
   await login(clean, person)
   assert.equal(await clean.locator('.sync-results li').count(), 0)
@@ -373,6 +379,7 @@ try {
   )
 } catch (error) {
   for (const [i, p] of pages.entries()) {
+    if (p.isClosed()) continue
     await shot(p, 'cloud-failure-' + i).catch(() => {})
     console.log(
       i,
