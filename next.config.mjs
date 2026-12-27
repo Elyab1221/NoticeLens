@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { withWorkflow } from 'workflow/next'
 
 const emulating = process.env.NOTICELENS_EMULATORS === '1' && !process.env.VERCEL
@@ -35,7 +36,10 @@ const headers = [
       "; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
   },
 ]
+// This public ID ties the HTML, client JS and offline shell to a single build.
+const shellBuild = randomUUID()
 const config = {
+  env: { NEXT_PUBLIC_NOTICE_BUILD: shellBuild },
   poweredByHeader: false,
   devIndicators: false,
   serverExternalPackages: ['@google/genai', 'web-push'],
@@ -44,7 +48,7 @@ const config = {
     // worker before that snapshot, when the hashed client assets exist.
     async runAfterProductionCompile({ distDir, projectDir }) {
       const { writeWorker } = await import('./scripts/sw.mjs')
-      await writeWorker(distDir, projectDir)
+      await writeWorker(distDir, projectDir, shellBuild)
     },
   },
   async headers() {
@@ -64,7 +68,10 @@ const config = {
             },
           ]
         : []),
-      { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, must-revalidate' }] },
+      {
+        source: '/sw.js',
+        headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }],
+      },
     ]
   },
 }

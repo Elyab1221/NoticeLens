@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
+import { useAppUpdate, UpdateNotice } from './app-update'
 import { useRoute } from './use-route'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Opportunities } from './opportunities'
@@ -26,7 +27,8 @@ export function NoticeApp() {
   const [deviceLanguage, lang] = useState<Language>('en')
   const [deviceName, setName] = useState('')
   const [online, setOnline] = useState(true)
-  const [ready, setReady] = useState(false)
+  const appUpdate = useAppUpdate()
+  const { ready } = appUpdate
   const [draft, setDraft] = useState<Notice>()
   const [exampleChecks, setExampleChecks] = useState<string[]>([])
   const [examplePlan, setExamplePlan] = useState<Notice['opportunity']>()
@@ -82,21 +84,6 @@ export function NoticeApp() {
     setName(setting('name'))
     window.addEventListener('online', connection)
     window.addEventListener('offline', connection)
-    const checkReady = async () => {
-      try {
-        const keys = await caches.keys()
-        const name = keys.find((k) => k.startsWith('notice-lens-shell-'))
-        setReady(
-          Boolean(
-            name &&
-            navigator.serviceWorker.controller &&
-            (await caches.match('/', { cacheName: name })),
-          ),
-        )
-      } catch {
-        setReady(false)
-      }
-    }
     const openReminder = (e: MessageEvent) => {
       if (
         e.data?.type === 'nl:open' &&
@@ -108,13 +95,9 @@ export function NoticeApp() {
     }
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('message', openReminder)
-      navigator.serviceWorker.addEventListener('controllerchange', checkReady)
-      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(checkReady)
-      navigator.serviceWorker.ready.then(checkReady)
     }
     return () => {
       navigator.serviceWorker?.removeEventListener('message', openReminder)
-      navigator.serviceWorker?.removeEventListener('controllerchange', checkReady)
       window.removeEventListener('online', connection)
       window.removeEventListener('offline', connection)
     }
@@ -246,6 +229,10 @@ export function NoticeApp() {
         >
           {t('Skip to content', 'ወደ ይዘቱ ይሂዱ')}
         </a>
+        <UpdateNotice
+          update={appUpdate}
+          blocked={unsaved || saving || account.busy || account.returning}
+        />
         {path !== 'planner' && planner.dirty && (
           <div className="draft-line">
             <a href="#planner">
@@ -300,7 +287,7 @@ export function NoticeApp() {
               <SettingsInfo section={id} />
             ) : path === 'settings' ? (
               <Settings
-                {...{ name, setName, online, items, ready, account, unsaved }}
+                {...{ name, setName, online, items, ready, account, unsaved, appUpdate, saving }}
                 onExit={() => {
                   remove(undefined)
                   warn('')

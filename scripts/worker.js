@@ -98,6 +98,16 @@ self.addEventListener('push', (event) => {
   )
 })
 
+const shellPrefix = 'notice-lens-shell-'
+const build = CACHE.slice(shellPrefix.length)
+const isShell = (key) => /^notice-lens-shell-[a-f0-9-]{36}$/.test(key)
+const isHTML = (res) =>
+  res.status === 200 && !res.redirected && res.headers.get('content-type')?.includes('text/html')
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'nl:version') event.source?.postMessage({ type: 'nl:version', build })
+})
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -111,11 +121,17 @@ self.addEventListener('install', (event) => {
                 credentials: 'same-origin',
                 redirect: 'error',
               })
-              if (
-                res.status !== 200 ||
-                (!res.headers.get('content-type')?.includes('text/html') && url === '/')
-              )
-                throw Error('Shell unavailable')
+              if (res.status !== 200 || res.redirected) throw Error('Shell asset unavailable')
+              if (url === '/') {
+                // A rollout can move the alias between the worker and HTML requests.
+                if (
+                  !isHTML(res) ||
+                  !(await res.clone().text()).includes('data-build="' + build + '"')
+                )
+                  throw Error('Shell version mismatch')
+              } else if (res.headers.get('content-type')?.includes('text/html')) {
+                throw Error('Unexpected HTML for an asset')
+              }
               await cache.put(url, res)
             }),
           )
@@ -131,8 +147,12 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      for (const name of await caches.keys())
-        if (name.startsWith('notice-lens-shell-') && name !== CACHE) await caches.delete(name)
+      // Leave the previous assets available for an open reader's lazy imports.
+      // HTML always comes from the network or this worker's complete shell.
+      const previous = (await caches.keys()).filter((name) => isShell(name) && name !== CACHE)
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      if (windows.length) previous.pop()
+      await Promise.all(previous.map((name) => caches.delete(name)))
       await self.clients.claim()
     })(),
   )
@@ -143,7 +163,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || u.origin !== location.origin || req.headers.has('range')) return
   const path = u.pathname
   const shell = path === '/' && req.mode === 'navigate'
+  const chunk = path.startsWith('/_next/static/') && /\.(js|css|woff2)$/.test(path)
   if (
+    !chunk &&
     !shell &&
     (!CORE.includes(path) || path === '/') &&
     !/^\/engine\/(?:ocr\.js|(?:amh|eng)\.traineddata|tesseract-core(?:-simd|-relaxedsimd)?-lstm\.wasm\.js|(?:standard_fonts|wasm|cmaps)\/[\w.-]+)$/.test(
@@ -155,22 +177,28 @@ self.addEventListener('fetch', (event) => {
     (async () => {
       const cache = await caches.open(CACHE)
       const cached = await cache.match(path)
-      // A user-requested refresh must be able to pick up changed sign-in
-      // headers. Keep the previous complete shell intact for offline launches.
-      if (shell && !u.search && cached && (req.cache === 'reload' || req.cache === 'no-cache')) {
+      if (shell) {
+        // Revalidate normal launches too. Never replace one file in a working
+        // offline release with HTML from a different release.
+        const abort = new AbortController()
+        const timeout = cached && setTimeout(() => abort.abort(), 3500)
         try {
-          const fresh = await fetch(req)
-          if (
-            fresh.ok &&
-            !fresh.redirected &&
-            fresh.headers.get('content-type')?.includes('text/html')
-          )
-            return fresh
-        } catch {
-          // An offline reload still has the full installed app.
+          const fresh = await fetch(req, { cache: 'no-store', signal: abort.signal })
+          if (isHTML(fresh) || !cached) return fresh
+        } catch (error) {
+          if (!cached) throw error
+        } finally {
+          if (timeout) clearTimeout(timeout)
         }
       }
       if (cached) return cached
+      if (chunk && !CORE.includes(path)) {
+        for (const key of await caches.keys()) {
+          if (!isShell(key) || key === CACHE) continue
+          const older = await caches.match(path, { cacheName: key })
+          if (older) return older
+        }
+      }
       const res = await fetch(req)
       if (res.status === 200 && !res.redirected && !u.search && path.startsWith('/engine/')) {
         try {

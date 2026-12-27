@@ -20,3 +20,13 @@ for (const url of urls) {
     throw Error('Server URL in offline shell')
   await access(url.startsWith('/_next/') ? url.replace('/_next/', '.next/') : 'public' + url)
 }
+
+const html = await readFile('.next/server/app/index.html', 'utf8')
+const build = worker.match(/notice-lens-shell-([a-f0-9-]{36})/)?.[1]
+if (!build || !html.includes('data-build="' + build + '"'))
+  throw Error('Offline shell and app versions disagree')
+for (const [, path] of html.matchAll(
+  /(?:src|href)="(\/_next\/static\/[^"?]+\.(?:js|css|woff2))(?:\?[^"]*)?"/g,
+)) {
+  if (!urls.includes(path)) throw Error('Missing application asset ' + path)
+}

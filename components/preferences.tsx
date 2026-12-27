@@ -5,6 +5,7 @@ import { useLanguage, LanguageSwitcher } from './common'
 import { Button } from './ui/button'
 import { setSetting, bytesOf, readableBytes } from '@/lib/database'
 import { SettingsFooter } from './settings-info'
+import { UpdateSettings, type useAppUpdate } from './app-update'
 import { ReminderSettings } from './reminder-settings'
 import { AccountPanel } from './account'
 import type { Account } from './use-account'
@@ -18,6 +19,8 @@ type SettingsProps = {
   online: boolean
   items: Notice[]
   ready: boolean
+  appUpdate: ReturnType<typeof useAppUpdate>
+  saving: boolean
 }
 export function Settings({
   account,
@@ -27,6 +30,8 @@ export function Settings({
   online,
   items,
   ready,
+  appUpdate,
+  saving,
   unsaved,
 }: SettingsProps) {
   const { t, language } = useLanguage()
@@ -161,6 +166,11 @@ export function Settings({
           </Button>
         )}
         <p role="status">{install}</p>
+        <UpdateSettings
+          update={appUpdate}
+          online={online}
+          blocked={unsaved || saving || edit !== name || account.busy || account.returning}
+        />
       </section>
       <SettingsFooter />
     </div>

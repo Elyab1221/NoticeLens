@@ -27,7 +27,7 @@ export const viewport: Viewport = {
 }
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-build={process.env.NEXT_PUBLIC_NOTICE_BUILD} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

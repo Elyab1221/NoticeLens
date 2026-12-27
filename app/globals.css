@@ -212,3 +212,32 @@ svg.lucide {
     scroll-behavior: auto !important;
   }
 }
+
+.update-notice,
+.app-version {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  flex-wrap: wrap;
+  font-size: 0.91rem;
+}
+.update-notice {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  background: var(--mint);
+  color: var(--deep);
+  justify-content: center;
+  border-bottom: 1px solid var(--line);
+  padding: 0.65rem 1rem;
+}
+.update-notice span {
+  flex: 0 1 auto;
+}
+.app-version {
+  margin-top: 1rem;
+  color: var(--muted);
+}
+.app-version code {
+  color: var(--ink);
+}

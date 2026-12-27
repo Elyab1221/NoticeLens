@@ -1,8 +1,7 @@
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import { join, sep } from 'node:path'
-import { randomUUID } from 'node:crypto'
 
-export async function writeWorker(distDir, projectDir) {
+export async function writeWorker(distDir, projectDir, shellBuild) {
   const staticFiles = (await readdir(join(distDir, 'static'), { recursive: true }))
     .map((f) => f.split(sep).join('/'))
     .filter(
@@ -29,7 +28,7 @@ export async function writeWorker(distDir, projectDir) {
   await writeFile(
     join(projectDir, 'public/sw.js'),
     'const CACHE=' +
-      JSON.stringify('notice-lens-shell-' + randomUUID()) +
+      JSON.stringify('notice-lens-shell-' + shellBuild) +
       ', CORE=' +
       JSON.stringify(core) +
       ';\n' +
