@@ -102,7 +102,7 @@ try {
       await hold
       await r.abort().catch(() => {})
     }
-    await p.route('**/noticelens-demo.mp4', pause)
+    await p.route('**/noticelens-demo.mp4*', pause)
     try {
       await p.locator('.watch-demo').click()
       const spinner = p.locator('.demo-buffer svg')
@@ -112,7 +112,7 @@ try {
       await p.locator('.demo-buffer').waitFor({ state: 'hidden' })
     } finally {
       release()
-      await p.unroute('**/noticelens-demo.mp4', pause)
+      await p.unroute('**/noticelens-demo.mp4*', pause)
     }
     console.log(
       theme,

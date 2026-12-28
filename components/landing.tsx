@@ -9,6 +9,7 @@ import {
   ArrowUp,
   ArrowUpRight,
   ArrowDown,
+  Captions,
   CirclePlay,
   LoaderCircle,
   Menu,
@@ -105,12 +106,125 @@ function Masthead({ accountEntry }: { accountEntry: ReactNode }) {
   )
 }
 
-function VideoDemo() {
+function DemoPlayer({ title, onError }: { title: string; onError: () => void }) {
   const { language, t } = useLanguage()
+  const video = useRef<HTMLVideoElement>(null)
+  const [buffering, setBuffering] = useState(true)
+  const [caption, setCaption] = useState('')
+  const [unavailable, setUnavailable] = useState<string[]>([])
+  const choices = [
+    { code: '', label: t('Off', 'ዝግ') },
+    { code: 'en', label: 'English' },
+    { code: 'am', label: 'አማርኛ' },
+  ]
+
+  // The native player can change tracks too, including in fullscreen.
+  useEffect(() => {
+    const player = video.current!
+    const tracks = player.textTracks
+    const sources = Array.from(player.querySelectorAll('track'))
+    const sync = () => {
+      const failed = sources.filter((source) => source.readyState === HTMLTrackElement.ERROR)
+      for (const { track } of failed) {
+        if (track.mode !== 'disabled') track.mode = 'disabled'
+      }
+      setUnavailable(failed.map((source) => source.track.language))
+      setCaption(Array.from(tracks).find((track) => track.mode === 'showing')?.language ?? '')
+    }
+    sync()
+    tracks.addEventListener('change', sync)
+    // A track's load error doesn't bubble. Keep playback available if a VTT fails.
+    player.addEventListener('error', sync, true)
+    return () => {
+      tracks.removeEventListener('change', sync)
+      player.removeEventListener('error', sync, true)
+    }
+  }, [])
+
+  function selectCaption(code: string) {
+    for (const track of Array.from(video.current!.textTracks)) {
+      track.mode = track.language === code ? 'showing' : 'disabled'
+    }
+  }
+
+  return (
+    <>
+      <div className="demo-player">
+        <video
+          ref={video}
+          className="demo-video"
+          controls
+          playsInline
+          autoPlay
+          preload="metadata"
+          aria-label={title}
+          src="/noticelens-demo.mp4?v=105"
+          onWaiting={() => setBuffering(true)}
+          onLoadedData={() => setBuffering(false)}
+          onCanPlay={() => setBuffering(false)}
+          onPlaying={() => setBuffering(false)}
+          onError={(event) => {
+            if (event.target === event.currentTarget) onError()
+          }}
+        >
+          <track
+            kind="captions"
+            label={t('English', 'እንግሊዝኛ')}
+            srcLang="en"
+            src="/demo-en.vtt?v=105"
+          />
+          <track
+            kind="subtitles"
+            label="አማርኛ"
+            srcLang="am"
+            src="/demo-am.vtt?v=105"
+            default={language === 'am'}
+          />
+        </video>
+        {buffering && (
+          <div className="demo-buffer" role="status">
+            <LoaderCircle aria-hidden="true" />
+            <span className="sr-only">{t('Loading demo…', 'ማሳያውን በመጫን ላይ…')}</span>
+          </div>
+        )}
+      </div>
+      <div className="demo-captions" role="group" aria-label={t('Captions', 'የጽሑፍ መግለጫ')}>
+        <span aria-hidden="true">
+          <Captions /> {t('Captions', 'የጽሑፍ መግለጫ')}
+        </span>
+        <div>
+          {choices.map(({ code, label }) => (
+            <Button
+              key={code}
+              size="sm"
+              variant={caption === code ? 'default' : 'ghost'}
+              lang={code || language}
+              aria-pressed={caption === code}
+              disabled={unavailable.includes(code)}
+              onClick={() => selectCaption(code)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      </div>
+      {unavailable.length > 0 && !caption && (
+        <p role="status">
+          {t(
+            'Could not load the selected captions. Reopen the video to retry.',
+            'የመረጡትን የጽሑፍ መግለጫ መጫን አልተቻለም። እንደገና ለመሞከር ቪዲዮውን ዘግተው ይክፈቱ።',
+          )}
+        </p>
+      )}
+    </>
+  )
+}
+
+function VideoDemo() {
+  const { t } = useLanguage()
   const [open, setOpen] = useState(false)
   const [failed, setFailed] = useState(false)
-  const [buffering, setBuffering] = useState(false)
-  const title = t('NoticeLens in 90 seconds', 'NoticeLens በ90 ሰከንዶች')
+  const title = t('NoticeLens demo', 'የNoticeLens ማሳያ')
   return (
     <>
       <Button
@@ -119,13 +233,12 @@ function VideoDemo() {
         aria-haspopup="dialog"
         onClick={() => {
           setFailed(false)
-          setBuffering(true)
           setOpen(true)
         }}
       >
         <CirclePlay />
         {t('Watch demo', 'ማሳያውን ይመልከቱ')}
-        <span>1:30</span>
+        <span>1:45</span>
       </Button>
       <Dialog
         open={open}
@@ -133,8 +246,8 @@ function VideoDemo() {
         close={t('Close', 'ዝጋ')}
         title={title}
         description={t(
-          'This original tour shows an earlier version. The student edition reads notices on your device. Cloud AI and personal API keys are unavailable.',
-          'ይህ ቪዲዮ የቀድሞውን ስሪት ያሳያል። የተማሪዎች ስሪት ማስታወቂያዎችን በመሣሪያዎ ላይ ያነባል። የደመና AI እና የግል API ቁልፎች አይገኙም።',
+          'See how to verify a deadline, build a checklist and set a reminder.',
+          'ቀነ ገደብ እንዴት ማረጋገጥ፣ የተግባር ዝርዝር ማዘጋጀትና ማስታወሻ መፍጠር እንደሚችሉ ይመልከቱ።',
         )}
       >
         {failed ? (
@@ -158,42 +271,7 @@ function VideoDemo() {
             </div>
           </div>
         ) : (
-          <div className="demo-player">
-            <video
-              className="demo-video"
-              controls
-              playsInline
-              autoPlay
-              preload="metadata"
-              aria-label={title}
-              src="/noticelens-demo.mp4"
-              onWaiting={() => setBuffering(true)}
-              onLoadedData={() => setBuffering(false)}
-              onCanPlay={() => setBuffering(false)}
-              onPlaying={() => setBuffering(false)}
-              onError={() => setFailed(true)}
-            >
-              <track
-                kind="captions"
-                label={t('English', 'እንግሊዝኛ')}
-                srcLang="en"
-                src="/demo-en.vtt"
-              />
-              <track
-                kind="subtitles"
-                label="አማርኛ"
-                srcLang="am"
-                src="/demo-am.vtt"
-                default={language === 'am'}
-              />
-            </video>
-            {buffering && (
-              <div className="demo-buffer" role="status">
-                <LoaderCircle aria-hidden="true" />
-                <span className="sr-only">{t('Loading demo…', 'ማሳያውን በመጫን ላይ…')}</span>
-              </div>
-            )}
-          </div>
+          <DemoPlayer title={title} onError={() => setFailed(true)} />
         )}
         <p className="sr-only">
           {t(

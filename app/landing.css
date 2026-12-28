@@ -258,12 +258,58 @@ select option {
   display: block;
   background: #0a2b20;
   width: 100%;
-  aspect-ratio: 16/9;
+  aspect-ratio: 60/31;
   max-height: 68dvh;
   border-radius: 8px;
 }
 .demo-video::cue {
   font-family: var(--sans);
+}
+.demo-captions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 12px;
+}
+.demo-captions > span,
+.demo-captions > div {
+  display: flex;
+  align-items: center;
+}
+.demo-captions > span {
+  gap: 7px;
+  font-size: 0.91rem;
+  font-weight: 575;
+  margin-right: auto;
+}
+.demo-captions > div {
+  gap: 2px;
+  background: var(--mint);
+  border-radius: 12px;
+  padding: 3px;
+}
+.demo-captions .btn {
+  padding-inline: clamp(8px, 3vw, 16px);
+}
+@media (max-width: 620px) {
+  /* Leave room for multi-line cues above the phone's native controls. */
+  .demo-video:not(:fullscreen) {
+    min-height: min(14rem, 68dvh);
+    object-position: center top;
+    background: #12241e;
+  }
+  .demo-video:not(:fullscreen)::cue {
+    font-size: 0.875rem;
+  }
+}
+@media (max-width: 440px) {
+  .demo-captions > div {
+    flex: 1 1 auto;
+  }
+  .demo-captions .btn {
+    flex: 1;
+  }
 }
 .hero-intro,
 .section-label {
