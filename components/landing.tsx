@@ -176,13 +176,13 @@ function DemoPlayer({ title, onError }: { title: string; onError: () => void }) 
             kind="captions"
             label={t('English', 'እንግሊዝኛ')}
             srcLang="en"
-            src="/demo-en.vtt?v=105"
+            src={process.env.NEXT_PUBLIC_DEMO_EN}
           />
           <track
             kind="subtitles"
             label="አማርኛ"
             srcLang="am"
-            src="/demo-am.vtt?v=105"
+            src={process.env.NEXT_PUBLIC_DEMO_AM}
             default={language === 'am'}
           />
         </video>

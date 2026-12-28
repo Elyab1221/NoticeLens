@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { launch, base, selectLanguage } from './launch.mjs'
 
 const browser = await launch()
@@ -56,6 +57,13 @@ try {
       'The demo should play with an audible soundtrack after the user opens it',
     )
     assert.match(await trigger.textContent(), /1:45/)
+    for (const lang of ['en', 'am']) {
+      const data = await player.locator(`track[srclang="${lang}"]`).getAttribute('src')
+      assert.equal(
+        data,
+        'data:text/vtt;base64,' + readFileSync(`public/demo-${lang}.vtt`, 'base64'),
+      )
+    }
     await checkCaptions(mobile ? 'am' : '')
     if (mobile) await off.tap()
     else await english.press('Enter')
@@ -96,6 +104,7 @@ try {
     await checkCaptions('am')
     await off.click()
     await checkCaptions('')
+    assert(!media.some((url) => new URL(url).pathname.endsWith('.vtt')))
     assert(await player.evaluate((v) => v.paused && Math.abs(v.currentTime - 102) < 0.1))
     if (mobile) await page.locator('.dialog .close').tap()
     else await page.keyboard.press('Escape')
@@ -104,6 +113,9 @@ try {
     if (!mobile) {
       await page.route('**/demo-en.vtt*', (r) => r.abort())
       await trigger.click()
+      await player.locator('track[srclang=en]').evaluate((track) => {
+        track.src = '/demo-en.vtt?simulate=offline'
+      })
       await english.click()
       await page.getByText(/Could not load the selected captions/).waitFor()
       await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.35)

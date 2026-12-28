@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { withWorkflow } from 'workflow/next'
 
 const emulating = process.env.NOTICELENS_EMULATORS === '1' && !process.env.VERCEL
@@ -28,7 +29,7 @@ const headers = [
       "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" +
       (process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : '') +
       (cloud ? ' https://apis.google.com' : '') +
-      "; worker-src 'self' blob:; img-src 'self' blob: data:; font-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:" +
+      "; worker-src 'self' blob:; media-src 'self' data:; img-src 'self' blob: data:; font-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:" +
       (process.env.NODE_ENV === 'development' ? ' ws:' : '') +
       services +
       '; frame-src ' +
@@ -38,8 +39,15 @@ const headers = [
 ]
 // This public ID ties the HTML, client JS and offline shell to a single build.
 const shellBuild = randomUUID()
+// Keep the tiny WebVTT tracks available without competing with the video download.
+const demoTrack = (language) =>
+  'data:text/vtt;base64,' + readFileSync(`public/demo-${language}.vtt`, 'base64')
 const config = {
-  env: { NEXT_PUBLIC_NOTICE_BUILD: shellBuild },
+  env: {
+    NEXT_PUBLIC_NOTICE_BUILD: shellBuild,
+    NEXT_PUBLIC_DEMO_EN: demoTrack('en'),
+    NEXT_PUBLIC_DEMO_AM: demoTrack('am'),
+  },
   poweredByHeader: false,
   devIndicators: false,
   serverExternalPackages: ['@google/genai', 'web-push'],
