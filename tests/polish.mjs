@@ -107,6 +107,8 @@ try {
       await p.locator('.watch-demo').click()
       const spinner = p.locator('.demo-buffer svg')
       await spinner.waitFor()
+      // Request playback before the first bytes arrive, even on a slow network.
+      await p.waitForFunction(() => document.querySelector('.demo-video')?.paused === false)
       assert.ok((await ratio(spinner)) > 7)
       await p.keyboard.press('Escape')
       await p.locator('.demo-buffer').waitFor({ state: 'hidden' })

@@ -118,9 +118,15 @@ function DemoPlayer({ title, onError }: { title: string; onError: () => void }) 
     { code: 'am', label: 'አማርኛ' },
   ]
 
-  // The native player can change tracks too, including in fullscreen.
   useEffect(() => {
     const player = video.current!
+    // Watch demo is a play request. Native autoplay can wait for the entire
+    // clip on slow connections. Keep the native Play control if playback is blocked.
+    void player.play().catch(() => {
+      if (player.isConnected && player.paused) setBuffering(false)
+    })
+
+    // The native player can change tracks too, including in fullscreen.
     const tracks = player.textTracks
     const sources = Array.from(player.querySelectorAll('track'))
     const sync = () => {
@@ -155,7 +161,6 @@ function DemoPlayer({ title, onError }: { title: string; onError: () => void }) 
           className="demo-video"
           controls
           playsInline
-          autoPlay
           preload="metadata"
           aria-label={title}
           src="/noticelens-demo.mp4?v=105"
